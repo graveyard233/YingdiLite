@@ -27,6 +27,9 @@ import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.designsystem.webview.RichContentReadingState
+import com.graveyard.core.designsystem.component.ReplyAttachment
+import com.graveyard.core.designsystem.component.ReplyEditorHost
+import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.news.ArticleCommentOrder
 import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentThread
@@ -38,6 +41,10 @@ import com.graveyard.feature.news.viewmodel.CommentVoteUiState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import yingdilite.feature.news.generated.resources.Res
+import yingdilite.feature.news.generated.resources.article_reply_editor_article
+import yingdilite.feature.news.generated.resources.article_reply_editor_placeholder
 
 private const val DETAIL_PAGE = 0
 private const val COMMENTS_PAGE = 1
@@ -92,6 +99,12 @@ internal fun ArticlePaneHost(
     }
     val pageState = rememberSaveableStateHolder()
     var singlePaneFocus by rememberSaveable { mutableStateOf(DETAIL_PAGE) }
+    var editorVisible by rememberSaveable { mutableStateOf(false) }
+    var editorText by rememberSaveable { mutableStateOf("") }
+    var editorAttachments by remember { mutableStateOf(emptyList<ReplyAttachment>()) }
+    val articleReplyAuthor = stringResource(Res.string.article_reply_editor_article)
+    val articleReplyPlaceholder = stringResource(Res.string.article_reply_editor_placeholder)
+    var editorTarget by remember { mutableStateOf(ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder)) }
     val pagerState = rememberPagerState(
         initialPage = singlePaneFocus,
         pageCount = { PAGE_COUNT },
@@ -173,12 +186,16 @@ internal fun ArticlePaneHost(
 
     NavigationBackHandler(
         state = backHandlerState,
-        isBackEnabled = presentation.interactive && !presentation.repliesVisible && commentsAwaitingBack,
+        isBackEnabled = presentation.interactive && (editorVisible || (!presentation.repliesVisible && commentsAwaitingBack)),
         onBackCancelled = {
-            predictiveBackInProgress = false
-            coroutineScope.launch { pagerState.animateScrollToPage(COMMENTS_PAGE) }
+            if (!editorVisible) {
+                predictiveBackInProgress = false
+                coroutineScope.launch { pagerState.animateScrollToPage(COMMENTS_PAGE) }
+            }
         },
-        onBackCompleted = ::handleBack,
+        onBackCompleted = {
+            if (editorVisible) editorVisible = false else handleBack()
+        },
     )
 
     if (presentation.panesSideBySide) {
@@ -203,7 +220,8 @@ internal fun ArticlePaneHost(
                             voteEnabled = voteEnabled,
                             isVoteCoolingDown = isVoteCoolingDown,
                             voteCooldownProgress = voteCooldownProgress,
-                            onWriteCommentClick = onWriteCommentClick,
+                            onWriteCommentClick = { editorTarget = ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder); editorVisible = true },
+                            composerVisible = editorVisible,
                             onFireClick = onFireClick,
                             onHateClick = onHateClick,
                             onFavoriteClick = onFavoriteClick,
@@ -213,8 +231,8 @@ internal fun ArticlePaneHost(
                         )
                     }
                 }
-                if (!presentation.repliesVisible) Box {
-                    pageState.SaveableStateProvider(COMMENTS_PAGE) {
+                Box {
+                    if (!presentation.repliesVisible) pageState.SaveableStateProvider(COMMENTS_PAGE) {
                         ArticleCommentsPage(
                             commentsState = commentsState,
                             comments = comments,
@@ -228,6 +246,9 @@ internal fun ArticlePaneHost(
                             voteCooldownProgress = voteCooldownProgress,
                             onFireClick = onFireClick,
                             onHateClick = onHateClick,
+                            onWriteCommentClick = { editorTarget = ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder); editorVisible = true },
+                            composerVisible = editorVisible,
+                            onReplyClick = { comment -> editorTarget = ReplyTarget(uiState.articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size); editorVisible = true },
                             onLoadComments = onLoadComments,
                             onOrderSelected = onCommentOrderSelected,
                             onImageClick = onImageClick,
@@ -240,78 +261,110 @@ internal fun ArticlePaneHost(
                         )
                     }
                 }
+                ReplyEditorHost(
+                    visible = editorVisible,
+                    target = editorTarget,
+                    text = editorText,
+                    attachments = editorAttachments,
+                    onTextChange = { editorText = it },
+                    onAddAttachments = { incoming -> editorAttachments = (editorAttachments + incoming).take(3) },
+                    onRemoveAttachment = { editorAttachments = editorAttachments - it },
+                    onDismiss = { editorVisible = false },
+                    onSend = { /* TODO: connect create-comment */ },
+                    modifier = Modifier.fillMaxSize(),
+                )
             },
         ) { measurables, constraints ->
             val detailWidth = (presentation.detailWidth * density).toInt().coerceIn(0, constraints.maxWidth)
             val commentsX = (presentation.commentsStart * density).toInt().coerceIn(detailWidth, constraints.maxWidth)
             val detail = measurables[0].measure(Constraints.fixed(detailWidth, constraints.maxHeight))
             val comments = measurables.getOrNull(1)?.measure(Constraints.fixed(constraints.maxWidth - commentsX, constraints.maxHeight))
+            val editor = measurables.getOrNull(2)?.measure(Constraints.fixed(constraints.maxWidth - commentsX, constraints.maxHeight))
             layout(constraints.maxWidth, constraints.maxHeight) {
                 detail.place(0, 0)
                 comments?.place(commentsX, 0)
+                editor?.place(commentsX, constraints.maxHeight - editor.height)
             }
         }
-    } else HorizontalPager(
-        state = pagerState,
-        modifier = Modifier.fillMaxSize(),
-        userScrollEnabled = presentation.interactive && !predictiveBackInProgress,
-        key = { page -> page },
-    ) { page ->
-        pageState.SaveableStateProvider(page) {
-            when (page) {
-                DETAIL_PAGE -> ArticleDetailPage(
-                    uiState = uiState,
-                    onBack = ::handleBack,
-                    onMoreClicked = onMoreClicked,
-                    readingState = readingState,
-                    contentVisible = presentation.interactive && pagerState.settledPage == DETAIL_PAGE,
-                    onRetry = onRetry,
-                    onImageClick = onImageClick,
-                    onCardOpen = onCardOpen,
-                    replyNum = replyNum,
-                    likeNum = likeNum,
-                    vote = vote,
-                    collected = collected,
-                    interactionEnabled = interactionEnabled,
-                    voteEnabled = voteEnabled,
-                    isVoteCoolingDown = isVoteCoolingDown,
-                    voteCooldownProgress = voteCooldownProgress,
-                    onWriteCommentClick = onWriteCommentClick,
-                    onFireClick = onFireClick,
-                    onHateClick = onHateClick,
-                    onFavoriteClick = onFavoriteClick,
-                    onCommentsClick = {
-                        if (presentation.interactive) {
-                            coroutineScope.launch { pagerState.animateScrollToPage(COMMENTS_PAGE) }
-                        }
-                    },
-                    snackbarHostState = articleSnackbarHostState,
-                )
+    } else Box(Modifier.fillMaxSize()) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            userScrollEnabled = presentation.interactive && !predictiveBackInProgress,
+            key = { page -> page },
+        ) { page ->
+            pageState.SaveableStateProvider(page) {
+                when (page) {
+                    DETAIL_PAGE -> ArticleDetailPage(
+                        uiState = uiState,
+                        onBack = ::handleBack,
+                        onMoreClicked = onMoreClicked,
+                        readingState = readingState,
+                        contentVisible = presentation.interactive && pagerState.settledPage == DETAIL_PAGE,
+                        onRetry = onRetry,
+                        onImageClick = onImageClick,
+                        onCardOpen = onCardOpen,
+                        replyNum = replyNum,
+                        likeNum = likeNum,
+                        vote = vote,
+                        collected = collected,
+                        interactionEnabled = interactionEnabled,
+                        voteEnabled = voteEnabled,
+                        isVoteCoolingDown = isVoteCoolingDown,
+                        voteCooldownProgress = voteCooldownProgress,
+                        onFireClick = onFireClick,
+                        onHateClick = onHateClick,
+                        onWriteCommentClick = { editorTarget = ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder); editorVisible = true },
+                        composerVisible = editorVisible,
+                        onFavoriteClick = onFavoriteClick,
+                        onCommentsClick = {
+                            if (presentation.interactive) {
+                                coroutineScope.launch { pagerState.animateScrollToPage(COMMENTS_PAGE) }
+                            }
+                        },
+                        snackbarHostState = articleSnackbarHostState,
+                    )
 
-                COMMENTS_PAGE -> ArticleCommentsPage(
-                    commentsState = commentsState,
-                    comments = comments,
-                    listState = commentsListState,
-                    likeNum = likeNum,
-                    vote = vote,
-                    onBack = ::handleBack,
-                    interactionEnabled = voteEnabled,
-                    isVoteCoolingDown = isVoteCoolingDown,
-                    voteCooldownProgress = voteCooldownProgress,
-                    onFireClick = onFireClick,
-                    onHateClick = onHateClick,
-                    onLoadComments = onLoadComments,
-                    onOrderSelected = onCommentOrderSelected,
-                    onImageClick = onImageClick,
-                    onLikeClicked = onCommentLikeClicked,
-                    onDislikeClicked = onCommentDislikeClicked,
-                    onMoreClicked = onCommentMoreClicked,
-                    onViewReplies = ::openReplies,
-                    voteStates = commentVoteStates,
-                    snackbarHostState = commentsSnackbarHostState,
-                )
+                    COMMENTS_PAGE -> ArticleCommentsPage(
+                        commentsState = commentsState,
+                        comments = comments,
+                        listState = commentsListState,
+                        likeNum = likeNum,
+                        vote = vote,
+                        onBack = ::handleBack,
+                        interactionEnabled = voteEnabled,
+                        isVoteCoolingDown = isVoteCoolingDown,
+                        voteCooldownProgress = voteCooldownProgress,
+                        onFireClick = onFireClick,
+                        onHateClick = onHateClick,
+                        onWriteCommentClick = { editorTarget = ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder); editorVisible = true },
+                        composerVisible = editorVisible,
+                        onReplyClick = { comment -> editorTarget = ReplyTarget(uiState.articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size); editorVisible = true },
+                        onLoadComments = onLoadComments,
+                        onOrderSelected = onCommentOrderSelected,
+                        onImageClick = onImageClick,
+                        onLikeClicked = onCommentLikeClicked,
+                        onDislikeClicked = onCommentDislikeClicked,
+                        onMoreClicked = onCommentMoreClicked,
+                        onViewReplies = ::openReplies,
+                        voteStates = commentVoteStates,
+                        snackbarHostState = commentsSnackbarHostState,
+                    )
+                }
             }
         }
+        ReplyEditorHost(
+            visible = editorVisible,
+            target = editorTarget,
+            text = editorText,
+            attachments = editorAttachments,
+            onTextChange = { editorText = it },
+            onAddAttachments = { incoming -> editorAttachments = (editorAttachments + incoming).take(3) },
+            onRemoveAttachment = { editorAttachments = editorAttachments - it },
+            onDismiss = { editorVisible = false },
+            onSend = { /* TODO: connect create-comment */ },
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 

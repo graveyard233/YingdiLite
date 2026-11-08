@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -41,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
@@ -94,6 +97,8 @@ internal fun ArticleCommentsPage(
     voteCooldownProgress: () -> Float = { 1f },
     onFireClick: (SnackbarHostState) -> Unit = {},
     onHateClick: (SnackbarHostState) -> Unit = {},
+    onWriteCommentClick: () -> Unit = {},
+    composerVisible: Boolean = false,
     onLoadComments: () -> Unit,
     onOrderSelected: (ArticleCommentOrder) -> Unit,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
@@ -101,6 +106,7 @@ internal fun ArticleCommentsPage(
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
     onViewReplies: (commentId: Long) -> Unit,
+    onReplyClick: (ArticleComment) -> Unit = {},
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
     snackbarHostState: SnackbarHostState,
 ) {
@@ -112,6 +118,7 @@ internal fun ArticleCommentsPage(
         canScroll = { canScroll },
         snapAnimationSpec = tween(150),
     )
+    val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
     LaunchedEffect(canScroll) {
         if (!canScroll) {
             bottomBarScrollBehavior.state.heightOffset = 0f
@@ -120,6 +127,7 @@ internal fun ArticleCommentsPage(
     }
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(bottomBarScrollBehavior.nestedScrollConnection),
+        contentWindowInsets = stableSafeDrawing,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.article_comments_title)) },
@@ -135,27 +143,29 @@ internal fun ArticleCommentsPage(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .alpha(if (composerVisible) 0f else 1f)
                     .background(BottomAppBarDefaults.containerColor)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                     .clipToBounds(),
             ) {
                 ArticleCommentsBottomBar(
                     likeNum = likeNum,
                     vote = vote,
-                    interactionEnabled = interactionEnabled,
+                    interactionEnabled = interactionEnabled && !composerVisible,
                     isVoteCoolingDown = isVoteCoolingDown,
                     voteCooldownProgress = voteCooldownProgress,
                     commentOrder = commentsState.order,
-                    onOrderSelected = onOrderSelected,
+                    onOrderSelected = { if (!composerVisible) onOrderSelected(it) },
                     onToTopClick = {
-                        coroutineScope.launch {
+                        if (!composerVisible) coroutineScope.launch {
                             listState.animateScrollToItem(0)
                             bottomBarScrollBehavior.state.heightOffset = 0f
                             bottomBarScrollBehavior.state.contentOffset = 0f
                         }
                     },
-                    onFireClick = { onFireClick(snackbarHostState) },
-                    onHateClick = { onHateClick(snackbarHostState) },
+                    onFireClick = { if (!composerVisible) onFireClick(snackbarHostState) },
+                    onHateClick = { if (!composerVisible) onHateClick(snackbarHostState) },
+                    onWriteCommentClick = onWriteCommentClick,
                     scrollBehavior = bottomBarScrollBehavior,
                 )
             }
@@ -191,7 +201,7 @@ internal fun ArticleCommentsPage(
                 .fillMaxSize()
                 .padding(contentPadding)
                 .consumeWindowInsets(contentPadding)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom))
                 .clipToBounds(),
         ) {
             if (bodyState == CommentsBodyState.Content && refreshState is LoadState.Error) {
@@ -242,6 +252,7 @@ internal fun ArticleCommentsPage(
                                 thread, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, onViewReplies,
                                 showDivider = !showSectionBreak || thread.mainComment.id != hotComments.last().mainComment.id,
                                 voteStates = voteStates,
+                                onReplyClick = onReplyClick,
                             )
                         }
                         if (normalCount > 0) {
@@ -300,7 +311,7 @@ internal fun ArticleCommentsPage(
                                     comments[index]
                                 }
                                 commentsSnapshot.items.getOrNull(index)?.let { thread ->
-                                    ArticleCommentItem(thread, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, onViewReplies, voteStates = voteStates)
+                                    ArticleCommentItem(thread, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, onViewReplies, onReplyClick = onReplyClick, voteStates = voteStates)
                                 }
                             }
                         }

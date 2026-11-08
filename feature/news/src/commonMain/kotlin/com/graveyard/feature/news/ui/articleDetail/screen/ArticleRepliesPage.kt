@@ -20,10 +20,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -100,6 +102,8 @@ internal fun ArticleRepliesPage(
     onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
+    onReplyClick: (ArticleComment) -> Unit = {},
+    composerVisible: Boolean = false,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
     snackbarHostState: SnackbarHostState,
 ) {
@@ -115,8 +119,10 @@ internal fun ArticleRepliesPage(
     val exhausted = refresh is LoadState.NotLoading &&
         append is LoadState.NotLoading && append.endOfPaginationReached
     val retry = { if (state.feed == null) onLoad() else replies.retry() }
+    val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        contentWindowInsets = stableSafeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
@@ -141,6 +147,17 @@ internal fun ArticleRepliesPage(
                 },
             )
         },
+        bottomBar = {
+            if (root != null) {
+                TextButton(
+                    onClick = { if (!composerVisible) onReplyClick(root) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (composerVisible) 0f else 1f),
+                    enabled = !composerVisible,
+                ) {
+                    Text(stringResource(Res.string.article_comment_reply))
+                }
+            }
+        },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             if (hasReplies && error != null) {
@@ -157,7 +174,7 @@ internal fun ArticleRepliesPage(
                         item(key = "root", contentType = "root") {
                             ArticleThreadCommentItem(
                                 root, root.id, state.metadata?.isManager == true, true,
-                                onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates,
+                                onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick,
                             )
                         }
                         item(key = "reply-heading", contentType = "heading") {
@@ -197,7 +214,7 @@ internal fun ArticleRepliesPage(
                             snapshot.items.getOrNull(index)?.let { reply ->
                                 ArticleThreadCommentItem(
                                     reply, commentId, false, false,
-                                    onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates,
+                                    onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick,
                                 )
                             }
                         }

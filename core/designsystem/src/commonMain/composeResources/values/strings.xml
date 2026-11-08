@@ -8,4 +8,18 @@
     <string name="auth_required_title">Sign in to continue</string>
     <string name="auth_go_to_login">Sign in</string>
     <string name="auth_cancel">Cancel</string>
+
+    <!-- Reply editor -->
+    <string name="reply_editor_to_author">Reply to %1$s</string>
+    <string name="reply_editor_input_hint">Write your reply…</string>
+    <string name="reply_editor_show_keyboard">Switch to keyboard</string>
+    <string name="reply_editor_close">Close</string>
+    <string name="reply_editor_remove_attachment">Remove attachment</string>
+    <string name="reply_editor_add_image">Add image</string>
+    <string name="reply_editor_stickers">Stickers</string>
+    <string name="reply_editor_attachment_count">%1$d/3</string>
+    <string name="reply_editor_send">Send</string>
+    <string name="reply_editor_sticker">Sticker %1$s</string>
+    <string name="reply_sticker_pack_ydw">Camp Frog</string>
+    <string name="reply_sticker_pack_tx">Camp Classics</string>
 </resources>

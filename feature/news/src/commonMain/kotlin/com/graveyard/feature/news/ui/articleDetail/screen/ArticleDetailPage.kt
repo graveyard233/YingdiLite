@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -36,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -100,6 +103,7 @@ internal fun ArticleDetailPage(
     isVoteCoolingDown: Boolean = false,
     voteCooldownProgress: () -> Float = { 1f },
     onWriteCommentClick: () -> Unit = {},
+    composerVisible: Boolean = false,
     onFireClick: (SnackbarHostState) -> Unit = {},
     onHateClick: (SnackbarHostState) -> Unit = {},
     onFavoriteClick: () -> Unit = {},
@@ -123,6 +127,7 @@ internal fun ArticleDetailPage(
     val coroutineScope = rememberCoroutineScope()
     val deckCopiedMessage = stringResource(Res.string.article_deck_copied)
     val deckCopyFailedMessage = stringResource(Res.string.article_deck_copy_failed)
+    val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
     // Deck card actions arrive as templateMessage("newsDeck", {...}); see news_detail.html.
     fun onDeckMessage(message: NewsDeckMessage) {
         when (message) {
@@ -146,6 +151,7 @@ internal fun ArticleDetailPage(
                 Modifier.nestedScroll(toolbarScrollBehavior.nestedScrollConnection)
             } else Modifier)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = stableSafeDrawing,
         topBar = {
             LargeTopAppBar(
                 scrollBehavior = scrollBehavior,
@@ -179,8 +185,9 @@ internal fun ArticleDetailPage(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .alpha(if (composerVisible) 0f else 1f)
                         .background(BottomAppBarDefaults.containerColor)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                        .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom))
                         .clipToBounds(),
                 ) {
                     ArticleInteractionBar(
@@ -188,7 +195,7 @@ internal fun ArticleDetailPage(
                         likeNum = likeNum,
                         vote = vote,
                         collected = collected,
-                        enabled = toolbarInteractive,
+                        enabled = toolbarInteractive && !composerVisible,
                         interactionEnabled = interactionEnabled,
                         voteEnabled = voteEnabled,
                         isVoteCoolingDown = isVoteCoolingDown,
@@ -225,7 +232,7 @@ internal fun ArticleDetailPage(
                 .fillMaxSize()
                 .padding(contentPadding)
                 .consumeWindowInsets(contentPadding)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom))
                 .clipToBounds(),
             contentAlignment = Alignment.Center,
         ) {

@@ -106,6 +106,7 @@ internal fun ArticleCommentItem(
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
     onViewReplies: (commentId: Long) -> Unit,
+    onReplyClick: (ArticleComment) -> Unit = {},
     modifier: Modifier = Modifier,
     showDivider: Boolean = true,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
@@ -119,7 +120,7 @@ internal fun ArticleCommentItem(
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = if (needShowReply) 8.dp else 0.dp),
         ) {
             CommentBody(comment, comment.id, thread.isManager, true, true,
-                onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates)
+                onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick)
             if (needShowReply) {
                 Column(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
@@ -129,7 +130,7 @@ internal fun ArticleCommentItem(
                         if (index > 0) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                         }
-                        ReplyPreview(reply, comment.id, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates)
+                        ReplyPreview(reply, comment.id, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick)
                     }
                     if (replyCount > replies.size) {
                         TextButton(
@@ -165,11 +166,12 @@ internal fun ArticleThreadCommentItem(
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
+    onReplyClick: (ArticleComment) -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
             CommentBody(comment, parentCommentId, isManager, isRoot, isRoot,
-                onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates)
+                onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick)
         }
         if (!isRoot) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
@@ -187,6 +189,7 @@ private fun CommentBody(
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState>,
+    onReplyClick: (ArticleComment) -> Unit = {},
 ) {
     CommentAuthorHeader(comment, isManager, showLevel = showLevel, onMoreClicked = {
         onMoreClicked(comment.id, parentCommentId)
@@ -194,7 +197,7 @@ private fun CommentBody(
     CommentContent(comment, Modifier.padding(top = 6.dp), collapsible = collapsible)
     if (comment.isVisible && !comment.authorDelete) {
         CommentImages(comment.imageUrls, onImageClick)
-        CommentActions(comment, parentCommentId, onLikeClicked, onDislikeClicked, voteStates = voteStates)
+        CommentActions(comment, parentCommentId, onLikeClicked, onDislikeClicked, voteStates = voteStates, onReplyClick = onReplyClick)
     }
 }
 
@@ -207,13 +210,14 @@ private fun ReplyPreview(
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState>,
+    onReplyClick: (ArticleComment) -> Unit = {},
 ) {
     Column(modifier = Modifier.padding(top = 8.dp)) {
         ReplyContent(comment)
         if (comment.isVisible && !comment.authorDelete) {
             CommentImages(comment.imageUrls, onImageClick, compact = true)
         }
-        ReplyFooter(comment, parentCommentId, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates)
+        ReplyFooter(comment, parentCommentId, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick)
     }
 }
 
@@ -423,6 +427,7 @@ private fun ReplyFooter(
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState>,
+  onReplyClick: (ArticleComment) -> Unit = {},
 ) {
     val metadata = AnnotatedString(commentMetadata(comment))
     val deleted = comment.authorDelete || !comment.isVisible
@@ -450,13 +455,13 @@ private fun ReplyFooter(
                 Spacer(Modifier.width(8.dp))
                 CommentActions(
                     comment, parentCommentId, onLikeClicked, onDislikeClicked,
-                    Modifier.width(actionsWidth), onMoreClicked, voteStates,
+                    Modifier.width(actionsWidth), onMoreClicked, voteStates, onReplyClick,
                 )
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 CommentMetadataText(metadata)
-                CommentActions(comment, parentCommentId, onLikeClicked, onDislikeClicked, onMoreClicked = onMoreClicked, voteStates = voteStates)
+                CommentActions(comment, parentCommentId, onLikeClicked, onDislikeClicked, onMoreClicked = onMoreClicked, voteStates = voteStates, onReplyClick = onReplyClick)
             }
         }
     }
@@ -515,6 +520,7 @@ private fun CommentActions(
     modifier: Modifier = Modifier,
     onMoreClicked: ((commentId: Long, parentCommentId: Long) -> Unit)? = null,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
+    onReplyClick: (ArticleComment) -> Unit = {},
 ) {
     val voteState = voteStates[comment.id]
     val vote = voteState?.vote ?: comment.action
@@ -542,9 +548,9 @@ private fun CommentActions(
                     icon = AppIcon.Reply,
                     label = stringResource(Res.string.article_comment_reply),
                     onClick = {
-                        // TODO: Connect the reply action.
+                        onReplyClick(comment)
                     },
-                    enabled = false,
+                    enabled = true,
                 )
                 Spacer(Modifier.weight(1f))
                 CommentAction(

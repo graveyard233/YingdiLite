@@ -52,4 +52,6 @@ enum class AppIcon(val imageVector: ImageVector) {
     ExpandMore(expandMore),
     Logout(logoutIcon),
     CalendarCheck(calendarCheck),
+    Keyboard(keyboard),
+    Sticker(sticker),
 }

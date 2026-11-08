@@ -8,4 +8,18 @@
     <string name="auth_required_title">需要登录</string>
     <string name="auth_go_to_login">去登录</string>
     <string name="auth_cancel">取消</string>
+
+    <!-- 回复编辑器 -->
+    <string name="reply_editor_to_author">回复 %1$s</string>
+    <string name="reply_editor_input_hint">写下你的回复…</string>
+    <string name="reply_editor_show_keyboard">切换到键盘</string>
+    <string name="reply_editor_close">关闭</string>
+    <string name="reply_editor_remove_attachment">删除附件</string>
+    <string name="reply_editor_add_image">添加图片</string>
+    <string name="reply_editor_stickers">表情</string>
+    <string name="reply_editor_attachment_count">%1$d/3</string>
+    <string name="reply_editor_send">发送</string>
+    <string name="reply_editor_sticker">表情 %1$s</string>
+    <string name="reply_sticker_pack_ydw">营地蛙</string>
+    <string name="reply_sticker_pack_tx">营地经典</string>
 </resources>

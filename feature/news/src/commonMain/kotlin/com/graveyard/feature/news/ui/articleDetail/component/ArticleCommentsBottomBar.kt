@@ -71,6 +71,7 @@ internal fun ArticleCommentsBottomBar(
     onToTopClick: () -> Unit,
     onFireClick: () -> Unit,
     onHateClick: () -> Unit,
+    onWriteCommentClick: () -> Unit = {},
     scrollBehavior: BottomAppBarScrollBehavior,
 ) {
     val missingCount = "—"
@@ -156,8 +157,8 @@ internal fun ArticleCommentsBottomBar(
                         )
                     }
                     IconButton(
-                        onClick = { /* TODO: Connect the comment composer. */ },
-                        enabled = false,
+                        onClick = onWriteCommentClick,
+                        enabled = interactive && interactionEnabled,
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(AppIcon.Edit.imageVector, stringResource(Res.string.article_comments_write_short))
