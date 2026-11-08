@@ -66,6 +66,7 @@ import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
 import com.graveyard.feature.news.viewmodel.ArticleCommentsUiState
 import com.graveyard.feature.news.viewmodel.CommentVoteUiState
+import com.graveyard.feature.news.viewmodel.CommentMutationState
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.news.generated.resources.Res
@@ -86,6 +87,7 @@ import yingdilite.feature.news.generated.resources.news_retry
 @Composable
 internal fun ArticleCommentsPage(
     commentsState: ArticleCommentsUiState,
+    mutations: CommentMutationState,
     comments: LazyPagingItems<ArticleCommentThread>,
     listState: LazyListState,
     likeNum: String,
@@ -104,9 +106,9 @@ internal fun ArticleCommentsPage(
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onViewReplies: (commentId: Long) -> Unit,
-    onReplyClick: (ArticleComment) -> Unit = {},
+    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
     snackbarHostState: SnackbarHostState,
 ) {
@@ -184,9 +186,12 @@ internal fun ArticleCommentsPage(
         // Count, keys and rows share one snapshot so a shorter refresh cannot invalidate old indices.
         val commentsSnapshot = comments.itemSnapshotList
         val hotComments = if (commentsState.order == ArticleCommentOrder.Hot) {
-            commentsState.metadata?.hotComments.orEmpty()
+            commentsState.metadata?.hotComments.orEmpty().map(mutations::applyThread)
         } else emptyList()
-        val normalCount = commentsSnapshot.size
+        val remoteIds = commentsSnapshot.items.mapTo(mutableSetOf()) { it.mainComment.id }
+        remoteIds += hotComments.map { it.mainComment.id }
+        val localThreads = mutations.newComments.filter { it.mainComment.id !in remoteIds }.map(mutations::applyThread)
+        val normalCount = localThreads.size + commentsSnapshot.size
         val showSectionBreak = hotComments.isNotEmpty() && normalCount > 0
         val bodyState = resolveCommentsBodyState(
             commentsState = commentsState,
@@ -300,17 +305,21 @@ internal fun ArticleCommentsPage(
                                 key = { index ->
                                     // Keys must stay stable while Paging replaces its snapshot, so
                                     // they are derived from the captured snapshot, never the live one.
-                                    commentsSnapshot.items.getOrNull(index)?.mainComment?.id
+                                    (localThreads.getOrNull(index)
+                                        ?: commentsSnapshot.items.getOrNull(index - localThreads.size))?.mainComment?.id
                                         ?.let { "normal-$it" }
                                         ?: "normal-placeholder-$index"
                                 },
                             ) { index ->
                                 // Report the viewport only while this row still belongs to the
                                 // presented snapshot; a replacement snapshot may be shorter.
-                                if (comments.itemSnapshotList === commentsSnapshot) {
-                                    comments[index]
+                                val remoteIndex = index - localThreads.size
+                                if (remoteIndex >= 0 && comments.itemSnapshotList === commentsSnapshot) {
+                                    comments[remoteIndex]
                                 }
-                                commentsSnapshot.items.getOrNull(index)?.let { thread ->
+                                val presented = localThreads.getOrNull(index)
+                                    ?: commentsSnapshot.items.getOrNull(remoteIndex)?.let(mutations::applyThread)
+                                presented?.let { thread ->
                                     ArticleCommentItem(thread, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, onViewReplies, onReplyClick = onReplyClick, voteStates = voteStates)
                                 }
                             }

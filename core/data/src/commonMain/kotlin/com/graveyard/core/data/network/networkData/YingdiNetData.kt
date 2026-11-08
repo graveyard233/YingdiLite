@@ -7,6 +7,7 @@ import com.graveyard.core.data.network.YingdiApiExecutor
 import com.graveyard.core.data.network.model.ArticleContentResponse
 import com.graveyard.core.data.network.model.CommentGroup
 import com.graveyard.core.data.network.model.CommentListResponse
+import com.graveyard.core.data.network.model.CommentReply
 import com.graveyard.core.data.network.model.NewsListResponse
 import com.graveyard.core.data.network.model.TagDetail
 import com.graveyard.core.data.network.model.TopContentResponse
@@ -184,6 +185,32 @@ internal class YingdiNetData(
                 "order" to order,
                 "size" to size.toString(),
             ),
+        )
+    }
+
+    override suspend fun createComment(
+        postId: Long,
+        parentId: Long,
+        content: String,
+        imageUrls: List<String>,
+        expectedUserId: Long?,
+    ): CommentReply = requests.post(
+        "/web/post/create-comment",
+        YingdiSignedForm.of(
+            "post_id" to postId.toString(),
+            "parent_id" to parentId.toString(),
+            "anonymous" to "0",
+            "content" to content,
+            "imgs" to imageUrls.joinToString("`"),
+        ),
+        expectedUserId = expectedUserId,
+    )
+
+    override suspend fun deleteComment(commentId: Long, expectedUserId: Long?) {
+        requests.postNoContent(
+            "/web/post/delete-comment",
+            YingdiSignedForm.of("comment_id" to commentId.toString()),
+            expectedUserId = expectedUserId,
         )
     }
 

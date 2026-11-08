@@ -16,6 +16,7 @@ import com.graveyard.core.model.news.ArticleCommentVote
 import com.graveyard.core.model.news.ArticleRepliesMetadata
 import com.graveyard.core.model.news.ArticleReplyOrder
 import com.graveyard.feature.news.navigation.ArticleAuthAction
+import com.graveyard.core.designsystem.component.ReplyTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -34,12 +35,18 @@ import kotlinx.coroutines.launch
 
 class ArticleRepliesViewModel internal constructor(
     private val repository: NewsRepository,
-    private val commentVoteCoordinator: CommentVoteCoordinator,
     private val authRepository: AuthRepository,
+    internal val readingSession: ArticleReadingSession,
     private val articleId: String,
     private val commentId: Long,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+    private val commentMutations = readingSession.mutations
+    private val commentVoteCoordinator = readingSession.votes
+    internal val commentEditor = CommentEditorController(
+        readingSession.postId, viewModelScope, repository, authRepository, commentMutations,
+    )
+    val commentMutationState = commentMutations.state
     private val commentSnapshots = mutableMapOf<Long, ArticleComment>()
     private val mutableUiState = MutableStateFlow(
         ArticleRepliesUiState(
@@ -52,7 +59,7 @@ class ArticleRepliesViewModel internal constructor(
     private val replySessions = MutableStateFlow<Flow<PagingData<ArticleComment>>>(emptyFlow())
     @OptIn(ExperimentalCoroutinesApi::class)
     val replies = replySessions.flatMapLatest { it }
-    fun commentVoteStates(userId: Long?) = commentVoteCoordinator.observeArticle(articleId.toLongOrNull() ?: 0L, userId)
+    fun commentVoteStates(userId: Long?) = commentVoteCoordinator.observe(userId)
     private var sessionJob: Job? = null
 
     init { loadReplies() }
@@ -67,7 +74,12 @@ class ArticleRepliesViewModel internal constructor(
             mutableUiState.update { it.copy(error = DataError.Parsing) }
             return
         }
-        val feed = repository.getArticleReplies(commentId, order, pageSize = 10)
+        val feed = repository.getArticleReplies(
+            commentId, order, pageSize = 10,
+            onCommentsLoaded = { comments ->
+                currentUserId()?.let { commentVoteCoordinator.acceptRemoteComments(it, comments) }
+            },
+        )
         val job = SupervisorJob(viewModelScope.coroutineContext[Job])
         val scope = CoroutineScope(viewModelScope.coroutineContext + job)
         val sessionFeed = feed.copy(
@@ -80,6 +92,7 @@ class ArticleRepliesViewModel internal constructor(
         previousSession?.cancel()
         scope.launch {
             feed.state.map { it.metadata }.filterNotNull().distinctUntilChanged().collect { metadata ->
+                commentMutations.recordRoot(metadata.mainComment)
                 mutableUiState.update { state ->
                     if (state.feed === sessionFeed) state.copy(metadata = metadata) else state
                 }
@@ -99,9 +112,8 @@ class ArticleRepliesViewModel internal constructor(
 
     fun vote(comment: ArticleComment, target: ArticleCommentVote, userId: Long? = currentUserId()) {
         cacheCommentSnapshot(comment)
-        val postId = articleId.toLongOrNull()?.takeIf { it > 0L } ?: return
         val authenticatedUserId = userId?.takeIf { it == currentUserId() } ?: return
-        commentVoteCoordinator.vote(postId, authenticatedUserId, comment, target)
+        commentVoteCoordinator.vote(authenticatedUserId, comment, target)
     }
 
     fun cacheCommentSnapshot(comment: ArticleComment) { commentSnapshots[comment.id] = comment }
@@ -109,17 +121,17 @@ class ArticleRepliesViewModel internal constructor(
     fun canAcceptInteraction(userId: Long): Boolean = currentUserId() == userId
 
     fun performInteraction(action: ArticleAuthAction, userId: Long) {
-        if (action !is ArticleAuthAction.SetCommentVote) return
         if (action.postId != articleId.toLongOrNull() || currentUserId() != userId) return
+        if (action is ArticleAuthAction.OpenCommentEditor) {
+            commentEditor.open(ReplyTarget(articleId, action.parentId, action.authorName, action.excerpt, action.imageCount, action.rootCommentId))
+            return
+        }
+        if (action !is ArticleAuthAction.SetCommentVote) return
         val comment = commentSnapshots[action.commentId] ?: return
         vote(comment, action.vote, userId)
     }
 
     private fun currentUserId() = (authRepository.state.value as? AuthState.Authenticated)?.userId
-
-    fun onMoreClicked(commentId: Long, parentCommentId: Long) {
-        // TODO: Connect the comment actions menu.
-    }
 
     private companion object {
         const val ORDER_KEY = "articleReplies.order"

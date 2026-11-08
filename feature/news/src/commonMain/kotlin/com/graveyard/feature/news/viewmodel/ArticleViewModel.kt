@@ -15,6 +15,7 @@ import com.graveyard.core.data.repository.NewsRepository
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.designsystem.webview.RichContentReadingState
+import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.news.ArticleCommentOrder
 import com.graveyard.core.model.news.ArticleCommentVote
 import com.graveyard.core.model.news.ArticleCommentThread
@@ -41,11 +42,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 class ArticleViewModel internal constructor(
     private val repository: NewsRepository,
     private val authRepository: AuthRepository,
-    private val commentVoteCoordinator: CommentVoteCoordinator,
     private val articleId: String,
     articleTitle: String,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+    val readingSession = ArticleReadingSession(
+        articleId.toLongOrNull() ?: 0L, viewModelScope, repository, authRepository,
+    )
+    private val commentMutations = readingSession.mutations
+    private val commentVoteCoordinator = readingSession.votes
+    internal val commentEditor = CommentEditorController(
+        readingSession.postId, viewModelScope, repository, authRepository, commentMutations,
+    )
+    val commentMutationState = commentMutations.state
     val readingState = RichContentReadingState(
         savedSnapshot = savedStateHandle[READING_POSITION_KEY],
         onSnapshotChanged = { savedStateHandle[READING_POSITION_KEY] = it },
@@ -105,6 +114,9 @@ class ArticleViewModel internal constructor(
                 !uiState.value.interaction.isBusy) {
                 applyInteraction(result.data, viewerUserId)
             }
+            if (result is DataResult.Success) {
+                result.data.replyNum.toLongOrNull()?.let { commentMutations.recordArticleCount(it) }
+            }
         }
     }
 
@@ -139,6 +151,12 @@ class ArticleViewModel internal constructor(
 
     fun performInteraction(action: ArticleAuthAction, userId: Long) {
         if (action.postId != articleId.toLongOrNull()) return
+        if (action is ArticleAuthAction.OpenCommentEditor) {
+            if (currentUserId() == userId) commentEditor.open(
+                ReplyTarget(articleId, action.parentId, action.authorName, action.excerpt, action.imageCount, action.rootCommentId),
+            )
+            return
+        }
         if (action is ArticleAuthAction.SetCommentVote) {
             voteComment(action.commentId, action.vote, userId)
             return
@@ -146,7 +164,7 @@ class ArticleViewModel internal constructor(
         startInteraction(action, userId)
     }
 
-    fun commentVoteStates(userId: Long?) = commentVoteCoordinator.observeArticle(articleId.toLongOrNull() ?: 0L, userId)
+    fun commentVoteStates(userId: Long?) = commentVoteCoordinator.observe(userId)
 
     fun onCommentLikeClicked(comment: com.graveyard.core.model.news.ArticleComment, parentCommentId: Long) =
         voteComment(comment, ArticleCommentVote.Like, currentUserId())
@@ -164,9 +182,8 @@ class ArticleViewModel internal constructor(
     }
 
     private fun voteComment(comment: com.graveyard.core.model.news.ArticleComment, vote: ArticleCommentVote, userId: Long?) {
-        val postId = articleId.toLongOrNull()?.takeIf { it > 0L } ?: return
         val authenticatedUserId = userId?.takeIf { it == currentUserId() } ?: return
-        commentVoteCoordinator.vote(postId, authenticatedUserId, comment, vote)
+        commentVoteCoordinator.vote(authenticatedUserId, comment, vote)
     }
 
     private fun findComment(commentId: Long): com.graveyard.core.model.news.ArticleComment? {
@@ -223,7 +240,7 @@ class ArticleViewModel internal constructor(
                 }
                 checkIdentity()
                 if (action == null) return@launch
-                if (action is ArticleAuthAction.SetCommentVote) return@launch
+                if (action is ArticleAuthAction.SetCommentVote || action is ArticleAuthAction.OpenCommentEditor) return@launch
                 val before = uiState.value.interaction
                 val viewer = before.viewer ?: return@launch
                 val changed = when (action) {
@@ -350,6 +367,12 @@ class ArticleViewModel internal constructor(
         (it + delta).coerceAtLeast(0).toString()
     } ?: this
 
+    override fun onCleared() {
+        readingSession.close()
+        commentSnapshots.clear()
+        super.onCleared()
+    }
+
     fun loadComments() {
         if (mutableCommentsState.value.feed != null) return
         val postId = articleId.toLongOrNull()?.takeIf { it > 0L }
@@ -360,6 +383,9 @@ class ArticleViewModel internal constructor(
         val feed = repository.getArticleComments(
             postId = postId,
             order = mutableCommentsState.value.order,
+            onCommentsLoaded = { comments ->
+                currentUserId()?.let { commentVoteCoordinator.acceptRemoteComments(it, comments) }
+            },
         )
         commentsSessionJob?.cancel()
         val sessionJob = SupervisorJob(viewModelScope.coroutineContext[Job])
@@ -370,7 +396,11 @@ class ArticleViewModel internal constructor(
                 .map { pagingData ->
                     pagingData
                         .filter { it.mainComment.isVisible }
-                        .map { it.withVisibleReplies() }
+                        .map { thread ->
+                            thread.withVisibleReplies().also {
+                                commentMutations.recordRoot(it.mainComment)
+                            }
+                        }
                 }
                 .cachedIn(sessionScope),
         )
@@ -383,7 +413,9 @@ class ArticleViewModel internal constructor(
                     it.copy(
                         hotComments = it.hotComments
                             .filter { thread -> thread.mainComment.isVisible }
-                            .map { thread -> thread.withVisibleReplies() },
+                            .map { thread ->
+                                thread.withVisibleReplies().also { commentMutations.recordRoot(it.mainComment) }
+                            },
                     )
                 }
                 mutableCommentsState.update { current ->
@@ -411,10 +443,6 @@ class ArticleViewModel internal constructor(
         commentsSessionJob = null
         mutableCommentsState.update { it.copy(order = order, feed = null, metadata = null, error = null) }
         loadComments()
-    }
-
-    fun onCommentMoreClicked(commentId: Long, parentCommentId: Long) {
-        // TODO: Connect the comment actions menu.
     }
 
     fun onMoreClicked() {

@@ -23,6 +23,7 @@ internal class ArticleRepliesPagingSource(
     private val commentId: Long,
     private val order: ArticleReplyOrder,
     private val pageSize: Int,
+    private val onCommentsLoaded: (List<ArticleComment>) -> Unit,
     private val onPageLoaded: (ArticleRepliesMetadata) -> Unit,
 ) : PagingSource<Long, ArticleComment>() {
     private val loadedReplyIds = linkedSetOf<Long>()
@@ -57,13 +58,15 @@ internal class ArticleRepliesPagingSource(
                 nextCursor != null && nextCursor !in requestedCursors
 
             // Commit IDs only after mapping succeeds, so failed pages can be retried.
-            val (pageData, metadata) = withContext(Dispatchers.Default) {
+            val (pageData, metadata, remoteComments) = withContext(Dispatchers.Default) {
                 val thread = response.copy(
-                    replyComments = rawReplies
-                        .filter { it.comment.id !in loadedReplyIds }
-                        .distinctBy { it.comment.id },
+                    replyComments = rawReplies.distinctBy { it.comment.id },
                 ).toArticleCommentThread()
-                thread.replies to ArticleRepliesMetadata(thread.mainComment, thread.isManager)
+                Triple(
+                    thread.replies.filter { it.id !in loadedReplyIds },
+                    ArticleRepliesMetadata(thread.mainComment, thread.isManager),
+                    (listOf(thread.mainComment) + thread.replies).distinctBy { it.id },
+                )
             }
 
             currentCoroutineContext().ensureActive()
@@ -75,6 +78,7 @@ internal class ArticleRepliesPagingSource(
             )
             loadedReplyIds += pageIds
             if (hasMore) requestedCursors += requireNotNull(nextCursor)
+            onCommentsLoaded(remoteComments)
             onPageLoaded(metadata)
             result
         } catch (exception: CancellationException) {

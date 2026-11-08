@@ -72,6 +72,7 @@ import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
 import com.graveyard.feature.news.viewmodel.ArticleRepliesUiState
 import com.graveyard.feature.news.viewmodel.CommentVoteUiState
+import com.graveyard.feature.news.viewmodel.CommentMutationState
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_comment_reply
@@ -91,6 +92,7 @@ import yingdilite.feature.news.generated.resources.news_loading_more
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ArticleRepliesPage(
+    mutations: CommentMutationState,
     commentId: Long,
     state: ArticleRepliesUiState,
     replies: LazyPagingItems<ArticleComment>,
@@ -101,17 +103,22 @@ internal fun ArticleRepliesPage(
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
-    onReplyClick: (ArticleComment) -> Unit = {},
+    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
+    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
     composerVisible: Boolean = false,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
     snackbarHostState: SnackbarHostState,
 ) {
-    val root = state.metadata?.mainComment
+    val root = state.metadata?.mainComment?.let(mutations::applyComment)
     val snapshot = replies.itemSnapshotList
+    val remoteIds = snapshot.items.mapTo(mutableSetOf()) { it.id }
+    val localReplies = if (state.order == ArticleReplyOrder.Descending) {
+        mutations.newReplies[commentId].orEmpty().filter { it.id !in remoteIds }.map(mutations::applyComment)
+    } else emptyList()
+    val presentedCount = localReplies.size + snapshot.size
     val refresh = replies.loadState.refresh
     val append = replies.loadState.append
-    val hasReplies = snapshot.size > 0
+    val hasReplies = presentedCount > 0
     val error = state.error ?: (refresh as? LoadState.Error)?.let {
         (it.error as? DataException)?.error ?: DataError.Unknown
     }
@@ -149,12 +156,22 @@ internal fun ArticleRepliesPage(
         },
         bottomBar = {
             if (root != null) {
-                TextButton(
-                    onClick = { if (!composerVisible) onReplyClick(root) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (composerVisible) 0f else 1f),
-                    enabled = !composerVisible,
+                Surface(
+                    modifier = Modifier.fillMaxWidth().alpha(if (composerVisible) 0f else 1f),
                 ) {
-                    Text(stringResource(Res.string.article_comment_reply))
+                    Box(
+                        Modifier.fillMaxWidth().windowInsetsPadding(
+                            stableSafeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                        ),
+                    ) {
+                        TextButton(
+                            onClick = { if (!composerVisible && root.isVisible && !root.authorDelete) onReplyClick(root, root.id) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            enabled = !composerVisible && root.isVisible && !root.authorDelete,
+                        ) {
+                            Text(stringResource(Res.string.article_comment_reply))
+                        }
+                    }
                 }
             }
         },
@@ -206,12 +223,16 @@ internal fun ArticleRepliesPage(
                             }
                         }
                         hasReplies -> items(
-                            count = snapshot.size,
-                            key = { index -> snapshot.items.getOrNull(index)?.id?.let { "reply-$it" } ?: "placeholder-$index" },
+                            count = presentedCount,
+                            key = { index -> (localReplies.getOrNull(index)
+                                ?: snapshot.items.getOrNull(index - localReplies.size))?.id?.let { "reply-$it" } ?: "placeholder-$index" },
                             contentType = { "reply" },
                         ) { index ->
-                            if (replies.itemSnapshotList === snapshot) replies[index]
-                            snapshot.items.getOrNull(index)?.let { reply ->
+                            val remoteIndex = index - localReplies.size
+                            if (remoteIndex >= 0 && replies.itemSnapshotList === snapshot) replies[remoteIndex]
+                            val presented = localReplies.getOrNull(index)
+                                ?: snapshot.items.getOrNull(remoteIndex)?.let(mutations::applyComment)
+                            presented?.let { reply ->
                                 ArticleThreadCommentItem(
                                     reply, commentId, false, false,
                                     onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick,

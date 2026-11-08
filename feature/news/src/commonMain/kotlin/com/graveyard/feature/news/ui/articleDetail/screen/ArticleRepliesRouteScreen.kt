@@ -18,48 +18,64 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.graveyard.core.data.auth.AuthState
-import com.graveyard.core.data.result.DataError
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
-import com.graveyard.core.designsystem.component.ReplyAttachment
-import com.graveyard.core.designsystem.component.ReplyEditorHost
 import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentVote
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
+import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentEditor
+import com.graveyard.feature.news.ui.articleDetail.component.CommentActionsDialog
+import com.graveyard.feature.news.ui.articleDetail.component.CommentVoteFeedback
+import com.graveyard.feature.news.ui.articleDetail.component.CommentEditorFeedback
+import com.graveyard.feature.news.ui.articleDetail.component.toAuthAction
+import com.graveyard.feature.news.viewmodel.CommentMutationState
+import yingdilite.feature.news.generated.resources.article_auth_comment
 import com.graveyard.feature.news.viewmodel.ArticleRepliesViewModel
-import org.jetbrains.compose.resources.getString
+import com.graveyard.feature.news.viewmodel.ArticleReadingSession
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_auth_hate
 import yingdilite.feature.news.generated.resources.article_auth_like
-import yingdilite.feature.news.generated.resources.article_interaction_failed
-import yingdilite.feature.news.generated.resources.article_reply_editor_author
 
 @Composable
 fun ArticleRepliesRouteScreen(
     articleId: String,
     commentId: Long,
+    readingSession: ArticleReadingSession,
     onBack: () -> Unit,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     authState: AuthState,
     authResult: AuthResult?,
     onTakeAuthResult: (AuthResult) -> AuthResult?,
     onRequireLogin: (AuthContinuation, String) -> Unit,
-    viewModel: ArticleRepliesViewModel = koinViewModel { parametersOf(articleId, commentId) },
+    viewModel: ArticleRepliesViewModel = koinViewModel { parametersOf(articleId, commentId, readingSession) },
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    val editorSnackbarHostState = remember { SnackbarHostState() }
+    val editor = viewModel.commentEditor
+    val editorState by editor.state.collectAsStateWithLifecycle()
+    val mutations by viewModel.commentMutationState.collectAsStateWithLifecycle(initialValue = CommentMutationState())
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val interactive = LocalNewsPresentation.current.interactive
     val userId = (authState as? AuthState.Authenticated)?.userId
     val voteStatesFlow = remember(viewModel, userId) { viewModel.commentVoteStates(userId) }
     val voteStates by voteStatesFlow.collectAsStateWithLifecycle(initialValue = emptyMap())
-    var lastFeedbackId by rememberSaveable { mutableStateOf(0L) }
     val likeMessage = stringResource(Res.string.article_auth_like)
     val dislikeMessage = stringResource(Res.string.article_auth_hate)
+    val commentMessage = stringResource(Res.string.article_auth_comment)
+    fun openEditor(comment: ArticleComment, rootId: Long) {
+        if (!interactive || authState == AuthState.Restoring || authResult != null) return
+        val target = ReplyTarget(articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size, rootId)
+        when (authState) {
+            AuthState.Guest -> onRequireLogin(target.toAuthAction(), commentMessage)
+            is AuthState.Authenticated -> editor.open(target)
+            AuthState.Restoring -> Unit
+        }
+    }
     fun submitVote(comment: ArticleComment, target: ArticleCommentVote) {
         if (!interactive || authState == AuthState.Restoring || authResult != null) return
         viewModel.cacheCommentSnapshot(comment)
@@ -80,12 +96,7 @@ fun ArticleRepliesRouteScreen(
         }
     }
     val replies = viewModel.replies.collectAsLazyPagingItems()
-    var editorVisible by rememberSaveable { mutableStateOf(false) }
-    var editorText by rememberSaveable { mutableStateOf("") }
-    var editorAttachments by remember { mutableStateOf(emptyList<ReplyAttachment>()) }
-    val root = state.metadata?.mainComment
-    val replyAuthorFallback = stringResource(Res.string.article_reply_editor_author)
-    var editorTarget by remember { mutableStateOf(ReplyTarget(articleId, commentId, root?.author?.username ?: replyAuthorFallback, root?.content.orEmpty(), root?.imageUrls?.size ?: 0)) }
+    val editorVisible = editorState.visible
     val backHandlerState = rememberNavigationEventState(
         currentInfo = RepliesNavigationEventInfo,
         backInfo = listOf(RepliesNavigationEventInfo),
@@ -94,7 +105,7 @@ fun ArticleRepliesRouteScreen(
     NavigationBackHandler(
         state = backHandlerState,
         isBackEnabled = interactive && editorVisible,
-        onBackCompleted = { editorVisible = false },
+        onBackCompleted = editor::dismiss,
     )
     LaunchedEffect(authResult?.request?.requestId, userId, interactive) {
         if (interactive && authResult != null && userId == authResult.userId &&
@@ -103,41 +114,27 @@ fun ArticleRepliesRouteScreen(
             (claimed.request.continuation as? ArticleAuthAction)?.let { viewModel.performInteraction(it, claimed.userId) }
         }
     }
-    LaunchedEffect(voteStates, interactive) {
-        if (!interactive) return@LaunchedEffect
-        voteStates.values.firstOrNull { it.feedbackId > lastFeedbackId }?.let { feedback ->
-            lastFeedbackId = feedback.feedbackId
-            snackbarHostState.showSnackbar((feedback.error as? DataError.Business)?.retMsg?.takeIf { it.isNotBlank() }
-                ?: getString(Res.string.article_interaction_failed))
-        }
+    CommentVoteFeedback(viewModel.readingSession, userId, interactive, snackbarHostState)
+    CommentEditorFeedback(editor, interactive, editorSnackbarHostState) { target ->
+        onRequireLogin(target.toAuthAction(), commentMessage)
     }
+    CommentActionsDialog(editor, editorState, interactive)
     Box(Modifier.fillMaxSize()) {
         ArticleRepliesPage(
-            commentId = commentId, state = state, replies = replies, listState = listState,
+            commentId = commentId, state = state, replies = replies, listState = listState, mutations = mutations,
             onBack = {
-                if (editorVisible) editorVisible = false else if (interactive) onBack()
+                if (editorVisible) editor.dismiss() else if (interactive) onBack()
             }, onLoad = viewModel::loadReplies,
             onOrderSelected = { if (interactive) viewModel.selectOrder(it) },
             onImageClick = { urls, index -> if (interactive) onImageClick(urls, index) },
             onLikeClicked = { comment, _ -> submitVote(comment, ArticleCommentVote.Like) },
             onDislikeClicked = { comment, _ -> submitVote(comment, ArticleCommentVote.Dislike) },
-            onMoreClicked = viewModel::onMoreClicked,
-            onReplyClick = { comment -> editorTarget = ReplyTarget(articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size); editorVisible = true },
+            onMoreClicked = { comment, _ -> if (interactive) editor.showActions(comment) },
+            onReplyClick = ::openEditor,
             composerVisible = editorVisible,
             voteStates = voteStates, snackbarHostState = snackbarHostState,
         )
-        ReplyEditorHost(
-            visible = editorVisible,
-            target = editorTarget,
-            text = editorText,
-            attachments = editorAttachments,
-            onTextChange = { editorText = it },
-            onAddAttachments = { incoming -> editorAttachments = (editorAttachments + incoming).take(3) },
-            onRemoveAttachment = { editorAttachments = editorAttachments - it },
-            onDismiss = { editorVisible = false },
-            onSend = { /* TODO: connect create-comment */ },
-            modifier = Modifier.fillMaxSize(),
-        )
+        ArticleCommentEditor(editor, editorState, interactive, editorSnackbarHostState)
     }
 }
 

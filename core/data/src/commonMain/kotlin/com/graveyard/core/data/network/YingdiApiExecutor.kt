@@ -24,7 +24,8 @@ internal class YingdiApiExecutor(
         form: YingdiSignedForm,
         expectedArrayField: String? = null,
         allowNullArray: Boolean = false,
-    ): T = post(path, form, serializer<T>(), expectedArrayField, allowNullArray)
+        expectedUserId: Long? = null,
+    ): T = post(path, form, serializer<T>(), expectedArrayField, allowNullArray, expectedUserId)
 
     suspend fun <T> post(
         path: String,
@@ -32,7 +33,8 @@ internal class YingdiApiExecutor(
         serializer: KSerializer<T>,
         expectedArrayField: String? = null,
         allowNullArray: Boolean = false,
-    ): T = withRefreshedToken { token ->
+        expectedUserId: Long? = null,
+    ): T = withRefreshedToken(expectedUserId) { token ->
         send(path, form, token, serializer, expectedArrayField, allowNullArray)
     }
 

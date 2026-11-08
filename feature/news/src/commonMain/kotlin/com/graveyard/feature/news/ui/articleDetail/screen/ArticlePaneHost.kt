@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -27,8 +28,6 @@ import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.designsystem.webview.RichContentReadingState
-import com.graveyard.core.designsystem.component.ReplyAttachment
-import com.graveyard.core.designsystem.component.ReplyEditorHost
 import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.news.ArticleCommentOrder
 import com.graveyard.core.model.news.ArticleComment
@@ -37,6 +36,10 @@ import com.graveyard.feature.news.navigation.NewsLayoutMode
 import com.graveyard.feature.news.navigation.NewsPresentation
 import com.graveyard.feature.news.viewmodel.ArticleCommentsUiState
 import com.graveyard.feature.news.viewmodel.ArticleUiState
+import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentEditor
+import com.graveyard.feature.news.viewmodel.CommentEditorController
+import com.graveyard.feature.news.viewmodel.CommentEditorState
+import com.graveyard.feature.news.viewmodel.CommentMutationState
 import com.graveyard.feature.news.viewmodel.CommentVoteUiState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -70,7 +73,10 @@ internal fun ArticlePaneHost(
     voteEnabled: Boolean = true,
     isVoteCoolingDown: Boolean = false,
     voteCooldownProgress: () -> Float = { 1f },
-    onWriteCommentClick: () -> Unit = {},
+    editor: CommentEditorController,
+    editorState: CommentEditorState,
+    mutations: CommentMutationState,
+    onOpenEditor: (ReplyTarget) -> Unit,
     onFireClick: (SnackbarHostState) -> Unit = {},
     onHateClick: (SnackbarHostState) -> Unit = {},
     onFavoriteClick: () -> Unit = {},
@@ -78,10 +84,11 @@ internal fun ArticlePaneHost(
     onCommentOrderSelected: (ArticleCommentOrder) -> Unit,
     onCommentLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onCommentDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onCommentMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
+    onCommentMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     commentVoteStates: Map<Long, CommentVoteUiState> = emptyMap(),
     articleSnackbarHostState: SnackbarHostState,
     commentsSnackbarHostState: SnackbarHostState,
+    editorSnackbarHostState: SnackbarHostState,
 ) {
     // Keep the presenter and scroll position outside the single/dual-pane branches.
     val commentsFlow: Flow<PagingData<ArticleCommentThread>> = remember(commentsState.feed) {
@@ -99,12 +106,14 @@ internal fun ArticlePaneHost(
     }
     val pageState = rememberSaveableStateHolder()
     var singlePaneFocus by rememberSaveable { mutableStateOf(DETAIL_PAGE) }
-    var editorVisible by rememberSaveable { mutableStateOf(false) }
-    var editorText by rememberSaveable { mutableStateOf("") }
-    var editorAttachments by remember { mutableStateOf(emptyList<ReplyAttachment>()) }
+    val editorVisible = editorState.visible
+    val currentEditorVisible by rememberUpdatedState(editorVisible)
     val articleReplyAuthor = stringResource(Res.string.article_reply_editor_article)
     val articleReplyPlaceholder = stringResource(Res.string.article_reply_editor_placeholder)
-    var editorTarget by remember { mutableStateOf(ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder)) }
+    fun openArticleEditor() = onOpenEditor(ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder))
+    fun openReplyEditor(comment: ArticleComment, rootId: Long) = onOpenEditor(
+        ReplyTarget(uiState.articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size, rootId),
+    )
     val pagerState = rememberPagerState(
         initialPage = singlePaneFocus,
         pageCount = { PAGE_COUNT },
@@ -147,7 +156,7 @@ internal fun ArticlePaneHost(
             (backHandlerState.transitionState as? NavigationEventTransitionState.InProgress)
                 ?.latestEvent
         }.collect { event ->
-            if (event == null) return@collect
+            if (event == null || currentEditorVisible) return@collect
             predictiveBackInProgress = true
             val progress = event.progress.coerceIn(0f, 1f)
             if (progress <= 0.5f) {
@@ -194,7 +203,7 @@ internal fun ArticlePaneHost(
             }
         },
         onBackCompleted = {
-            if (editorVisible) editorVisible = false else handleBack()
+            if (editorVisible) editor.dismiss() else handleBack()
         },
     )
 
@@ -220,7 +229,7 @@ internal fun ArticlePaneHost(
                             voteEnabled = voteEnabled,
                             isVoteCoolingDown = isVoteCoolingDown,
                             voteCooldownProgress = voteCooldownProgress,
-                            onWriteCommentClick = { editorTarget = ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder); editorVisible = true },
+                            onWriteCommentClick = ::openArticleEditor,
                             composerVisible = editorVisible,
                             onFireClick = onFireClick,
                             onHateClick = onHateClick,
@@ -235,6 +244,7 @@ internal fun ArticlePaneHost(
                     if (!presentation.repliesVisible) pageState.SaveableStateProvider(COMMENTS_PAGE) {
                         ArticleCommentsPage(
                             commentsState = commentsState,
+                            mutations = mutations,
                             comments = comments,
                             listState = commentsListState,
                             likeNum = likeNum,
@@ -246,9 +256,9 @@ internal fun ArticlePaneHost(
                             voteCooldownProgress = voteCooldownProgress,
                             onFireClick = onFireClick,
                             onHateClick = onHateClick,
-                            onWriteCommentClick = { editorTarget = ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder); editorVisible = true },
+                            onWriteCommentClick = ::openArticleEditor,
                             composerVisible = editorVisible,
-                            onReplyClick = { comment -> editorTarget = ReplyTarget(uiState.articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size); editorVisible = true },
+                            onReplyClick = ::openReplyEditor,
                             onLoadComments = onLoadComments,
                             onOrderSelected = onCommentOrderSelected,
                             onImageClick = onImageClick,
@@ -261,18 +271,7 @@ internal fun ArticlePaneHost(
                         )
                     }
                 }
-                ReplyEditorHost(
-                    visible = editorVisible,
-                    target = editorTarget,
-                    text = editorText,
-                    attachments = editorAttachments,
-                    onTextChange = { editorText = it },
-                    onAddAttachments = { incoming -> editorAttachments = (editorAttachments + incoming).take(3) },
-                    onRemoveAttachment = { editorAttachments = editorAttachments - it },
-                    onDismiss = { editorVisible = false },
-                    onSend = { /* TODO: connect create-comment */ },
-                    modifier = Modifier.fillMaxSize(),
-                )
+                ArticleCommentEditor(editor, editorState, presentation.interactive && !presentation.repliesVisible, editorSnackbarHostState)
             },
         ) { measurables, constraints ->
             val detailWidth = (presentation.detailWidth * density).toInt().coerceIn(0, constraints.maxWidth)
@@ -290,7 +289,7 @@ internal fun ArticlePaneHost(
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
-            userScrollEnabled = presentation.interactive && !predictiveBackInProgress,
+            userScrollEnabled = presentation.interactive && !predictiveBackInProgress && !editorVisible,
             key = { page -> page },
         ) { page ->
             pageState.SaveableStateProvider(page) {
@@ -314,7 +313,7 @@ internal fun ArticlePaneHost(
                         voteCooldownProgress = voteCooldownProgress,
                         onFireClick = onFireClick,
                         onHateClick = onHateClick,
-                        onWriteCommentClick = { editorTarget = ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder); editorVisible = true },
+                        onWriteCommentClick = ::openArticleEditor,
                         composerVisible = editorVisible,
                         onFavoriteClick = onFavoriteClick,
                         onCommentsClick = {
@@ -327,6 +326,7 @@ internal fun ArticlePaneHost(
 
                     COMMENTS_PAGE -> ArticleCommentsPage(
                         commentsState = commentsState,
+                        mutations = mutations,
                         comments = comments,
                         listState = commentsListState,
                         likeNum = likeNum,
@@ -337,9 +337,9 @@ internal fun ArticlePaneHost(
                         voteCooldownProgress = voteCooldownProgress,
                         onFireClick = onFireClick,
                         onHateClick = onHateClick,
-                        onWriteCommentClick = { editorTarget = ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder); editorVisible = true },
+                        onWriteCommentClick = ::openArticleEditor,
                         composerVisible = editorVisible,
-                        onReplyClick = { comment -> editorTarget = ReplyTarget(uiState.articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size); editorVisible = true },
+                        onReplyClick = ::openReplyEditor,
                         onLoadComments = onLoadComments,
                         onOrderSelected = onCommentOrderSelected,
                         onImageClick = onImageClick,
@@ -353,18 +353,7 @@ internal fun ArticlePaneHost(
                 }
             }
         }
-        ReplyEditorHost(
-            visible = editorVisible,
-            target = editorTarget,
-            text = editorText,
-            attachments = editorAttachments,
-            onTextChange = { editorText = it },
-            onAddAttachments = { incoming -> editorAttachments = (editorAttachments + incoming).take(3) },
-            onRemoveAttachment = { editorAttachments = editorAttachments - it },
-            onDismiss = { editorVisible = false },
-            onSend = { /* TODO: connect create-comment */ },
-            modifier = Modifier.fillMaxSize(),
-        )
+        ArticleCommentEditor(editor, editorState, presentation.interactive && !presentation.repliesVisible, editorSnackbarHostState)
     }
 }
 

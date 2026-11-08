@@ -7,6 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.ViewModelStoreProvider
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
@@ -56,6 +60,18 @@ class NavigationState(
     val topLevelStack: NavBackStack<NavKey>,
     val subStacks: Map<NavKey, NavBackStack<NavKey>>,
 ) {
+    internal val entryViewModelStoreProviders = mutableMapOf<NavKey, ViewModelStoreProvider>()
+
+    /** Uses the same store as the destination decorator, including while its content is hidden. */
+    @Composable
+    fun rememberEntryViewModelStoreOwner(topLevelKey: NavKey, contentKey: Any): ViewModelStoreOwner =
+        rememberViewModelStoreOwner(
+            key = contentKey,
+            provider = entryViewModelStoreProviders.getValue(topLevelKey),
+            // Look up the parent VM without binding it to the reply entry's saved state.
+            savedStateRegistryOwner = null,
+        )
+
     val currentTopLevelKey: NavKey by derivedStateOf { topLevelStack.last() }
 
     val topLevelKeys get() = subStacks.keys
@@ -81,10 +97,12 @@ class NavigationState(
  */
 @Composable
 fun NavigationState.toEntries(entryProvider: (NavKey) -> NavEntry<NavKey>): SnapshotStateList<NavEntry<NavKey>> {
-    val decoratedEntries = subStacks.mapValues { (_, stack) ->
+    val decoratedEntries = subStacks.mapValues { (topLevelKey, stack) ->
+        val provider = rememberViewModelStoreProvider(key = topLevelKey)
+        entryViewModelStoreProviders[topLevelKey] = provider
         val decorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
-            rememberViewModelStoreNavEntryDecorator<NavKey>(),
+            rememberViewModelStoreNavEntryDecorator<NavKey>(viewModelStoreProvider = provider),
         )
         rememberDecoratedNavEntries(
             backStack = stack,

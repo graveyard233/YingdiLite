@@ -104,9 +104,9 @@ internal fun ArticleCommentItem(
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onViewReplies: (commentId: Long) -> Unit,
-    onReplyClick: (ArticleComment) -> Unit = {},
+    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     showDivider: Boolean = true,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
@@ -164,9 +164,9 @@ internal fun ArticleThreadCommentItem(
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
-    onReplyClick: (ArticleComment) -> Unit = {},
+    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
@@ -187,12 +187,12 @@ private fun CommentBody(
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState>,
-    onReplyClick: (ArticleComment) -> Unit = {},
+    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
 ) {
     CommentAuthorHeader(comment, isManager, showLevel = showLevel, onMoreClicked = {
-        onMoreClicked(comment.id, parentCommentId)
+        onMoreClicked(comment, parentCommentId)
     })
     CommentContent(comment, Modifier.padding(top = 6.dp), collapsible = collapsible)
     if (comment.isVisible && !comment.authorDelete) {
@@ -208,9 +208,9 @@ private fun ReplyPreview(
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState>,
-    onReplyClick: (ArticleComment) -> Unit = {},
+    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
 ) {
     Column(modifier = Modifier.padding(top = 8.dp)) {
         ReplyContent(comment)
@@ -425,9 +425,9 @@ private fun ReplyFooter(
     parentCommentId: Long,
     onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (commentId: Long, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState>,
-  onReplyClick: (ArticleComment) -> Unit = {},
+    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
 ) {
     val metadata = AnnotatedString(commentMetadata(comment))
     val deleted = comment.authorDelete || !comment.isVisible
@@ -518,9 +518,9 @@ private fun CommentActions(
     onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     modifier: Modifier = Modifier,
-    onMoreClicked: ((commentId: Long, parentCommentId: Long) -> Unit)? = null,
+    onMoreClicked: ((comment: ArticleComment, parentCommentId: Long) -> Unit)? = null,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
-    onReplyClick: (ArticleComment) -> Unit = {},
+    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
 ) {
     val voteState = voteStates[comment.id]
     val vote = voteState?.vote ?: comment.action
@@ -548,7 +548,7 @@ private fun CommentActions(
                     icon = AppIcon.Reply,
                     label = stringResource(Res.string.article_comment_reply),
                     onClick = {
-                        onReplyClick(comment)
+                        onReplyClick(comment, parentCommentId)
                     },
                     enabled = true,
                 )
@@ -585,7 +585,7 @@ private fun CommentActions(
                 CommentIconButton(
                     icon = AppIcon.MoreVert,
                     label = stringResource(Res.string.article_comment_more),
-                    onClick = { onMoreClicked(comment.id, parentCommentId) },
+                    onClick = { onMoreClicked(comment, parentCommentId) },
                 )
             }
         }

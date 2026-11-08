@@ -19,6 +19,18 @@ sealed interface ArticleAuthAction : AuthContinuation {
     @SerialName("article.setCollected")
     data class SetCollected(override val postId: Long, val collected: Boolean) : ArticleAuthAction
 
+    /** Login resumes the editor; sending still requires the user's send action. */
+    @Serializable
+    @SerialName("article.openCommentEditor")
+    data class OpenCommentEditor(
+        override val postId: Long,
+        val parentId: Long = 0L,
+        val rootCommentId: Long? = null,
+        val authorName: String,
+        val excerpt: String,
+        val imageCount: Int = 0,
+    ) : ArticleAuthAction
+
     @Serializable
     @SerialName("article.setCommentVote")
     data class SetCommentVote(

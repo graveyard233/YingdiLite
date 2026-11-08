@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -90,7 +91,14 @@ import yingdilite.core.designsystem.generated.resources.tx_13
 import yingdilite.core.designsystem.generated.resources.tx_14
 import yingdilite.core.designsystem.generated.resources.tx_15
 
-data class ReplyTarget(val postId: String, val parentId: Long, val authorName: String, val excerpt: String, val imageCount: Int = 0)
+data class ReplyTarget(
+    val postId: String,
+    val parentId: Long,
+    val authorName: String,
+    val excerpt: String,
+    val imageCount: Int = 0,
+    val rootCommentId: Long? = if (parentId == 0L) null else parentId,
+)
 data class ReplyLocalImage(val bytes: ByteArray, val mimeType: String = "image/*", val sourceKey: String = "")
 sealed interface ReplyAttachment { data class Local(val image: ReplyLocalImage) : ReplyAttachment; data class Sticker(val item: ReplySticker) : ReplyAttachment }
 data class ReplySticker(val packId: String, val id: String, val resource: DrawableResource, val remoteUrl: String)
@@ -121,6 +129,8 @@ fun ReplyEditorSheet(
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
     stickerPacks: List<ReplyStickerPack> = defaultReplyStickerPacks,
+    isSending: Boolean = false,
+    errorMessage: String? = null,
 ) {
     var inputMode by remember { mutableStateOf(ReplyEditorInputMode.Text) }
     var selectedPack by remember { mutableStateOf(0) }
@@ -186,7 +196,7 @@ fun ReplyEditorSheet(
                         )
                     }
                 }
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = onDismiss, enabled = !isSending) {
                     Icon(
                         imageVector = AppIcon.Close.imageVector,
                         contentDescription = stringResource(Res.string.reply_editor_close),
@@ -197,6 +207,7 @@ fun ReplyEditorSheet(
             BasicTextField(
                 value = text,
                 onValueChange = onTextChange,
+                enabled = !isSending,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
@@ -227,6 +238,9 @@ fun ReplyEditorSheet(
                     }
                 },
             )
+            if (errorMessage != null) {
+                Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
             if (attachments.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -251,6 +265,7 @@ fun ReplyEditorSheet(
                             }
                             IconButton(
                                 onClick = { onRemoveAttachment(attachment) },
+                                enabled = !isSending,
                                 modifier = Modifier.align(Alignment.TopEnd).size(28.dp),
                             ) {
                                 Icon(
@@ -270,6 +285,7 @@ fun ReplyEditorSheet(
             ) {
                 IconButton(
                     onClick = { if (remaining > 0) picker(remaining) },
+                    enabled = !isSending && remaining > 0,
                     modifier = Modifier.size(48.dp),
                     colors = IconButtonDefaults.iconButtonColors(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -282,6 +298,7 @@ fun ReplyEditorSheet(
                     )
                 }
                 IconButton(
+                    enabled = !isSending,
                     onClick = {
                         if (inputMode == ReplyEditorInputMode.Stickers) {
                             inputMode = ReplyEditorInputMode.Text
@@ -325,10 +342,11 @@ fun ReplyEditorSheet(
                 }
                 Spacer(Modifier.weight(1f))
                 Button(
-                    onClick = { onSend(); /* TODO: connect create-comment */ },
-                    enabled = text.isNotBlank() || attachments.isNotEmpty(),
+                    onClick = onSend,
+                    enabled = text.isNotBlank() && !isSending,
                 ) {
-                    Text(stringResource(Res.string.reply_editor_send))
+                    if (isSending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else Text(stringResource(Res.string.reply_editor_send))
                 }
             }
             if (inputMode == ReplyEditorInputMode.Stickers) {
@@ -353,7 +371,7 @@ fun ReplyEditorSheet(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .clickable(enabled = remaining > 0) {
+                                    .clickable(enabled = !isSending && remaining > 0) {
                                         onAddAttachments(listOf(ReplyAttachment.Sticker(sticker)))
                                     },
                                 contentScale = ContentScale.Fit,
@@ -364,6 +382,7 @@ fun ReplyEditorSheet(
                         stickerPacks.forEachIndexed { index, pack ->
                             Tab(
                                 selected = selectedPack == index,
+                                enabled = !isSending,
                                 onClick = { selectedPack = index },
                                 text = { Text(stringResource(pack.title)) },
                             )

@@ -28,7 +28,7 @@ internal fun CommentGroup.toArticleCommentThread(): ArticleCommentThread {
     )
 }
 
-private fun CommentReply.toArticleComment(): ArticleComment = comment.toArticleComment(user, action)
+internal fun CommentReply.toArticleComment(): ArticleComment = comment.toArticleComment(user, action)
 
 private fun CommentItem.toArticleComment(author: CommentUser, action: Int): ArticleComment =
     ArticleComment(

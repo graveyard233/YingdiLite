@@ -3,6 +3,7 @@ package com.graveyard.core.data.network
 import com.graveyard.core.data.network.model.ArticleContentResponse
 import com.graveyard.core.data.network.model.CommentGroup
 import com.graveyard.core.data.network.model.CommentListResponse
+import com.graveyard.core.data.network.model.CommentReply
 import com.graveyard.core.data.network.model.NewsListResponse
 import com.graveyard.core.data.network.model.TagDetail
 import com.graveyard.core.data.network.model.TopContentResponse
@@ -54,6 +55,22 @@ internal interface YingdiData {
         order: String,
         size: Int = 10,
     ): CommentGroup
+
+    /**
+     * 发表与回复共用接口，直接返回单条评论。
+     * [parentId] 为 `0` 时发表主评论，否则传被回复评论自身的 ID（包括子评论）。
+     * [content] 是仓库层预处理后的非空正文，[imageUrls] 是已上传的图片或表情 URL。
+     */
+    suspend fun createComment(
+        postId: Long,
+        parentId: Long,
+        content: String,
+        imageUrls: List<String>,
+        expectedUserId: Long? = null,
+    ): CommentReply
+
+    /** 删除主评论或回复，传评论自身的 ID；成功时无响应体。 */
+    suspend fun deleteComment(commentId: Long, expectedUserId: Long? = null)
 
     /**
      * 收藏 / 取消收藏文章：`POST /web/post/collect`。

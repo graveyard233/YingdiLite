@@ -92,6 +92,9 @@ import com.graveyard.yingdilite.navigation.auth.normaliseLegacyLogin
 import com.graveyard.yingdilite.navigation.auth.openLogin
 import com.graveyard.yingdilite.navigation.auth.openLoginAgreement
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+import com.graveyard.feature.news.viewmodel.ArticleViewModel
 import com.graveyard.yingdilite.navigation.news.NewsSceneStrategy
 import com.graveyard.yingdilite.navigation.news.calculateNewsLayout
 import com.graveyard.yingdilite.navigation.news.calculateNewsSingleLayout
@@ -154,6 +157,7 @@ fun AppNavigation(
                 subclass(ArticleAuthAction.SetVote::class, ArticleAuthAction.SetVote.serializer())
                 subclass(ArticleAuthAction.SetCollected::class, ArticleAuthAction.SetCollected.serializer())
                 subclass(ArticleAuthAction.SetCommentVote::class, ArticleAuthAction.SetCommentVote.serializer())
+                subclass(ArticleAuthAction.OpenCommentEditor::class, ArticleAuthAction.OpenCommentEditor.serializer())
             }
         }
     }
@@ -205,6 +209,7 @@ fun AppNavigation(
     val currentTargetPresentation by rememberUpdatedState(targetPresentation)
     var navigationSize by remember(layoutType) { mutableStateOf(IntSize.Zero) }
     val entries = navigationState.toEntries { key ->
+        val ownerTabKey = navigationState.subStacks.entries.first { key in it.value }.key
         val galleryMetadata = if (key is ImageGalleryRoute) {
             DialogSceneStrategy.dialog(imageGalleryDialogProperties())
         } else emptyMap()
@@ -212,14 +217,14 @@ fun AppNavigation(
             key = key,
             contentKey = when (key) {
                 is ImageGalleryRoute -> "image-gallery:${key.instanceId}"
-                is ArticleRoute -> "article:${key.instanceId.ifBlank { key.articleId }}"
+                is ArticleRoute -> key.articleContentKey()
                 is ArticleRepliesRoute -> "article-replies:${key.instanceId}"
                 else -> key.toString()
             },
             metadata = galleryMetadata + mapOf(
                 APP_NAVIGATION_SCENE_KEY to key.hasAppNavigation(),
                 APP_ROUTE_KEY to key,
-                APP_TOP_LEVEL_KEY to navigationState.subStacks.entries.first { key in it.value }.key,
+                APP_TOP_LEVEL_KEY to ownerTabKey,
             ),
         ) {
             Box(
@@ -235,6 +240,7 @@ fun AppNavigation(
                     authFlow.snapshot.prompt == null
                 AppNavEntry(
                     key = key,
+                    ownerTabKey = ownerTabKey,
                     navigator = navigator,
                     authRepository = authRepository,
                     authState = authState,
@@ -427,6 +433,8 @@ fun AppNavigation(
     }
 }
 
+private fun ArticleRoute.articleContentKey(): String = "article:${instanceId.ifBlank { articleId }}"
+
 private fun NavKey.hasAppNavigation(): Boolean = this::class !in hiddenNavigationRouteTypes
 
 private const val NAVIGATION_TRANSITION_DURATION_MILLIS = 300
@@ -438,6 +446,7 @@ private const val NAVIGATION_TRANSITION_DURATION_MILLIS = 300
 @Composable
 private fun AppNavEntry(
     key: NavKey,
+    ownerTabKey: NavKey,
     navigator: Navigator,
     authRepository: AuthRepository,
     authState: AuthState,
@@ -492,7 +501,14 @@ private fun AppNavEntry(
         is ArticleRepliesRoute -> CompositionLocalProvider(
             LocalNewsPresentation provides LocalNewsPresentation.current.copy(interactive = interactive),
         ) {
+            val parentOwner = navigator.state.rememberEntryViewModelStoreOwner(
+                ownerTabKey, key.article.articleContentKey(),
+            )
+            val articleViewModel = koinViewModel<ArticleViewModel>(viewModelStoreOwner = parentOwner) {
+                parametersOf(key.article.articleId, key.article.articleTitle)
+            }
             ArticleRepliesRouteScreen(
+                readingSession = articleViewModel.readingSession,
                 articleId = key.article.articleId,
                 commentId = key.commentId,
                 authState = authState,

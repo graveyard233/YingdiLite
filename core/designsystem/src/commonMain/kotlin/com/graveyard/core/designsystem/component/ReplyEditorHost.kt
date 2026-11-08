@@ -27,6 +27,8 @@ fun ReplyEditorHost(
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
     stickerPacks: List<ReplyStickerPack> = defaultReplyStickerPacks,
+    isSending: Boolean = false,
+    errorMessage: String? = null,
 ) {
     Box(modifier = modifier.zIndex(if (visible) 1f else 0f)) {
         if (visible) {
@@ -34,7 +36,7 @@ fun ReplyEditorHost(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
-                    .clickable(onClick = onDismiss),
+                    .clickable { if (!isSending) onDismiss() },
             )
             ReplyEditorSheet(
                 target = target,
@@ -47,6 +49,8 @@ fun ReplyEditorHost(
                 onSend = onSend,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 stickerPacks = stickerPacks,
+                isSending = isSending,
+                errorMessage = errorMessage,
             )
         }
     }

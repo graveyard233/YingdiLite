@@ -7,6 +7,7 @@ import com.graveyard.core.data.network.YingdiData
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.data.result.toDataException
+import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentOrder
 import com.graveyard.core.model.news.ArticleCommentThread
 import com.graveyard.core.model.news.ArticleCommentsMetadata
@@ -23,6 +24,7 @@ internal class ArticleCommentsPagingSource(
     private val postId: Long,
     private val order: ArticleCommentOrder,
     private val pageSize: Int,
+    private val onCommentsLoaded: (List<ArticleComment>) -> Unit,
     private val onFirstPageLoaded: (ArticleCommentsMetadata) -> Unit,
 ) : PagingSource<Long, ArticleCommentThread>() {
     private val loadedCommentIds = linkedSetOf<Long>()
@@ -69,19 +71,22 @@ internal class ArticleCommentsPagingSource(
             }
 
             // Map the whole result before committing counters, so a failed page can be retried.
-            val (pageData, metadata) = withContext(Dispatchers.Default) {
-                val data = rawNormalComments
-                    .filter { it.mainComment.comment.id !in loadedCommentIds }
-                    .distinctBy { it.mainComment.comment.id }
+            val (pageData, metadata, remoteComments) = withContext(Dispatchers.Default) {
+                val normal = rawNormalComments.distinctBy { it.mainComment.comment.id }
                     .map { it.toArticleCommentThread() }
+                val hot = response.hotComments.orEmpty().distinctBy { it.mainComment.comment.id }
+                    .map { it.toArticleCommentThread() }
+                val data = normal.filter { it.mainComment.id !in loadedCommentIds }
                 val firstPageMetadata = if (isFirstPage) {
-                    val hot = if (order == ArticleCommentOrder.Hot) {
-                        response.hotComments.orEmpty().distinctBy { it.mainComment.comment.id }
-                            .map { it.toArticleCommentThread() }
-                    } else emptyList()
-                    ArticleCommentsMetadata(hot, response.hotNum, normalTotal)
+                    ArticleCommentsMetadata(
+                        if (order == ArticleCommentOrder.Hot) hot else emptyList(),
+                        response.hotNum,
+                        normalTotal,
+                    )
                 } else null
-                data to firstPageMetadata
+                val comments = (hot + normal).flatMap { listOf(it.mainComment) + it.replies }
+                    .distinctBy { it.id }
+                Triple(data, firstPageMetadata, comments)
             }
 
             currentCoroutineContext().ensureActive()
@@ -93,6 +98,7 @@ internal class ArticleCommentsPagingSource(
             )
             loadedCommentIds += newIds
             if (hasMore) requestedCursors += requireNotNull(nextCursor)
+            onCommentsLoaded(remoteComments)
             if (metadata != null) onFirstPageLoaded(metadata)
             result
         } catch (exception: CancellationException) {

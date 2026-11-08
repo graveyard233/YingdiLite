@@ -4,14 +4,19 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import com.graveyard.core.data.local.preferences.requireValidTagInfos
+import com.graveyard.core.data.mapper.toArticleComment
 import com.graveyard.core.data.mapper.toNewsBanner
 import com.graveyard.core.data.mapper.toTagInfo
 import com.graveyard.core.data.network.YingdiData
+import com.graveyard.core.data.network.networkData.YingdiCommentImageRemoteData
 import com.graveyard.core.data.paging.ArticleCommentsPagingSource
 import com.graveyard.core.data.paging.ArticleRepliesPagingSource
 import com.graveyard.core.data.paging.NewsPagingSource
+import com.graveyard.core.data.result.DataError
+import com.graveyard.core.data.result.DataException
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.data.result.toDataException
+import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentOrder
 import com.graveyard.core.model.news.ArticleCommentVote
 import com.graveyard.core.model.news.ArticleCommentVoteAction
@@ -30,8 +35,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.withContext
 
+private val commentHtmlTag = Regex("</?[^>]*>")
+
 internal class DefaultNewsRepository(
     private val remoteDataSource: YingdiData,
+    private val commentImageRemoteData: YingdiCommentImageRemoteData,
 ) : NewsRepository {
     override suspend fun getBanners(tagId: Int): DataResult<List<NewsBanner>> {
         return try {
@@ -110,6 +118,53 @@ internal class DefaultNewsRepository(
         }
     }
 
+    override suspend fun createComment(
+        postId: Long,
+        parentId: Long,
+        content: String,
+        userId: Long,
+        imageUrls: List<String>,
+    ): DataResult<ArticleComment> = interaction {
+        require(postId > 0) { "postId must be positive" }
+        require(parentId >= 0) { "parentId must not be negative" }
+        require(userId > 0) { "userId must be positive" }
+        require(imageUrls.size <= 3) { "A comment can contain at most three images" }
+        val plainContent = commentHtmlTag.replace(content, "")
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+        if (plainContent.isBlank()) {
+            throw DataException(DataError.Business(retCode = null, retMsg = "评论内容不能为空"))
+        }
+        val response = remoteDataSource.createComment(
+            postId = postId,
+            parentId = parentId,
+            content = plainContent.replace("\n", "<br>"),
+            imageUrls = imageUrls,
+            expectedUserId = userId,
+        )
+        if (response.comment.id <= 0L) throw DataException(DataError.Parsing)
+        response.toArticleComment()
+    }
+
+    override suspend fun deleteComment(commentId: Long, userId: Long): DataResult<Unit> = interaction {
+        require(commentId > 0) { "commentId must be positive" }
+        require(userId > 0) { "userId must be positive" }
+        remoteDataSource.deleteComment(commentId, expectedUserId = userId)
+    }
+
+    override suspend fun uploadCommentImage(
+        userId: Long,
+        fileName: String,
+        bytes: ByteArray,
+        mimeType: String,
+    ): DataResult<String> = interaction {
+        require(userId > 0) { "userId must be positive" }
+        require(fileName.isNotBlank()) { "fileName must not be blank" }
+        require(bytes.isNotEmpty()) { "Image bytes must not be empty" }
+        require(mimeType.isNotBlank()) { "mimeType must not be blank" }
+        commentImageRemoteData.uploadImage(userId, fileName, bytes, mimeType)
+    }
+
     override suspend fun setArticleVote(postId: Long, vote: ArticleVote, userId: Long): DataResult<Unit> = interaction {
         require(postId > 0) { "postId must be positive" }
         remoteDataSource.setArticleVote(postId, when (vote) {
@@ -142,10 +197,10 @@ internal class DefaultNewsRepository(
         remoteDataSource.setCommentLike(postId, commentId, requestAction, expectedUserId = currentUserId)
     }
 
-    private suspend fun interaction(block: suspend () -> Unit): DataResult<Unit> = try {
-        block()
+    private suspend fun <T> interaction(block: suspend () -> T): DataResult<T> = try {
+        val result = block()
         currentCoroutineContext().ensureActive()
-        DataResult.Success(Unit)
+        DataResult.Success(result)
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: Exception) {
@@ -157,6 +212,7 @@ internal class DefaultNewsRepository(
         postId: Long,
         order: ArticleCommentOrder,
         pageSize: Int,
+        onCommentsLoaded: (List<ArticleComment>) -> Unit,
     ): ArticleCommentsFeed {
         require(pageSize > 0) { "pageSize must be greater than zero" }
 
@@ -180,6 +236,9 @@ internal class DefaultNewsRepository(
                     postId = postId,
                     order = order,
                     pageSize = pageSize,
+                    onCommentsLoaded = { comments ->
+                        if (state.value.generation == generation) onCommentsLoaded(comments)
+                    },
                     onFirstPageLoaded = { metadata ->
                         // A refresh must keep the previous first page until its replacement succeeds.
                         state.update { current ->
@@ -200,6 +259,7 @@ internal class DefaultNewsRepository(
         commentId: Long,
         order: ArticleReplyOrder,
         pageSize: Int,
+        onCommentsLoaded: (List<ArticleComment>) -> Unit,
     ): ArticleRepliesFeed {
         require(pageSize > 0) { "pageSize must be greater than zero" }
 
@@ -221,6 +281,9 @@ internal class DefaultNewsRepository(
                     commentId = commentId,
                     order = order,
                     pageSize = pageSize,
+                    onCommentsLoaded = { comments ->
+                        if (state.value.generation == generation) onCommentsLoaded(comments)
+                    },
                     onPageLoaded = { metadata ->
                         state.update { current ->
                             if (current.generation == generation) current.copy(metadata = metadata) else current
