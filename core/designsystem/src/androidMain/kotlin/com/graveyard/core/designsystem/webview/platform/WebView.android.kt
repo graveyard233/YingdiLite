@@ -80,6 +80,14 @@ internal actual fun NativeWebView(port: WebViewPort, bindingId: Long, interactio
                 }
             },
             modifier = if (interaction == WebViewInteraction.NestedScroll) modifier.nestedScroll(connection, dispatcher) else modifier,
+            onReset = { container ->
+                // Reparenting keeps the live WebView and fullscreen session; only stop input.
+                if (container is WebViewScrollContainer) container.stopScroll()
+                else {
+                    coordinator.cancel()
+                    view.flingScroll(0, 0)
+                }
+            },
             onRelease = { container ->
                 coordinator.cancel()
                 container.removeAllViews()
@@ -130,6 +138,9 @@ private fun WebViewFullScreenDialog(content: WebViewFullScreenContent, onDismiss
                     }
                 },
                 modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                onReset = {
+                    // Keep the player attached and the screen on during a layout move.
+                },
                 onRelease = { container ->
                     container.keepScreenOn = false
                     container.removeAllViews()
@@ -296,9 +307,7 @@ private class WebViewScrollContainer(
     }
 
     fun stopScroll() {
-        coordinator.cancel()
-        touching = false
-        contentY = null
+        dispose()
         webView.flingScroll(0, 0)
     }
 

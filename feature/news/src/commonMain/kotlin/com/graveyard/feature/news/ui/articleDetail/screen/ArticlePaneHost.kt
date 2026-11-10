@@ -9,6 +9,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -119,6 +120,11 @@ internal fun ArticlePaneHost(
         pageCount = { PAGE_COUNT },
     )
     val coroutineScope = rememberCoroutineScope()
+    fun openComments() {
+        if (presentation.interactive) {
+            coroutineScope.launch { pagerState.animateScrollToPage(COMMENTS_PAGE) }
+        }
+    }
     fun openReplies(commentId: Long) {
         if (!presentation.interactive) return
         singlePaneFocus = COMMENTS_PAGE
@@ -207,39 +213,48 @@ internal fun ArticlePaneHost(
         },
     )
 
+    // Move only the WebView subtree; Scaffold and inset modifiers must attach normally.
+    val webContentHost = remember(uiState.articleId) {
+        movableContentOf<@Composable () -> Unit> { content -> content() }
+    }
+    val detailPage: @Composable () -> Unit = {
+        pageState.SaveableStateProvider(DETAIL_PAGE) {
+            ArticleDetailPage(
+                uiState = uiState,
+                onBack = ::handleBack,
+                onMoreClicked = onMoreClicked,
+                readingState = readingState,
+                webContentHost = webContentHost,
+                onRetry = onRetry,
+                onImageClick = onImageClick,
+                onCardOpen = onCardOpen,
+                replyNum = replyNum,
+                likeNum = likeNum,
+                vote = vote,
+                collected = collected,
+                interactionEnabled = interactionEnabled,
+                voteEnabled = voteEnabled,
+                isVoteCoolingDown = isVoteCoolingDown,
+                voteCooldownProgress = voteCooldownProgress,
+                onWriteCommentClick = ::openArticleEditor,
+                composerVisible = editorVisible,
+                onFireClick = onFireClick,
+                onHateClick = onHateClick,
+                onFavoriteClick = onFavoriteClick,
+                contentVisible = presentation.interactive &&
+                    (presentation.panesSideBySide || pagerState.settledPage == DETAIL_PAGE),
+                closeSelection = presentation.layoutMode == NewsLayoutMode.ReadingTriple,
+                onCommentsClick = if (presentation.panesSideBySide) null else ::openComments,
+                snackbarHostState = articleSnackbarHostState,
+            )
+        }
+    }
+
     if (presentation.panesSideBySide) {
         Layout(
             modifier = Modifier.fillMaxSize(),
             content = {
-                Box {
-                    pageState.SaveableStateProvider(DETAIL_PAGE) {
-                        ArticleDetailPage(
-                            uiState = uiState,
-                            onBack = ::handleBack,
-                            onMoreClicked = onMoreClicked,
-                            readingState = readingState,
-                            onRetry = onRetry,
-                            onImageClick = onImageClick,
-                            onCardOpen = onCardOpen,
-                            replyNum = replyNum,
-                            likeNum = likeNum,
-                            vote = vote,
-                            collected = collected,
-                            interactionEnabled = interactionEnabled,
-                            voteEnabled = voteEnabled,
-                            isVoteCoolingDown = isVoteCoolingDown,
-                            voteCooldownProgress = voteCooldownProgress,
-                            onWriteCommentClick = ::openArticleEditor,
-                            composerVisible = editorVisible,
-                            onFireClick = onFireClick,
-                            onHateClick = onHateClick,
-                            onFavoriteClick = onFavoriteClick,
-                            contentVisible = presentation.interactive,
-                            closeSelection = presentation.layoutMode == NewsLayoutMode.ReadingTriple,
-                            snackbarHostState = articleSnackbarHostState,
-                        )
-                    }
-                }
+                Box { detailPage() }
                 Box {
                     if (!presentation.repliesVisible) pageState.SaveableStateProvider(COMMENTS_PAGE) {
                         ArticleCommentsPage(
@@ -289,42 +304,15 @@ internal fun ArticlePaneHost(
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
+            // Keep detail mounted even when a wide layout returns to the comments page.
+            beyondViewportPageCount = PAGE_COUNT - 1,
             userScrollEnabled = presentation.interactive && !predictiveBackInProgress && !editorVisible,
             key = { page -> page },
         ) { page ->
-            pageState.SaveableStateProvider(page) {
-                when (page) {
-                    DETAIL_PAGE -> ArticleDetailPage(
-                        uiState = uiState,
-                        onBack = ::handleBack,
-                        onMoreClicked = onMoreClicked,
-                        readingState = readingState,
-                        contentVisible = presentation.interactive && pagerState.settledPage == DETAIL_PAGE,
-                        onRetry = onRetry,
-                        onImageClick = onImageClick,
-                        onCardOpen = onCardOpen,
-                        replyNum = replyNum,
-                        likeNum = likeNum,
-                        vote = vote,
-                        collected = collected,
-                        interactionEnabled = interactionEnabled,
-                        voteEnabled = voteEnabled,
-                        isVoteCoolingDown = isVoteCoolingDown,
-                        voteCooldownProgress = voteCooldownProgress,
-                        onFireClick = onFireClick,
-                        onHateClick = onHateClick,
-                        onWriteCommentClick = ::openArticleEditor,
-                        composerVisible = editorVisible,
-                        onFavoriteClick = onFavoriteClick,
-                        onCommentsClick = {
-                            if (presentation.interactive) {
-                                coroutineScope.launch { pagerState.animateScrollToPage(COMMENTS_PAGE) }
-                            }
-                        },
-                        snackbarHostState = articleSnackbarHostState,
-                    )
-
-                    COMMENTS_PAGE -> ArticleCommentsPage(
+            when (page) {
+                DETAIL_PAGE -> detailPage()
+                COMMENTS_PAGE -> pageState.SaveableStateProvider(COMMENTS_PAGE) {
+                    ArticleCommentsPage(
                         commentsState = commentsState,
                         mutations = mutations,
                         comments = comments,

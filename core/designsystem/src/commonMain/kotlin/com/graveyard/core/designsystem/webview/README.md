@@ -79,10 +79,25 @@ and velocities to Compose pixels and restore temporary settings on release.
 Embedded video fullscreen stays with the existing player. Android handles `WebChromeClient` custom
 views in an immersive, full-window Compose dialog; the player exit action or system Back closes it
 without reloading the article. The dialog keeps the screen awake and uses the device's current
-orientation. Releasing the host, detaching the WebView, loading a new document, or losing the renderer
-closes the custom view and completes its callback once. iOS enables WebKit element fullscreen and
-inline playback, leaving presentation to the system. Its scroll delegate survives WebKit temporarily
-reparenting the WebView, and detaching closes media presentations. Iframes must allow fullscreen;
+orientation. The Android activity handles `orientation|screenSize|smallestScreenSize|screenLayout`
+configuration changes without recreation while adaptive layouts continue to use the current window
+and hinge information. The news article moves only its remembered `RichContentView` subtree between
+its pager and side-by-side panes, retaining the WebView lease and fullscreen dialog. Its Scaffold
+and inset-consuming modifiers stay outside movable content so layout changes attach those nodes
+normally; page bar positions use saveable state. Its two-page pager keeps the adjacent page composed
+even when comments have focus. The WebView container's reset stops
+transient input; neither container's reset removes the WebView or player. Only final release clears
+their containers. Fullscreen continues to cover the entire application window as the underlying
+panes adapt. Releasing the host, detaching the WebView through its port, loading a new document, or
+losing the renderer closes the custom view and completes its callback once. Actual activity
+destruction still destroys the pool;
+process death and other unhandled configuration changes do not restore fullscreen or playback
+progress. iOS enables WebKit element fullscreen and inline playback, leaving presentation to the
+system. The same movable article subtree retains its lease across pane changes. Its reusable
+`UIKitView` container resets only transient scrolling and gestures; it does not reparent the WebView
+or close media presentations on reset. Native accessibility remains enabled. Its scroll delegate
+survives WebKit temporarily reparenting the WebView; final container release disposes the delegate,
+and detaching the port closes media presentations. Iframes must allow fullscreen;
 the remote player and platform WebView must also support the requested fullscreen mode. Template
 recycling waits for native media dismissal within its existing cleanup timeout before resetting
 the document, so a pending presentation cannot follow the WebView into its next lease.

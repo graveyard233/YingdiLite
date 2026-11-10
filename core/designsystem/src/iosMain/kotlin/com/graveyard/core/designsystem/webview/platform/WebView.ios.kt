@@ -12,8 +12,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.interop.UIKitView
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
+import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ObjCAction
@@ -86,10 +87,15 @@ internal actual fun NativeWebView(port: WebViewPort, bindingId: Long, interactio
                 connection = connection,
                 dispatcher = dispatcher,
             ) else modifier,
+            onReset = { container ->
+                // Moving the article must preserve WebKit's view and native media presentation.
+                container.stopScroll()
+            },
             onRelease = { container ->
                 container.dispose()
                 if (view.superview == container) view.removeFromSuperview()
             },
+            properties = UIKitInteropProperties(isNativeAccessibilityEnabled = true),
         )
     }
 }

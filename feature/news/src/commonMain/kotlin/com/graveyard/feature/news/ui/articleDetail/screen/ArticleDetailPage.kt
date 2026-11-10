@@ -28,6 +28,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -87,6 +88,7 @@ internal fun ArticleDetailPage(
     onBack: () -> Unit,
     onMoreClicked: () -> Unit,
     readingState: RichContentReadingState,
+    webContentHost: @Composable (@Composable () -> Unit) -> Unit,
     onRetry: () -> Unit,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit = { _, _, _ -> },
@@ -109,7 +111,11 @@ internal fun ArticleDetailPage(
     onFavoriteClick: () -> Unit = {},
     snackbarHostState: SnackbarHostState,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // The page shell is recreated across pane layouts; retain its collapsed position.
+    val topBarState = rememberSaveable(uiState.articleId, saver = TopAppBarState.Saver) {
+        TopAppBarState(-Float.MAX_VALUE, 0f, 0f)
+    }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(state = topBarState)
     val contentController = remember(uiState.articleId) { RichContentController() }
     val showToolbar = !uiState.isLoading && uiState.error == null && uiState.content != null
     val toolbarState = rememberArticleBottomAppBarState(
@@ -243,59 +249,61 @@ internal fun ArticleDetailPage(
                     message = DataException(uiState.error).newsErrorMessage(),
                     onRetry = onRetry,
                 )
-                uiState.content != null -> RichContentView(
-                    template = NewsDetailTemplate,
-                    contentKey = "news:${uiState.content.articleId}",
-                    html = uiState.content.html,
-                    baseUrl = uiState.content.baseUrl,
-                    readingState = readingState,
-                    controller = contentController,
-                    isVisible = contentVisible,
-                    templateData = buildJsonObject {
-                        val newsAuthor = uiState.newsAuthor
-                        put("author", buildJsonObject {
-                            put("id", newsAuthor.id)
-                            put("username", newsAuthor.username)
-                            put("head", newsAuthor.head)
-                            put("credits", newsAuthor.credits)
-                            put("level", newsAuthor.level)
-                            put("badgeJson", newsAuthor.badgeJson)
-                        })
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                    interaction = WebViewInteraction.NestedScroll,
-                    onNavigation = { request ->
-                        if (request.url.startsWith("https://", true) || request.url.startsWith("http://", true)) {
-                            WebNavigationDecision.OpenExternal
-                        } else WebNavigationDecision.Block
-                    },
-                    onEvent = { event ->
-                        when (event) {
-                            is RichContentEvent.ImageClick -> onImageClick(event.urls, event.index)
-                            is RichContentEvent.TemplateMessage -> {
-                                when (event.name) {
-                                    NEWS_DECK_MESSAGE -> event.asNewsDeckMessage()?.let(::onDeckMessage)
-                                    NEWS_CARD_MESSAGE -> event.asNewsCardOpen()?.let { message ->
-                                        when (message.type) {
-                                            NEWS_CARD_TYPE_ARTICLE -> onCardOpen(message.id, message.title)
-                                            NEWS_CARD_TYPE_POST -> {
-                                                // TODO: open the community post detail using message.id and message.title.
-                                                Unit
+                uiState.content != null -> webContentHost {
+                    RichContentView(
+                        template = NewsDetailTemplate,
+                        contentKey = "news:${uiState.content.articleId}",
+                        html = uiState.content.html,
+                        baseUrl = uiState.content.baseUrl,
+                        readingState = readingState,
+                        controller = contentController,
+                        isVisible = contentVisible,
+                        templateData = buildJsonObject {
+                            val newsAuthor = uiState.newsAuthor
+                            put("author", buildJsonObject {
+                                put("id", newsAuthor.id)
+                                put("username", newsAuthor.username)
+                                put("head", newsAuthor.head)
+                                put("credits", newsAuthor.credits)
+                                put("level", newsAuthor.level)
+                                put("badgeJson", newsAuthor.badgeJson)
+                            })
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        interaction = WebViewInteraction.NestedScroll,
+                        onNavigation = { request ->
+                            if (request.url.startsWith("https://", true) || request.url.startsWith("http://", true)) {
+                                WebNavigationDecision.OpenExternal
+                            } else WebNavigationDecision.Block
+                        },
+                        onEvent = { event ->
+                            when (event) {
+                                is RichContentEvent.ImageClick -> onImageClick(event.urls, event.index)
+                                is RichContentEvent.TemplateMessage -> {
+                                    when (event.name) {
+                                        NEWS_DECK_MESSAGE -> event.asNewsDeckMessage()?.let(::onDeckMessage)
+                                        NEWS_CARD_MESSAGE -> event.asNewsCardOpen()?.let { message ->
+                                            when (message.type) {
+                                                NEWS_CARD_TYPE_ARTICLE -> onCardOpen(message.id, message.title)
+                                                NEWS_CARD_TYPE_POST -> {
+                                                    // TODO: open the community post detail using message.id and message.title.
+                                                    Unit
+                                                }
+                                                else -> Unit
                                             }
-                                            else -> Unit
                                         }
+                                        NEWS_USER_CARD_MESSAGE -> event.asNewsUserCardOpen()?.let { message ->
+                                            // TODO: open the user profile using message.id and message.username.
+                                            Unit
+                                        }
+                                        else -> Unit
                                     }
-                                    NEWS_USER_CARD_MESSAGE -> event.asNewsUserCardOpen()?.let { message ->
-                                        // TODO: open the user profile using message.id and message.username.
-                                        Unit
-                                    }
-                                    else -> Unit
                                 }
+                                else -> Unit
                             }
-                            else -> Unit
                         }
-                    }
-                )
+                    )
+                }
             }
         }
     }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -331,17 +332,19 @@ private fun ReplyContent(comment: ArticleComment) {
     val avatarPlaceholder = with(density) {
         Placeholder(width = 30.dp.toSp(), height = 24.dp.toSp(), placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter)
     }
-    Text(
-        text = text,
-        modifier = Modifier.fillMaxWidth(),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        inlineContent = mapOf("avatar" to InlineTextContent(avatarPlaceholder) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                CommentAvatar(comment, 24.dp)
-            }
-        }),
-    )
+    SelectionContainer {
+        Text(
+            text = text,
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            inlineContent = mapOf("avatar" to InlineTextContent(avatarPlaceholder) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                    CommentAvatar(comment, 24.dp)
+                }
+            }),
+        )
+    }
 }
 
 @Composable
@@ -371,17 +374,19 @@ private fun CommentContent(comment: ArticleComment, modifier: Modifier = Modifie
             var expanded by rememberSaveable(comment.id, comment.content, comment.receiverName) { mutableStateOf(false) }
             var canExpand by remember(text) { mutableStateOf(false) }
             Column(modifier = modifier) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = if (!collapsible || expanded) Int.MAX_VALUE else CollapsedCommentLines,
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { layout ->
-                        // Expanded layouts must not erase the collapsed overflow state.
-                        if (!expanded) canExpand = layout.hasVisualOverflow
-                    },
-                )
+                SelectionContainer {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = if (!collapsible || expanded) Int.MAX_VALUE else CollapsedCommentLines,
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { layout ->
+                            // Expanded layouts must not erase the collapsed overflow state.
+                            if (!expanded) canExpand = layout.hasVisualOverflow
+                        },
+                    )
+                }
                 if (collapsible && (expanded || canExpand)) {
                     TextButton(
                         onClick = { expanded = !expanded },
