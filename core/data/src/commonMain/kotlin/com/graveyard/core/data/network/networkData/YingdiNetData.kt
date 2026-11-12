@@ -8,6 +8,7 @@ import com.graveyard.core.data.network.model.ArticleContentResponse
 import com.graveyard.core.data.network.model.CommentGroup
 import com.graveyard.core.data.network.model.CommentListResponse
 import com.graveyard.core.data.network.model.CommentReply
+import com.graveyard.core.data.network.model.HearthstoneCardResponse
 import com.graveyard.core.data.network.model.NewsListResponse
 import com.graveyard.core.data.network.model.TagDetail
 import com.graveyard.core.data.network.model.TopContentResponse
@@ -44,6 +45,28 @@ internal class YingdiNetData(
 ) : YingdiData {
 
     private val mobileBaseUrl: String = "https://mob.iyingdi.com"
+    private val legacyBaseUrl: String = "https://api2.iyingdi.com"
+
+    /** Card queries have no login/signature and use a separate success/card envelope. */
+    override suspend fun getHearthstoneCard(cardId: Long): HearthstoneCardResponse {
+        if (cardId <= 0L) throw DataException(DataError.Parsing)
+        val response = client.get("$legacyBaseUrl/hearthstone/card/$cardId") {
+            // This legacy endpoint returns text/json and rejects an application/json-only Accept with 406.
+            accept(ContentType.Any)
+        }
+        if (!response.status.isSuccess()) {
+            throw DataException(DataError.Http(statusCode = response.status.value))
+        }
+        // The legacy endpoint can return text/json, so decode explicitly instead of using body<T>().
+        val body = response.bodyAsText()
+        currentCoroutineContext().ensureActive()
+        val result = json.decodeFromString<HearthstoneCardResponse>(body)
+        if (!result.success) {
+            throw DataException(DataError.Business(retCode = null, retMsg = result.msg))
+        }
+        if (result.card == null || result.card.id != cardId) throw DataException(DataError.Parsing)
+        return result
+    }
 
     /** @param tagId 标签 id，例如首页运营位用 `99`。 */
     override suspend fun getBannerList(tagId: Int): TopContentResponse {

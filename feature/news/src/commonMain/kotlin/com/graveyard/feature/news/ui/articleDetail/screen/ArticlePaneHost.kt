@@ -35,6 +35,7 @@ import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentThread
 import com.graveyard.feature.news.navigation.NewsLayoutMode
 import com.graveyard.feature.news.navigation.NewsPresentation
+import com.graveyard.feature.news.ui.articleDetail.NewsScanningCardOpen
 import com.graveyard.feature.news.viewmodel.ArticleCommentsUiState
 import com.graveyard.feature.news.viewmodel.ArticleUiState
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentEditor
@@ -65,7 +66,9 @@ internal fun ArticlePaneHost(
     onRetry: () -> Unit,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onViewReplies: (commentId: Long) -> Unit,
+    modifier: Modifier = Modifier,
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
+    onScanningCardOpen: (NewsScanningCardOpen) -> Unit = {},
     replyNum: String = "",
     likeNum: String = "",
     vote: ArticleVote = ArticleVote.None,
@@ -228,6 +231,7 @@ internal fun ArticlePaneHost(
                 onRetry = onRetry,
                 onImageClick = onImageClick,
                 onCardOpen = onCardOpen,
+                onScanningCardOpen = onScanningCardOpen,
                 replyNum = replyNum,
                 likeNum = likeNum,
                 vote = vote,
@@ -252,7 +256,7 @@ internal fun ArticlePaneHost(
 
     if (presentation.panesSideBySide) {
         Layout(
-            modifier = Modifier.fillMaxSize(),
+            modifier = modifier.fillMaxSize(),
             content = {
                 Box { detailPage() }
                 Box {
@@ -300,7 +304,7 @@ internal fun ArticlePaneHost(
                 editor?.place(commentsX, constraints.maxHeight - editor.height)
             }
         }
-    } else Box(Modifier.fillMaxSize()) {
+    } else Box(modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),

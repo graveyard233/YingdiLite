@@ -2,6 +2,7 @@ package com.graveyard.core.data.repository
 
 import androidx.paging.PagingData
 import com.graveyard.core.data.result.DataResult
+import com.graveyard.core.model.card.HearthstoneCard
 import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentOrder
 import com.graveyard.core.model.news.ArticleCommentVote
@@ -28,6 +29,8 @@ interface NewsRepository {
     suspend fun refreshTagInfos(): DataResult<List<TagInfo>>
 
     suspend fun getArticleContent(postId: Long): DataResult<ArticleContent>
+
+    suspend fun getHearthstoneCard(cardId: Long): DataResult<HearthstoneCard>
 
     /**
      * 发表或回复评论。正文去标签后必须非空，图片与表情共用最多三张额度。

@@ -10,6 +10,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.unit.dp
 import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.result.DataError
@@ -24,6 +27,8 @@ import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.feature.news.ui.articleDetail.component.CommentActionsDialog
 import com.graveyard.feature.news.ui.articleDetail.component.CommentVoteFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.CommentEditorFeedback
+import com.graveyard.feature.news.ui.articleDetail.NewsScanningCardOpen
+import com.graveyard.feature.news.ui.articleDetail.component.HearthstoneCardDialog
 import com.graveyard.feature.news.ui.articleDetail.component.toAuthAction
 import com.graveyard.feature.news.viewmodel.CommentMutationState
 import yingdilite.feature.news.generated.resources.article_auth_comment
@@ -45,6 +50,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import yingdilite.feature.news.generated.resources.article_already_hated
 import yingdilite.feature.news.generated.resources.article_already_liked
+import yingdilite.feature.news.generated.resources.article_card_unsupported_game
+import yingdilite.feature.news.generated.resources.news_error_parsing
 
 @Composable
 fun ArticleRouteScreen(
@@ -71,6 +78,8 @@ fun ArticleRouteScreen(
     val editorState by editor.state.collectAsStateWithLifecycle()
     val mutations by viewModel.commentMutationState.collectAsStateWithLifecycle(initialValue = CommentMutationState())
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val cardState by viewModel.hearthstoneCardState.collectAsStateWithLifecycle()
+    val cardDialogVisible = presentation.interactive && cardState != null
     val voteCooldownProgress = remember { Animatable(1f) }
     LaunchedEffect(uiState.isVoteCoolingDown) {
         if (uiState.isVoteCoolingDown) {
@@ -109,6 +118,23 @@ fun ArticleRouteScreen(
             is AuthState.Authenticated -> editor.open(target)
             AuthState.Restoring -> Unit
         }
+    }
+    fun openScanningCard(message: NewsScanningCardOpen) {
+        if (!presentation.interactive) return
+        if (message.game != "hearthstone") {
+            coroutineScope.launch {
+                articleSnackbarHostState.showSnackbar(getString(Res.string.article_card_unsupported_game))
+            }
+            return
+        }
+        val id = message.cardId.toLongOrNull()?.takeIf { it > 0L }
+        if (id == null) {
+            coroutineScope.launch {
+                articleSnackbarHostState.showSnackbar(getString(Res.string.news_error_parsing))
+            }
+            return
+        }
+        viewModel.openHearthstoneCard(id, message.cardName, message.imageUrl)
     }
     val alreadyLikedMessage = stringResource(Res.string.article_already_liked)
     val alreadyHatedMessage = stringResource(Res.string.article_already_hated)
@@ -192,6 +218,7 @@ fun ArticleRouteScreen(
     }
     CommentActionsDialog(editor, editorState, presentation.interactive && !presentation.repliesVisible)
     ArticlePaneHost(
+        modifier = Modifier.blur(if (cardDialogVisible) 24.dp else 0.dp),
         uiState = uiState,
         commentsState = commentsState,
         replyNum = resolvedReplyNum,
@@ -210,6 +237,7 @@ fun ArticleRouteScreen(
         onImageClick = onImageClick,
         onViewReplies = onViewReplies,
         onCardOpen = onCardOpen,
+        onScanningCardOpen = ::openScanningCard,
         onLoadComments = viewModel::loadComments,
         onCommentOrderSelected = viewModel::selectCommentOrder,
         onCommentLikeClicked = { comment, _ -> submitCommentVote(comment, ArticleCommentVote.Like) },
@@ -224,4 +252,11 @@ fun ArticleRouteScreen(
         onHateClick = { snackbarHostState -> submitVote(ArticleVote.Hate, snackbarHostState) },
         onFavoriteClick = { articleId.toLongOrNull()?.let { submit(ArticleAuthAction.SetCollected(it, viewer?.collected != true)) } },
     )
+    if (cardDialogVisible) cardState?.let { state ->
+        HearthstoneCardDialog(
+            state = state,
+            onDismiss = viewModel::dismissHearthstoneCard,
+            onRetry = viewModel::retryHearthstoneCard,
+        )
+    }
 }

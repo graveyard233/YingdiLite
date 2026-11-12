@@ -5,6 +5,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import com.graveyard.core.data.local.preferences.requireValidTagInfos
 import com.graveyard.core.data.mapper.toArticleComment
+import com.graveyard.core.data.mapper.toHearthstoneCard
 import com.graveyard.core.data.mapper.toNewsBanner
 import com.graveyard.core.data.mapper.toTagInfo
 import com.graveyard.core.data.network.YingdiData
@@ -16,6 +17,7 @@ import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.data.result.toDataException
+import com.graveyard.core.model.card.HearthstoneCard
 import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentOrder
 import com.graveyard.core.model.news.ArticleCommentVote
@@ -110,6 +112,22 @@ internal class DefaultNewsRepository(
                     viewer = response.viewer,
                 ),
             )
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            currentCoroutineContext().ensureActive()
+            DataResult.Failure(exception.toDataException().error)
+        }
+    }
+
+    override suspend fun getHearthstoneCard(cardId: Long): DataResult<HearthstoneCard> {
+        return try {
+            if (cardId <= 0L) throw DataException(DataError.Parsing)
+            val response = remoteDataSource.getHearthstoneCard(cardId)
+            val card = response.card ?: throw DataException(DataError.Parsing)
+            val details = withContext(Dispatchers.Default) { card.toHearthstoneCard() }
+            currentCoroutineContext().ensureActive()
+            DataResult.Success(details)
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {

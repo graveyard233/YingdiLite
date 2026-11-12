@@ -1647,6 +1647,28 @@
         });
       };
 
+      const handleScanningCardClick = (event, target, context) => {
+        const card = target?.closest('a.scanningCard');
+        if (!card) return false;
+        event.preventDefault();
+        const selection = window.getSelection?.();
+        if (selection && !selection.isCollapsed && String(selection).trim() &&
+          selection.anchorNode && card.contains(selection.anchorNode)) return true;
+
+        const game = (card.getAttribute('data-gametype') || '').trim();
+        const cardId = (card.getAttribute('data-cardid') || '').trim();
+        if (!game || !cardId) return true;
+        const cardName = (card.textContent || '').trim().slice(0, 200);
+        const imageSource = [card.getAttribute('data-cardimg'), card.getAttribute('href')]
+          .find(isSafeImageUrl);
+        const imageUrl = imageSource ? new URL(imageSource, document.baseURI).href : null;
+
+        context.emit('templateMessage', {
+          name: 'newsScanningCard', payload: { action: 'open', game, cardId, cardName, imageUrl },
+        });
+        return true;
+      };
+
       // Card taps are handled before images: tapping a card must never open the gallery.
       const handleCardClick = (event, target, context) => {
         const card = target?.closest('.yingdi-card.bbspost[data-app-card="true"]');
@@ -1889,6 +1911,7 @@
       const handleClick = (event, context) => {
         const target = event.target instanceof Element ? event.target : event.target.parentElement;
 
+        if (handleScanningCardClick(event, target, context)) return;
         if (handleDeckClick(event, target, context)) return;
         if (handleCardClick(event, target, context)) return;
         if (handleUserCardClick(event, target, context)) return;

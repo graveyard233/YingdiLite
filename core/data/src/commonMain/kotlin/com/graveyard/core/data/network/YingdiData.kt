@@ -4,6 +4,7 @@ import com.graveyard.core.data.network.model.ArticleContentResponse
 import com.graveyard.core.data.network.model.CommentGroup
 import com.graveyard.core.data.network.model.CommentListResponse
 import com.graveyard.core.data.network.model.CommentReply
+import com.graveyard.core.data.network.model.HearthstoneCardResponse
 import com.graveyard.core.data.network.model.NewsListResponse
 import com.graveyard.core.data.network.model.TagDetail
 import com.graveyard.core.data.network.model.TopContentResponse
@@ -24,6 +25,9 @@ internal interface YingdiData {
 
     /** Returns the article's rich-content HTML, author, and interaction counts parsed from the same page. */
     suspend fun getArticleContentHtml(postId: Long): ArticleContentResponse
+
+    /** Legacy unsigned GET; this response model applies only to Hearthstone. */
+    suspend fun getHearthstoneCard(cardId: Long): HearthstoneCardResponse
 
     /** 用户主页信息。响应是平铺对象，不是列表。 */
     suspend fun getUserInfo(userId: Long): UserInfoResponse

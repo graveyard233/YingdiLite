@@ -56,11 +56,14 @@ import com.graveyard.feature.news.ui.articleDetail.NEWS_CARD_MESSAGE
 import com.graveyard.feature.news.ui.articleDetail.NEWS_CARD_TYPE_ARTICLE
 import com.graveyard.feature.news.ui.articleDetail.NEWS_CARD_TYPE_POST
 import com.graveyard.feature.news.ui.articleDetail.NEWS_DECK_MESSAGE
+import com.graveyard.feature.news.ui.articleDetail.NEWS_SCANNING_CARD_MESSAGE
 import com.graveyard.feature.news.ui.articleDetail.NEWS_USER_CARD_MESSAGE
 import com.graveyard.feature.news.ui.articleDetail.NewsDeckMessage
 import com.graveyard.feature.news.ui.articleDetail.NewsDetailTemplate
+import com.graveyard.feature.news.ui.articleDetail.NewsScanningCardOpen
 import com.graveyard.feature.news.ui.articleDetail.asNewsCardOpen
 import com.graveyard.feature.news.ui.articleDetail.asNewsDeckMessage
+import com.graveyard.feature.news.ui.articleDetail.asNewsScanningCardOpen
 import com.graveyard.feature.news.ui.articleDetail.asNewsUserCardOpen
 import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.data.result.DataException
@@ -93,6 +96,7 @@ internal fun ArticleDetailPage(
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit = { _, _, _ -> },
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
+    onScanningCardOpen: (NewsScanningCardOpen) -> Unit = {},
     closeSelection: Boolean = false,
     onCommentsClick: (() -> Unit)? = null,
     contentVisible: Boolean = true,
@@ -291,6 +295,9 @@ internal fun ArticleDetailPage(
                                                 }
                                                 else -> Unit
                                             }
+                                        }
+                                        NEWS_SCANNING_CARD_MESSAGE -> event.asNewsScanningCardOpen()?.let { message ->
+                                            if (contentVisible) onScanningCardOpen(message)
                                         }
                                         NEWS_USER_CARD_MESSAGE -> event.asNewsUserCardOpen()?.let { message ->
                                             // TODO: open the user profile using message.id and message.username.

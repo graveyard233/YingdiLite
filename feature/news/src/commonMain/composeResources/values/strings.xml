@@ -125,4 +125,12 @@
     <string name="article_comment_operation_failed">Could not update the comment. Please try again.</string>
     <string name="article_comment_delete">Delete comment</string>
     <string name="article_comment_delete_cancel">Cancel</string>
+    <!-- Article card lookup -->
+    <string name="article_card_title">Hearthstone card</string>
+    <string name="article_card_loading">Loading card…</string>
+    <string name="article_card_unsupported_game">Card lookup is not available for this game yet.</string>
+    <string name="article_card_mana">Mana: %1$d</string>
+    <string name="article_card_attack">Attack: %1$d</string>
+    <string name="article_card_health">Health: %1$d</string>
+    <string name="article_card_series">Set: %1$s</string>
 </resources>

@@ -125,4 +125,12 @@
     <string name="article_comment_operation_failed">评论操作失败，请重试</string>
     <string name="article_comment_delete">删除评论</string>
     <string name="article_comment_delete_cancel">取消</string>
+    <!-- 正文卡牌查询 -->
+    <string name="article_card_title">炉石卡牌</string>
+    <string name="article_card_loading">正在加载卡牌…</string>
+    <string name="article_card_unsupported_game">暂不支持该游戏的卡牌查询</string>
+    <string name="article_card_mana">费用：%1$d</string>
+    <string name="article_card_attack">攻击：%1$d</string>
+    <string name="article_card_health">生命：%1$d</string>
+    <string name="article_card_series">系列：%1$s</string>
 </resources>

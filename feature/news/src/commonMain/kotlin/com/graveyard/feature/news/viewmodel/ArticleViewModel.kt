@@ -68,6 +68,10 @@ class ArticleViewModel internal constructor(
     val uiState: StateFlow<ArticleUiState> = mutableUiState.asStateFlow()
     private val mutableCommentsState = MutableStateFlow(ArticleCommentsUiState())
     val commentsState: StateFlow<ArticleCommentsUiState> = mutableCommentsState.asStateFlow()
+    private val mutableHearthstoneCardState = MutableStateFlow<HearthstoneCardDialogState?>(null)
+    internal val hearthstoneCardState = mutableHearthstoneCardState.asStateFlow()
+    private var hearthstoneCardRequest: Job? = null
+    private var hearthstoneCardGeneration = 0L
     private var request: Job? = null
     private var commentsSessionJob: Job? = null
     private var interactionJob: Job? = null
@@ -116,6 +120,41 @@ class ArticleViewModel internal constructor(
             }
             if (result is DataResult.Success) {
                 result.data.replyNum.toLongOrNull()?.let { commentMutations.recordArticleCount(it) }
+            }
+        }
+    }
+
+    internal fun openHearthstoneCard(cardId: Long, cardName: String, imageUrl: String?) {
+        if (cardId <= 0L) return
+        val current = mutableHearthstoneCardState.value
+        if (current?.cardId == cardId && current.isLoading) return
+        loadHearthstoneCard(HearthstoneCardDialogState(cardId, cardName, imageUrl))
+    }
+
+    internal fun retryHearthstoneCard() {
+        val current = mutableHearthstoneCardState.value ?: return
+        if (current.error == null || current.isLoading) return
+        loadHearthstoneCard(current.copy(isLoading = true, card = null, error = null))
+    }
+
+    internal fun dismissHearthstoneCard() {
+        hearthstoneCardGeneration++
+        hearthstoneCardRequest?.cancel()
+        hearthstoneCardRequest = null
+        mutableHearthstoneCardState.value = null
+    }
+
+    private fun loadHearthstoneCard(selected: HearthstoneCardDialogState) {
+        hearthstoneCardRequest?.cancel()
+        val generation = ++hearthstoneCardGeneration
+        mutableHearthstoneCardState.value = selected
+        hearthstoneCardRequest = viewModelScope.launch {
+            val result = repository.getHearthstoneCard(selected.cardId)
+            currentCoroutineContext().ensureActive()
+            if (generation != hearthstoneCardGeneration) return@launch
+            mutableHearthstoneCardState.value = when (result) {
+                is DataResult.Success -> selected.copy(isLoading = false, card = result.data)
+                is DataResult.Failure -> selected.copy(isLoading = false, error = result.error)
             }
         }
     }
