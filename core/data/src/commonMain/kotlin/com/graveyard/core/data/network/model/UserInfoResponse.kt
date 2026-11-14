@@ -2,12 +2,17 @@ package com.graveyard.core.data.network.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 /**
  * 用户主页信息接口响应体（`POST /web/user/user-info`）。
  *
  * 该接口返回的是**平铺对象**，没有 `list` 之类的数组字段，
- * 因此解析时不能当作数组列表处理（见 `YingdiNetData.getUserInfo` 的校验方式）。
+ * 因此 DefaultAuthRepository 查询时不设置 expectedArrayField。
  *
  * 字段命名与接口保持一致；接口新增字段时靠 `ignoreUnknownKeys = true` 兜住。
  */
@@ -49,6 +54,14 @@ internal data class UserInfoResponse(
     @SerialName("following")
     val following: Long = 0L,
 
+    /** 当前登录用户是否已关注该用户。 */
+    @SerialName("is_followed")
+    val isFollowed: Boolean = false,
+
+    /** 当前登录用户是否已屏蔽该用户，与平台封禁状态 [status] 无关。 */
+    @SerialName("is_block")
+    val isBlocked: Boolean = false,
+
     /** 累计获赞数。 */
     @SerialName("like_total")
     val likeTotal: Long = 0L,
@@ -80,10 +93,20 @@ internal data class UserInfoResponse(
     /**
      * 绑定的第三方游戏账号。同一游戏（同一 [SocialAccount.type]）可能出现多条，
      * 展示时请保留全部，不要按游戏名去重（样本里炉石就有 4 条）。
+     * 未绑定时接口也会返回空对象 `{}`，按空列表处理。
      */
     @SerialName("social_accounts")
+    @Serializable(with = SocialAccountsSerializer::class)
     val socialAccounts: List<SocialAccount>? = null,
 )
+
+/** 只兼容接口无绑定账号时的空对象；正常数组和 null 保持原有解析方式。 */
+internal object SocialAccountsSerializer : JsonTransformingSerializer<List<SocialAccount>>(
+    ListSerializer(SocialAccount.serializer()),
+) {
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        if (element is JsonObject && element.isEmpty()) JsonArray(emptyList()) else element
+}
 
 /**
  * 用户装饰信息，对应 `in_use_medals`。

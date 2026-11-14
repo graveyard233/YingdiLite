@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +63,7 @@ import com.graveyard.core.model.news.ArticleCommentThread
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentItem
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentsBottomBar
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentsBottomBarHeight
+import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
 import com.graveyard.feature.news.viewmodel.ArticleCommentsUiState
@@ -121,6 +123,7 @@ internal fun ArticleCommentsPage(
         snapAnimationSpec = tween(150),
     )
     val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+    val commentActionsVisible = LocalNewsPresentation.current.commentActionsVisible
     LaunchedEffect(canScroll) {
         if (!canScroll) {
             bottomBarScrollBehavior.state.heightOffset = 0f
@@ -128,7 +131,9 @@ internal fun ArticleCommentsPage(
         }
     }
     Scaffold(
-        modifier = Modifier.fillMaxSize().nestedScroll(bottomBarScrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize()
+            .blur(if (commentActionsVisible) 24.dp else 0.dp)
+            .nestedScroll(bottomBarScrollBehavior.nestedScrollConnection),
         contentWindowInsets = stableSafeDrawing,
         topBar = {
             TopAppBar(

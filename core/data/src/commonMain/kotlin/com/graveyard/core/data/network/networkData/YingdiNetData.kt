@@ -12,7 +12,6 @@ import com.graveyard.core.data.network.model.HearthstoneCardResponse
 import com.graveyard.core.data.network.model.NewsListResponse
 import com.graveyard.core.data.network.model.TagDetail
 import com.graveyard.core.data.network.model.TopContentResponse
-import com.graveyard.core.data.network.model.UserInfoResponse
 import com.graveyard.core.data.network.sign.YingdiSignedForm
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
@@ -143,17 +142,6 @@ internal class YingdiNetData(
                 viewer = page.viewer?.takeIf { session != null && page.ssrUserId == session.userId },
             )
         }
-    }
-
-    /**
-     * 用户主页信息：`POST /web/user/user-info`。
-     *
-     * 响应是平铺对象而不是数组列表，所以这里**不能**传 `expectedArrayField`：
-     * 传了会把合法的平铺响应判成解析失败。字段级校验交给 DTO 默认值，
-     * 业务错误由共用响应解析的 retCode / retMsg 分支识别。
-     */
-    override suspend fun getUserInfo(userId: Long): UserInfoResponse {
-        return requests.post("/web/user/user-info", YingdiSignedForm.of("user_id" to userId.toString()))
     }
 
     /**

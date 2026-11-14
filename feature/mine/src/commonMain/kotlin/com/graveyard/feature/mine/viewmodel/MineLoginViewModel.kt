@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.auth.LoginTrace
+import com.graveyard.core.utils.logging.Logger
 import com.graveyard.feature.mine.auth.MineLoginCoordinator
 import kotlinx.coroutines.launch
 
@@ -39,6 +41,11 @@ internal class MineLoginViewModel(private val coordinator: MineLoginCoordinator)
 
     fun submit(method: LoginMethod, region: LoginRegion, phone: String, account: String): LoginSubmitResult {
         if (submission.value.isSubmitting || authState.value != AuthState.Guest) {
+            Logger.w(
+                LoginTrace.TAG,
+                "event=viewmodel_rejected currentAttempt=${submission.value.attemptId} " +
+                    "isSubmitting=${submission.value.isSubmitting} auth=${authState.value::class.simpleName}",
+            )
             return LoginSubmitResult.Unavailable
         }
         val normalizedPhone = phone.filterNot { it.isWhitespace() || it == '-' }
@@ -54,8 +61,13 @@ internal class MineLoginViewModel(private val coordinator: MineLoginCoordinator)
             }
         }
         passwordError = if (password.isEmpty()) LoginFieldError.PasswordRequired else null
-        if (identityError != null) return LoginSubmitResult.IdentityInvalid
-        if (passwordError != null) return LoginSubmitResult.PasswordInvalid
+        if (identityError != null || passwordError != null) {
+            Logger.i(
+                LoginTrace.TAG,
+                "event=validation_rejected method=$method identityError=$identityError passwordError=$passwordError",
+            )
+            return if (identityError != null) LoginSubmitResult.IdentityInvalid else LoginSubmitResult.PasswordInvalid
+        }
         val accepted = when (method) {
             LoginMethod.Phone -> coordinator.loginWithPhone(region.dialCode, normalizedPhone, password)
             LoginMethod.Account -> coordinator.loginWithAccount(account.trim(), password)

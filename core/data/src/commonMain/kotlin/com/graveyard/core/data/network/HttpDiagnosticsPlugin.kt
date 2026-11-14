@@ -1,5 +1,6 @@
 package com.graveyard.core.data.network
 
+import com.graveyard.core.data.auth.LoginTrace
 import io.ktor.client.plugins.api.Send
 import io.ktor.client.plugins.api.SendingRequest
 import io.ktor.client.plugins.api.createClientPlugin
@@ -34,6 +35,7 @@ private class RequestTrace {
 }
 
 private val TraceKey = AttributeKey<RequestTrace>("HttpDiagnosticTrace")
+internal val LoginTraceKey = AttributeKey<LoginTrace>("LoginSubmissionTrace")
 
 /** Logs transformed requests and saved responses without consuming live streams. */
 internal val HttpDiagnosticsPlugin = createClientPlugin("HttpDiagnostics", ::HttpDiagnosticsConfig) {
@@ -61,6 +63,7 @@ internal val HttpDiagnosticsPlugin = createClientPlugin("HttpDiagnostics", ::Htt
     on(SendingRequest) { request, _ ->
         val trace = RequestTrace()
         request.attributes.put(TraceKey, trace)
+        request.attributes.getOrNull(LoginTraceKey)?.stage("http_sending", "request=${trace.id}")
         if (config.logRequestStart) {
             try {
                 val url = request.url.build()
@@ -101,6 +104,8 @@ internal val HttpDiagnosticsPlugin = createClientPlugin("HttpDiagnostics", ::Htt
     }
 
     onResponse { response ->
+        response.call.request.attributes.getOrNull(LoginTraceKey)
+            ?.stage("http_response", "status=${response.status.value}")
         val failed = !response.status.isSuccess()
         if (!failed && !config.logSuccessfulRequests) return@onResponse
         val request = response.call.request

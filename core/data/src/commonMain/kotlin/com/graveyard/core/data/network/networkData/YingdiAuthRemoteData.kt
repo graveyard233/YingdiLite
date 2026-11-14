@@ -1,6 +1,8 @@
 package com.graveyard.core.data.network.networkData
 
+import com.graveyard.core.data.auth.LoginTrace
 import com.graveyard.core.data.crypto.YingdiSignProfile
+import com.graveyard.core.data.network.LoginTraceKey
 import com.graveyard.core.data.network.YINGDI_API_BASE_URL
 import com.graveyard.core.data.network.decodeYingdiResponse
 import com.graveyard.core.data.network.model.LoginResponse
@@ -9,6 +11,7 @@ import com.graveyard.core.data.network.sign.YingdiSignedForm
 import io.ktor.client.HttpClient
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.json.Json
 
 /**
@@ -19,8 +22,11 @@ import kotlinx.serialization.json.Json
  * 登录时还没有 token；刷新本身就是执行器遇到 `200002` 时调用的，走执行器会递归。
  */
 internal class YingdiAuthRemoteData(private val client: HttpClient, private val json: Json) {
-    suspend fun login(username: String, password: String): LoginResponse =
-        client.post("$YINGDI_API_BASE_URL/mweb/user/login") {
+    suspend fun login(username: String, password: String): LoginResponse {
+        val trace = currentCoroutineContext()[LoginTrace]
+        trace?.stage("http_call")
+        val response = client.post("$YINGDI_API_BASE_URL/mweb/user/login") {
+            if (trace != null) attributes.put(LoginTraceKey, trace)
             setBody(
                 YingdiSignedForm.of(
                     "username" to username,
@@ -29,7 +35,12 @@ internal class YingdiAuthRemoteData(private val client: HttpClient, private val 
                     profile = YingdiSignProfile.Mweb,
                 ),
             )
-        }.decodeYingdiResponse(json)
+        }
+        trace?.stage("response_decoding")
+        val login = response.decodeYingdiResponse<LoginResponse>(json)
+        trace?.stage("response_decoded")
+        return login
+    }
 
     suspend fun refreshLogin(refreshToken: String): RefreshLoginResponse =
         client.post("$YINGDI_API_BASE_URL/mweb/user/refresh-login") {

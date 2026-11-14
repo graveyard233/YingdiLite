@@ -11,7 +11,12 @@ import org.koin.dsl.module
 
 val repositoryModule = module {
     single<AuthRepository>(createdAtStart = true) {
-        DefaultAuthRepository(get(), get(), get(), get(named("authScope")))
+        DefaultAuthRepository(
+            remote = get(),
+            requests = get(),
+            settings = get(),
+            scope = get(named("authScope")),
+        )
     }
     singleOf(::DefaultNewsRepository).bind(NewsRepository::class)
 }

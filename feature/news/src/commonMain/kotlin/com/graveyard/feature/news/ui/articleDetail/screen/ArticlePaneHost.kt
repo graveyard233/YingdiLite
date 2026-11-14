@@ -204,7 +204,8 @@ internal fun ArticlePaneHost(
 
     NavigationBackHandler(
         state = backHandlerState,
-        isBackEnabled = presentation.interactive && (editorVisible || (!presentation.repliesVisible && commentsAwaitingBack)),
+        isBackEnabled = presentation.interactive && !presentation.commentActionsVisible &&
+            (editorVisible || (!presentation.repliesVisible && commentsAwaitingBack)),
         onBackCancelled = {
             if (!editorVisible) {
                 predictiveBackInProgress = false

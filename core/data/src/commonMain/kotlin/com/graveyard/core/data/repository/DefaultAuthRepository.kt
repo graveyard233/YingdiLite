@@ -3,11 +3,15 @@ package com.graveyard.core.data.repository
 import com.graveyard.core.data.auth.AuthSession
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.auth.AuthUser
+import com.graveyard.core.data.auth.LoginTrace
 import com.graveyard.core.data.crypto.YingdiSignProfile
 import com.graveyard.core.data.local.preferences.UserSettings
+import com.graveyard.core.data.mapper.toUserInfo
 import com.graveyard.core.data.network.YingdiApiExecutor
 import com.graveyard.core.data.network.model.DailyTaskInfoResponse
+import com.graveyard.core.data.network.model.FollowListResponse
 import com.graveyard.core.data.network.model.UserDetailResponse
+import com.graveyard.core.data.network.model.UserInfoResponse
 import com.graveyard.core.data.network.networkData.YingdiAuthRemoteData
 import com.graveyard.core.data.network.sign.YingdiSignedForm
 import com.graveyard.core.data.result.DataError
@@ -16,9 +20,16 @@ import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.data.result.toDataException
 import com.graveyard.core.model.user.DailyTask
 import com.graveyard.core.model.user.DailyTaskKind
+import com.graveyard.core.model.user.FollowList
+import com.graveyard.core.model.user.FollowRelationType
+import com.graveyard.core.model.user.FollowUser
+import com.graveyard.core.model.user.RelationshipAction
+import com.graveyard.core.model.user.UserInfo
 import com.graveyard.core.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -56,13 +67,18 @@ internal class DefaultAuthRepository(
         login(account.trim(), password)
 
     private suspend fun login(username: String, password: String): DataResult<Unit> = dataResult {
+        val trace = currentCoroutineContext()[LoginTrace]
+        trace?.stage("repository_entered")
         val response = remote.login(username, password)
         if (response.loginToken.isBlank() || response.refreshToken.isBlank() || response.userID <= 0L) {
             throw DataException(DataError.Parsing)
         }
         val session = AuthSession(response.loginToken, response.refreshToken, response.userID)
+        trace?.stage("session_saving")
         settings.saveSession(session)
+        trace?.stage("session_saved")
         mutableState.value = session.toAuthState()
+        trace?.stage("auth_published")
         scope.launch { refreshCurrentUser() }
     }
 
@@ -123,14 +139,108 @@ internal class DefaultAuthRepository(
             }
     }
 
+    override suspend fun getUserInfo(targetUserId: Long, userId: Long): DataResult<UserInfo> = dataResult {
+        checkAccount(userId)
+        // user-info 返回平铺对象，不设置 expectedArrayField。
+        val response = requests.post<UserInfoResponse>(
+            "/web/user/user-info",
+            YingdiSignedForm.of("user_id" to targetUserId.toString()),
+            expectedUserId = userId,
+        )
+        checkAccount(userId)
+        response.toUserInfo()
+    }
+
+    override suspend fun getFollowList(
+        userId: Long,
+        relationType: FollowRelationType,
+        page: Int,
+        size: Int,
+    ): DataResult<FollowList> = dataResult {
+        val relationValue = when (relationType) {
+            FollowRelationType.Following -> "following"
+            FollowRelationType.Follower -> "follower"
+        }
+        val response = requests.post<FollowListResponse>(
+            "/web/user/follow-list",
+            YingdiSignedForm.of(
+                "user_id" to userId.toString(),
+                "relation_type" to relationValue,
+                "page" to page.toString(),
+                "size" to size.toString(),
+            ),
+            expectedArrayField = "list",
+            allowNullArray = true,
+        )
+        FollowList(
+            total = response.total,
+            users = response.list.orEmpty().map { user ->
+                FollowUser(
+                    userId = user.userId,
+                    nickname = user.nickname,
+                    avatar = user.avatar,
+                    creditsScore = user.creditsScore,
+                    badges = user.inUseMedals.badges,
+                    avatarBorder = user.inUseMedals.border,
+                    nameColor = user.inUseMedals.nameColor,
+                    mutualFollow = user.mutualFollow,
+                )
+            },
+        )
+    }
+
+    override suspend fun operateRelationship(
+        targetUserId: Long,
+        action: RelationshipAction,
+        userId: Long,
+    ): DataResult<Unit> = dataResult {
+        checkAccount(userId)
+        val actionValue = when (action) {
+            RelationshipAction.Follow -> "follow"
+            RelationshipAction.Unfollow -> "unfollow"
+            RelationshipAction.Block -> "block"
+            RelationshipAction.Unblock -> "unblock"
+        }
+        requests.postNoContent(
+            "/web/user/operate-relationship",
+            YingdiSignedForm.of(
+                "target_user_id" to targetUserId.toString(),
+                "action" to actionValue,
+            ),
+            expectedUserId = userId,
+        )
+        checkAccount(userId)
+        if (action == RelationshipAction.Follow || action == RelationshipAction.Unfollow) scope.launch {
+            if ((state.value as? AuthState.Authenticated)?.userId == userId) {
+                refreshCurrentUser()
+            }
+        }
+        Unit
+    }
+
+    private suspend fun checkAccount(userId: Long) {
+        currentCoroutineContext().ensureActive()
+        if ((state.value as? AuthState.Authenticated)?.userId != userId) {
+            throw CancellationException("Relationship account changed")
+        }
+    }
+
     private fun AuthSession?.toAuthState(): AuthState =
         if (this == null) AuthState.Guest else AuthState.Authenticated(userId, user)
 
     private suspend fun <T> dataResult(block: suspend () -> T): DataResult<T> = try {
         DataResult.Success(block())
     } catch (exception: CancellationException) {
+        currentCoroutineContext()[LoginTrace]?.warning(
+            "repository_cancelled",
+            "exception=${exception::class.simpleName} cause=${exception.cause?.let { it::class.simpleName }}",
+        )
         throw exception
     } catch (exception: Exception) {
+        currentCoroutineContext()[LoginTrace]?.warning(
+            "repository_exception",
+            "exception=${exception::class.simpleName} cause=${exception.cause?.let { it::class.simpleName }}",
+        )
         DataResult.Failure(exception.toDataException().error)
     }
 }

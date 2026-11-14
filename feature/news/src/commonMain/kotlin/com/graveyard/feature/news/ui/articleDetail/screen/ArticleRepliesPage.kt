@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +69,7 @@ import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleReplyOrder
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleThreadCommentItem
+import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
 import com.graveyard.feature.news.viewmodel.ArticleRepliesUiState
@@ -127,8 +129,9 @@ internal fun ArticleRepliesPage(
         append is LoadState.NotLoading && append.endOfPaginationReached
     val retry = { if (state.feed == null) onLoad() else replies.retry() }
     val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+    val commentActionsVisible = LocalNewsPresentation.current.commentActionsVisible
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().blur(if (commentActionsVisible) 24.dp else 0.dp),
         contentWindowInsets = stableSafeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {

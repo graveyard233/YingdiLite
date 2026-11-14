@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.Scene
+import androidx.navigation3.scene.OverlayScene
 import androidx.navigation3.scene.SceneDecoratorStrategy
 import androidx.navigation3.scene.SceneDecoratorStrategyScope
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
@@ -82,6 +83,8 @@ private class AppNavigationSceneDecoratorStrategy(
     override fun SceneDecoratorStrategyScope<NavKey>.decorateScene(
         scene: Scene<NavKey>,
     ): Scene<NavKey> {
+        // Preserve overlay identity; the underlying scene already owns the app navigation.
+        if (scene is OverlayScene<*>) return scene
         // 判断当前场景自身，而不是变化后的全局 currentKey；离场场景保留原导航栏。
         return AppNavigationScene(
             scene = scene,

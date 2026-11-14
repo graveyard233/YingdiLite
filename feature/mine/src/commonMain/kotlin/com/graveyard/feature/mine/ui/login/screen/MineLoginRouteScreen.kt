@@ -7,6 +7,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.auth.LoginTrace
+import com.graveyard.core.utils.logging.Logger
 import com.graveyard.feature.mine.model.LegalAgreement
 import com.graveyard.feature.mine.viewmodel.LoginMethod
 import com.graveyard.feature.mine.viewmodel.LoginRegion
@@ -71,6 +73,13 @@ fun MineLoginRouteScreen(
         },
         onPasswordChanged = { if (enabled) viewModel.updatePassword(it) },
         onSubmit = {
+            Logger.i(
+                LoginTrace.TAG,
+                "event=submit_requested method=$method enabled=$enabled interactive=$interactive " +
+                    "auth=${viewModel.authState.value::class.simpleName} " +
+                    "currentAttempt=${viewModel.submission.value.attemptId} " +
+                    "isSubmitting=${viewModel.submission.value.isSubmitting}",
+            )
             if (enabled) viewModel.submit(method, region, phone, account) else LoginSubmitResult.Unavailable
         },
     )

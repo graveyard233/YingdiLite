@@ -8,7 +8,6 @@ import com.graveyard.core.data.network.model.HearthstoneCardResponse
 import com.graveyard.core.data.network.model.NewsListResponse
 import com.graveyard.core.data.network.model.TagDetail
 import com.graveyard.core.data.network.model.TopContentResponse
-import com.graveyard.core.data.network.model.UserInfoResponse
 
 internal interface YingdiData {
     suspend fun getBannerList(tagId: Int): TopContentResponse
@@ -28,9 +27,6 @@ internal interface YingdiData {
 
     /** Legacy unsigned GET; this response model applies only to Hearthstone. */
     suspend fun getHearthstoneCard(cardId: Long): HearthstoneCardResponse
-
-    /** 用户主页信息。响应是平铺对象，不是列表。 */
-    suspend fun getUserInfo(userId: Long): UserInfoResponse
 
     /**
      * 评论列表（游标分页）。首页 [lastCommentId] 传 `0`；后续游标必须取上次响应

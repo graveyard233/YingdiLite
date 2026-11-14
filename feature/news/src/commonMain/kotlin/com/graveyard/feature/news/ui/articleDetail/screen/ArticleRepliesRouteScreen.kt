@@ -26,9 +26,9 @@ import com.graveyard.core.model.news.ArticleCommentVote
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentEditor
-import com.graveyard.feature.news.ui.articleDetail.component.CommentActionsDialog
 import com.graveyard.feature.news.ui.articleDetail.component.CommentVoteFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.CommentEditorFeedback
+import com.graveyard.feature.news.ui.articleDetail.component.CommentActionFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.toAuthAction
 import com.graveyard.feature.news.viewmodel.CommentMutationState
 import yingdilite.feature.news.generated.resources.article_auth_comment
@@ -52,6 +52,9 @@ fun ArticleRepliesRouteScreen(
     authResult: AuthResult?,
     onTakeAuthResult: (AuthResult) -> AuthResult?,
     onRequireLogin: (AuthContinuation, String) -> Unit,
+    onCommentActions: (ArticleComment) -> Unit,
+    commentActionMessage: String?,
+    onCommentActionMessageConsumed: () -> Unit,
     viewModel: ArticleRepliesViewModel = koinViewModel { parametersOf(articleId, commentId, readingSession) },
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -115,10 +118,10 @@ fun ArticleRepliesRouteScreen(
         }
     }
     CommentVoteFeedback(viewModel.readingSession, userId, interactive, snackbarHostState)
+    CommentActionFeedback(commentActionMessage, interactive, snackbarHostState, onCommentActionMessageConsumed)
     CommentEditorFeedback(editor, interactive, editorSnackbarHostState) { target ->
         onRequireLogin(target.toAuthAction(), commentMessage)
     }
-    CommentActionsDialog(editor, editorState, interactive)
     Box(Modifier.fillMaxSize()) {
         ArticleRepliesPage(
             commentId = commentId, state = state, replies = replies, listState = listState, mutations = mutations,
@@ -129,7 +132,11 @@ fun ArticleRepliesRouteScreen(
             onImageClick = { urls, index -> if (interactive) onImageClick(urls, index) },
             onLikeClicked = { comment, _ -> submitVote(comment, ArticleCommentVote.Like) },
             onDislikeClicked = { comment, _ -> submitVote(comment, ArticleCommentVote.Dislike) },
-            onMoreClicked = { comment, _ -> if (interactive) editor.showActions(comment) },
+            onMoreClicked = { comment, _ ->
+                if (interactive) {
+                    if (comment.author.id != userId || editor.showActions(comment)) onCommentActions(comment)
+                }
+            },
             onReplyClick = ::openEditor,
             composerVisible = editorVisible,
             voteStates = voteStates, snackbarHostState = snackbarHostState,

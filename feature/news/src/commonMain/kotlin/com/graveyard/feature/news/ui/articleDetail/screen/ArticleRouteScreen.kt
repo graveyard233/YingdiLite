@@ -24,9 +24,9 @@ import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import com.graveyard.feature.news.navigation.NewsPresentation
 import com.graveyard.core.designsystem.component.ReplyTarget
-import com.graveyard.feature.news.ui.articleDetail.component.CommentActionsDialog
 import com.graveyard.feature.news.ui.articleDetail.component.CommentVoteFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.CommentEditorFeedback
+import com.graveyard.feature.news.ui.articleDetail.component.CommentActionFeedback
 import com.graveyard.feature.news.ui.articleDetail.NewsScanningCardOpen
 import com.graveyard.feature.news.ui.articleDetail.component.HearthstoneCardDialog
 import com.graveyard.feature.news.ui.articleDetail.component.toAuthAction
@@ -64,6 +64,9 @@ fun ArticleRouteScreen(
     authResult: AuthResult?,
     onTakeAuthResult: (AuthResult) -> AuthResult?,
     onRequireLogin: (AuthContinuation, String) -> Unit,
+    onCommentActions: (ArticleComment) -> Unit,
+    commentActionMessage: String?,
+    onCommentActionMessageConsumed: () -> Unit,
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
     replyNum: String = "",
     likeNum: String = "",
@@ -213,10 +216,17 @@ fun ArticleRouteScreen(
             if (message != null) articleSnackbarHostState.showSnackbar(message)
         }
     }
-    CommentEditorFeedback(editor, presentation.interactive && !presentation.repliesVisible, editorSnackbarHostState) { target ->
+    CommentActionFeedback(
+        commentActionMessage,
+        presentation.interactive && !presentation.repliesVisible && !presentation.commentActionsVisible,
+        commentsSnackbarHostState, onCommentActionMessageConsumed,
+    )
+    CommentEditorFeedback(
+        editor, presentation.interactive && !presentation.repliesVisible && !presentation.commentActionsVisible,
+        editorSnackbarHostState,
+    ) { target ->
         onRequireLogin(target.toAuthAction(), commentMessage)
     }
-    CommentActionsDialog(editor, editorState, presentation.interactive && !presentation.repliesVisible)
     ArticlePaneHost(
         modifier = Modifier.blur(if (cardDialogVisible) 24.dp else 0.dp),
         uiState = uiState,
@@ -245,7 +255,11 @@ fun ArticleRouteScreen(
         commentVoteStates = commentVoteStates,
         articleSnackbarHostState = articleSnackbarHostState,
         commentsSnackbarHostState = commentsSnackbarHostState,
-        onCommentMoreClicked = { comment, _ -> if (presentation.interactive) editor.showActions(comment) },
+        onCommentMoreClicked = { comment, _ ->
+            if (presentation.interactive) {
+                if (comment.author.id != userId || editor.showActions(comment)) onCommentActions(comment)
+            }
+        },
         editor = editor, editorState = editorState, mutations = mutations,
         onOpenEditor = ::openEditor, editorSnackbarHostState = editorSnackbarHostState,
         onFireClick = { snackbarHostState -> submitVote(ArticleVote.Like, snackbarHostState) },

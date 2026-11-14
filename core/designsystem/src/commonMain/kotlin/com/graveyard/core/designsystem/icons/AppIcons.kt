@@ -54,4 +54,8 @@ enum class AppIcon(val imageVector: ImageVector) {
     CalendarCheck(calendarCheck),
     Keyboard(keyboard),
     Sticker(sticker),
+    PersonAdd(personAdd),
+    PersonRemove(personRemove),
+    Block(block),
+    Delete(deleteIcon),
 }
