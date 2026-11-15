@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.repository.AuthRepository
+import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.user.RelationshipAction
@@ -16,7 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal data class UserRelationshipUiState(
+internal data class UserSettingUiState(
     val userId: Long? = null,
     val restoring: Boolean = true,
     val relationship: UserRelationship? = null,
@@ -27,20 +28,35 @@ internal data class UserRelationshipUiState(
     val completedAction: RelationshipAction? = null,
 )
 
-internal class UserRelationshipViewModel(
+internal class UserSettingViewModel(
     private val targetUserId: Long,
     private val authRepository: AuthRepository,
+    userSettingRepository: UserSettingRepository,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(UserRelationshipUiState())
+    private val mutableState = MutableStateFlow(UserSettingUiState())
     val state = mutableState.asStateFlow()
     private var request: Job? = null
+    private val localBlocklist = CommentBlocklistController(viewModelScope, userSettingRepository)
+    val localBlocklistState = localBlocklist.state
+    val localBlocklistActions = localBlocklist.actions
+
+    fun retryLocalBlocklist() = localBlocklist.retry()
+
+    fun blockUserLocally(username: String, avatarUrl: String) {
+        if ((authRepository.state.value as? AuthState.Authenticated)?.userId == targetUserId) return
+        localBlocklist.blockUser(targetUserId, username, avatarUrl)
+    }
+
+    fun unblockUserLocally() = localBlocklist.unblockUser(targetUserId)
+
+    fun consumeLocalBlocklistFeedback(id: Long) = localBlocklist.consumeFeedback(id)
 
     init {
         viewModelScope.launch {
             authRepository.state.map { (it as? AuthState.Authenticated)?.userId to (it == AuthState.Restoring) }
                 .distinctUntilChanged().collect { (userId, restoring) ->
                     request?.cancel()
-                    mutableState.value = UserRelationshipUiState(userId = userId, restoring = restoring)
+                    mutableState.value = UserSettingUiState(userId = userId, restoring = restoring)
                     if (userId != null) load()
                 }
         }

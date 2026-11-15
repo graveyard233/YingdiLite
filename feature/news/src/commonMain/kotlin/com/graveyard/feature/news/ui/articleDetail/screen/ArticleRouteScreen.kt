@@ -21,12 +21,15 @@ import com.graveyard.core.model.news.ArticleCommentVote
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.feature.news.navigation.ArticleAuthAction
+import com.graveyard.feature.news.navigation.UserRelationshipAuthAction
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import com.graveyard.feature.news.navigation.NewsPresentation
 import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.feature.news.ui.articleDetail.component.CommentVoteFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.CommentEditorFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.CommentActionFeedback
+import com.graveyard.feature.news.ui.articleDetail.component.CommentActionsSheet
+import com.graveyard.feature.news.ui.articleDetail.component.LocalBlocklistFeedback
 import com.graveyard.feature.news.ui.articleDetail.NewsScanningCardOpen
 import com.graveyard.feature.news.ui.articleDetail.component.HearthstoneCardDialog
 import com.graveyard.feature.news.ui.articleDetail.component.toAuthAction
@@ -64,9 +67,6 @@ fun ArticleRouteScreen(
     authResult: AuthResult?,
     onTakeAuthResult: (AuthResult) -> AuthResult?,
     onRequireLogin: (AuthContinuation, String) -> Unit,
-    onCommentActions: (ArticleComment) -> Unit,
-    commentActionMessage: String?,
-    onCommentActionMessageConsumed: () -> Unit,
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
     replyNum: String = "",
     likeNum: String = "",
@@ -83,6 +83,9 @@ fun ArticleRouteScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val cardState by viewModel.hearthstoneCardState.collectAsStateWithLifecycle()
     val cardDialogVisible = presentation.interactive && cardState != null
+    val commentActionsState by viewModel.commentActionsState.collectAsStateWithLifecycle()
+    val commentActionMessage by viewModel.commentActionMessage.collectAsStateWithLifecycle()
+    val commentActionsVisible = commentActionsState != null && !presentation.repliesVisible
     val voteCooldownProgress = remember { Animatable(1f) }
     LaunchedEffect(uiState.isVoteCoolingDown) {
         if (uiState.isVoteCoolingDown) {
@@ -93,6 +96,8 @@ fun ArticleRouteScreen(
         }
     }
     val commentsState by viewModel.commentsState.collectAsStateWithLifecycle()
+    val localBlocklist by viewModel.localBlocklistState.collectAsStateWithLifecycle()
+    val localBlocklistActions by viewModel.localBlocklistActions.collectAsStateWithLifecycle()
     val userId = (authState as? AuthState.Authenticated)?.userId
     val commentVoteStatesFlow = remember(viewModel, userId) { viewModel.commentVoteStates(userId) }
     val commentVoteStates by commentVoteStatesFlow
@@ -116,6 +121,7 @@ fun ArticleRouteScreen(
     val commentMessage = stringResource(Res.string.article_auth_comment)
     fun openEditor(target: ReplyTarget) {
         if (!presentation.interactive || authState == AuthState.Restoring || authResult != null) return
+        viewModel.dismissCommentActions()
         when (authState) {
             AuthState.Guest -> onRequireLogin(target.toAuthAction(), commentMessage)
             is AuthState.Authenticated -> editor.open(target)
@@ -137,6 +143,7 @@ fun ArticleRouteScreen(
             }
             return
         }
+        viewModel.dismissCommentActions()
         viewModel.openHearthstoneCard(id, message.cardName, message.imageUrl)
     }
     val alreadyLikedMessage = stringResource(Res.string.article_already_liked)
@@ -188,7 +195,8 @@ fun ArticleRouteScreen(
     }
     LaunchedEffect(authResult?.request?.requestId, userId, presentation.interactive, uiState.isLoading, interaction.isBusy) {
         if (presentation.interactive && authResult != null && userId == authResult.userId &&
-            (authResult.request.continuation is ArticleAuthAction.OpenCommentEditor ||
+            (authResult.request.continuation == UserRelationshipAuthAction ||
+                authResult.request.continuation is ArticleAuthAction.OpenCommentEditor ||
                 viewModel.canAcceptInteraction(authResult.userId))) {
             val claimed = onTakeAuthResult(authResult) ?: return@LaunchedEffect
             val action = claimed.request.continuation as? ArticleAuthAction
@@ -196,7 +204,7 @@ fun ArticleRouteScreen(
         }
     }
     CommentVoteFeedback(
-        viewModel.readingSession, userId, presentation.interactive && !presentation.repliesVisible,
+        viewModel.readingSession, userId, presentation.interactive && !presentation.repliesVisible && !commentActionsVisible,
         commentsSnackbarHostState,
     )
     val requestLogin by rememberUpdatedState({ action: ArticleAuthAction -> onRequireLogin(action, loginMessage(action)) })
@@ -218,11 +226,16 @@ fun ArticleRouteScreen(
     }
     CommentActionFeedback(
         commentActionMessage,
-        presentation.interactive && !presentation.repliesVisible && !presentation.commentActionsVisible,
-        commentsSnackbarHostState, onCommentActionMessageConsumed,
+        presentation.interactive && !presentation.repliesVisible && !commentActionsVisible,
+        commentsSnackbarHostState, viewModel::consumeCommentActionMessage,
+    )
+    LocalBlocklistFeedback(
+        localBlocklistActions.feedback,
+        presentation.interactive && !presentation.repliesVisible && !commentActionsVisible && !cardDialogVisible,
+        commentsSnackbarHostState, viewModel::consumeLocalBlocklistFeedback,
     )
     CommentEditorFeedback(
-        editor, presentation.interactive && !presentation.repliesVisible && !presentation.commentActionsVisible,
+        editor, presentation.interactive && !presentation.repliesVisible && !commentActionsVisible,
         editorSnackbarHostState,
     ) { target ->
         onRequireLogin(target.toAuthAction(), commentMessage)
@@ -231,6 +244,14 @@ fun ArticleRouteScreen(
         modifier = Modifier.blur(if (cardDialogVisible) 24.dp else 0.dp),
         uiState = uiState,
         commentsState = commentsState,
+        localBlocklist = localBlocklist,
+        pendingUnblockUserIds = localBlocklistActions.pendingUserIds,
+        onRetryLocalBlocklist = viewModel::retryLocalBlocklist,
+        onUnblockUser = { userId ->
+            if (presentation.interactive && !presentation.repliesVisible && !commentActionsVisible && !cardDialogVisible) {
+                viewModel.unblockUser(userId)
+            }
+        },
         replyNum = resolvedReplyNum,
         likeNum = resolvedLikeNum,
         vote = viewer?.vote ?: ArticleVote.None,
@@ -240,12 +261,27 @@ fun ArticleRouteScreen(
         isVoteCoolingDown = uiState.isVoteCoolingDown,
         voteCooldownProgress = { voteCooldownProgress.value },
         presentation = presentation,
+        commentActionsVisible = commentActionsVisible,
+        commentActionsContent = {
+            commentActionsState?.let { state ->
+                CommentActionsSheet(
+                    state = state, editor = editor,
+                    interactive = presentation.interactive && !cardDialogVisible,
+                    onDismiss = viewModel::dismissCommentActions,
+                    onLogin = { onRequireLogin(UserRelationshipAuthAction, it) },
+                    onCompleted = viewModel::completeCommentActions,
+                )
+            }
+        },
         onBack = onBack,
         onMoreClicked = viewModel::onMoreClicked,
         readingState = viewModel.readingState,
         onRetry = viewModel::loadArticle,
         onImageClick = onImageClick,
-        onViewReplies = onViewReplies,
+        onViewReplies = { commentId ->
+            viewModel.dismissCommentActions()
+            onViewReplies(commentId)
+        },
         onCardOpen = onCardOpen,
         onScanningCardOpen = ::openScanningCard,
         onLoadComments = viewModel::loadComments,
@@ -256,8 +292,8 @@ fun ArticleRouteScreen(
         articleSnackbarHostState = articleSnackbarHostState,
         commentsSnackbarHostState = commentsSnackbarHostState,
         onCommentMoreClicked = { comment, _ ->
-            if (presentation.interactive) {
-                if (comment.author.id != userId || editor.showActions(comment)) onCommentActions(comment)
+            if (presentation.interactive && !cardDialogVisible) {
+                viewModel.openCommentActions(comment)
             }
         },
         editor = editor, editorState = editorState, mutations = mutations,

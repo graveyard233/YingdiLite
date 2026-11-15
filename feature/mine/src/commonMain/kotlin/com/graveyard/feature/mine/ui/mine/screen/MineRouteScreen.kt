@@ -16,6 +16,7 @@ import yingdilite.feature.mine.generated.resources.mine_logout_failed
 @Composable
 fun MineRouteScreen(
     onOpenLogin: () -> Unit,
+    onOpenLocalBlocklist: () -> Unit,
     onShowMessage: suspend (String) -> Unit,
     viewModel: MineViewModel = koinViewModel(),
 ) {
@@ -40,6 +41,7 @@ fun MineRouteScreen(
     MineScreen(
         uiState = uiState,
         onOpenLogin = onOpenLogin,
+        onOpenLocalBlocklist = onOpenLocalBlocklist,
         onLogout = viewModel::logout,
         onRetryDailyTasks = viewModel::retryDailyTasks,
     )

@@ -150,4 +150,16 @@
     <string name="relationship_login">登录</string>
     <string name="relationship_load_failed">关系状态加载失败</string>
     <string name="relationship_self">不能关注或屏蔽自己</string>
+    <string name="local_block_user">本地屏蔽该用户</string>
+    <string name="local_unblock_user">解除本地屏蔽</string>
+    <string name="local_block_explanation">在本机屏蔽该用户的评论和帖子。</string>
+    <string name="local_block_loading">正在读取本地黑名单…</string>
+    <string name="local_block_load_failed">本地黑名单读取失败，请重试。</string>
+    <string name="local_block_action_failed">本地黑名单保存失败，请重试。</string>
+    <string name="local_user_blocked">已在本地屏蔽该用户</string>
+    <string name="local_user_unblocked">已解除本地屏蔽</string>
+    <string name="local_comment_blocked">已屏蔽</string>
+    <string name="local_comment_unblock">解除屏蔽</string>
+    <string name="local_block_user_id">用户 %1$d</string>
+    <string name="local_unblock_user_description">解除对 %1$s 的本地屏蔽</string>
 </resources>

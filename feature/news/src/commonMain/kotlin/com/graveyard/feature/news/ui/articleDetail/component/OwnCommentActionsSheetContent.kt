@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,8 +31,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
-import com.graveyard.feature.news.viewmodel.ArticleRepliesViewModel
-import com.graveyard.feature.news.viewmodel.ArticleViewModel
 import com.graveyard.feature.news.viewmodel.CommentEditorController
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.news.generated.resources.Res
@@ -43,23 +40,7 @@ import yingdilite.feature.news.generated.resources.article_comment_delete_confir
 
 /** 使用来源条目的控制器，删除结果继续进入原有评论反馈和共享列表状态。 */
 @Composable
-fun OwnCommentActionsSheetContent(
-    viewModel: ArticleViewModel,
-    commentId: Long,
-    interactive: Boolean,
-    onClosed: () -> Unit,
-) = OwnCommentActionsSheetContent(viewModel.commentEditor, commentId, interactive, onClosed)
-
-@Composable
-fun OwnCommentActionsSheetContent(
-    viewModel: ArticleRepliesViewModel,
-    commentId: Long,
-    interactive: Boolean,
-    onClosed: () -> Unit,
-) = OwnCommentActionsSheetContent(viewModel.commentEditor, commentId, interactive, onClosed)
-
-@Composable
-private fun OwnCommentActionsSheetContent(
+internal fun OwnCommentActionsSheetContent(
     controller: CommentEditorController,
     commentId: Long,
     interactive: Boolean,
@@ -71,9 +52,6 @@ private fun OwnCommentActionsSheetContent(
     val enabled = interactive && !busy
     LaunchedEffect(state.actionComment?.id, busy, interactive) {
         if (interactive && !busy && state.actionComment?.id != commentId) onClosed()
-    }
-    DisposableEffect(controller, commentId) {
-        onDispose { controller.dismissActions() }
     }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         if (confirming) {

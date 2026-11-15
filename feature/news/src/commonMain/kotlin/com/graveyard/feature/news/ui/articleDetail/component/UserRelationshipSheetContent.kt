@@ -15,28 +15,41 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.user.RelationshipAction
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
-import com.graveyard.feature.news.viewmodel.UserRelationshipViewModel
+import com.graveyard.feature.news.viewmodel.UserSettingViewModel
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.news_retry
+import yingdilite.feature.news.generated.resources.local_block_user
+import yingdilite.feature.news.generated.resources.local_unblock_user
+import yingdilite.feature.news.generated.resources.local_block_explanation
+import yingdilite.feature.news.generated.resources.local_block_loading
+import yingdilite.feature.news.generated.resources.local_block_load_failed
+import yingdilite.feature.news.generated.resources.local_block_action_failed
+import yingdilite.feature.news.generated.resources.local_user_blocked
+import yingdilite.feature.news.generated.resources.local_user_unblocked
 import yingdilite.feature.news.generated.resources.relationship_back
 import yingdilite.feature.news.generated.resources.relationship_block
 import yingdilite.feature.news.generated.resources.relationship_block_confirm
@@ -53,16 +66,39 @@ import yingdilite.feature.news.generated.resources.relationship_unblocked
 import yingdilite.feature.news.generated.resources.relationship_unfollow
 import yingdilite.feature.news.generated.resources.relationship_unfollowed
 
-/** 关系操作内容；由新闻场景中的评论窗格承载。 */
+/** 平台关系与独立的本地用户屏蔽；由来源评论窗格承载。 */
 @Composable
 fun UserRelationshipSheetContent(
     targetUserId: Long,
     interactive: Boolean,
     onLogin: (String) -> Unit,
     onCompleted: (String) -> Unit,
+    targetUsername: String = "",
+    targetAvatarUrl: String = "",
 ) {
-    val viewModel: UserRelationshipViewModel = koinViewModel { parametersOf(targetUserId) }
+    // 菜单关闭时释放；不占用页面的默认 ViewModelStore，也不复用上一个作者的状态。
+    val owner = remember(targetUserId) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+    DisposableEffect(owner) {
+        onDispose { owner.viewModelStore.clear() }
+    }
+    val viewModel: UserSettingViewModel = koinViewModel(viewModelStoreOwner = owner) { parametersOf(targetUserId) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val localBlocklist by viewModel.localBlocklistState.collectAsStateWithLifecycle()
+    val localActions by viewModel.localBlocklistActions.collectAsStateWithLifecycle()
+    val localFeedback = localActions.feedback
+    LaunchedEffect(localFeedback?.id, interactive) {
+        if (interactive && localFeedback != null && localFeedback.error == null) {
+            val message = getString(
+                if (localFeedback.isBlocked) Res.string.local_user_blocked else Res.string.local_user_unblocked,
+            )
+            viewModel.consumeLocalBlocklistFeedback(localFeedback.id)
+            onCompleted(message)
+        }
+    }
     LaunchedEffect(state.completedAction, interactive) {
         val action = state.completedAction ?: return@LaunchedEffect
         if (interactive) onCompleted(getString(when (action) {
@@ -73,7 +109,8 @@ fun UserRelationshipSheetContent(
         }))
     }
     val busy = state.pendingAction != null
-    val enabled = interactive && !busy
+    val localBusy = targetUserId in localActions.pendingUserIds
+    val enabled = interactive && !busy && !localBusy
     val relationship = state.relationship
     val loginMessage = stringResource(Res.string.relationship_login_hint)
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
@@ -85,7 +122,7 @@ fun UserRelationshipSheetContent(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(loginMessage)
-                Button(onClick = { onLogin(loginMessage) }, enabled = interactive, modifier = Modifier.align(Alignment.End)) {
+                Button(onClick = { onLogin(loginMessage) }, enabled = enabled, modifier = Modifier.align(Alignment.End)) {
                     Text(stringResource(Res.string.relationship_login))
                 }
             }
@@ -134,6 +171,51 @@ fun UserRelationshipSheetContent(
                 state.error?.let { RelationshipError(it) }
                 TextButton(onClick = viewModel::load, enabled = interactive, modifier = Modifier.align(Alignment.End)) {
                     Text(stringResource(Res.string.news_retry))
+                }
+            }
+        }
+        // 不依赖登录、平台关系查询或平台屏蔽状态。
+        if (targetUserId > 0L && state.userId != targetUserId) {
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            val snapshot = localBlocklist.snapshot
+            if (snapshot != null) {
+                val isBlocked = targetUserId in snapshot.blockedUserIds
+                RelationshipRow(
+                    text = stringResource(if (isBlocked) Res.string.local_unblock_user else Res.string.local_block_user),
+                    icon = AppIcon.Block, enabled = enabled, loading = localBusy,
+                    onClick = {
+                        if (isBlocked) viewModel.unblockUserLocally()
+                        else viewModel.blockUserLocally(targetUsername, targetAvatarUrl)
+                    },
+                )
+            } else if (localBlocklist.error == null) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Text(stringResource(Res.string.local_block_loading))
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(Res.string.local_block_explanation), style = MaterialTheme.typography.bodySmall)
+                if (localBlocklist.error != null) {
+                    Text(
+                        stringResource(Res.string.local_block_load_failed),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = viewModel::retryLocalBlocklist, enabled = enabled, modifier = Modifier.align(Alignment.End)) {
+                        Text(stringResource(Res.string.news_retry))
+                    }
+                }
+                if (localFeedback?.error != null) {
+                    Text(
+                        stringResource(Res.string.local_block_action_failed),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
         }

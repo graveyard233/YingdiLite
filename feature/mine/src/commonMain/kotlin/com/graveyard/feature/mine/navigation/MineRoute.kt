@@ -8,6 +8,9 @@ import kotlinx.serialization.Serializable
 data object MineRoute : NavKey
 
 @Serializable
+data object LocalBlocklistRoute : NavKey
+
+@Serializable
 data object MineLoginRoute : NavKey
 
 @Serializable

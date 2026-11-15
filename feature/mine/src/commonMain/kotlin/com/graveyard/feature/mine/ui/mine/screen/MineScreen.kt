@@ -102,6 +102,8 @@ import yingdilite.feature.mine.generated.resources.mine_setting_cache_summary
 import yingdilite.feature.mine.generated.resources.mine_setting_content
 import yingdilite.feature.mine.generated.resources.mine_setting_content_summary
 import yingdilite.feature.mine.generated.resources.mine_setting_language
+import yingdilite.feature.mine.generated.resources.mine_local_blocklist_title
+import yingdilite.feature.mine.generated.resources.mine_local_blocklist_summary
 import yingdilite.feature.mine.generated.resources.mine_sign_in
 import yingdilite.feature.mine.generated.resources.mine_title
 import yingdilite.feature.mine.generated.resources.mine_welcome_description
@@ -113,12 +115,19 @@ private data class MineSetting(
     val subtitle: StringResource,
     val icon: AppIcon,
     val subtitleArgs: List<Any> = emptyList(),
+    val onClick: () -> Unit = {},
 )
 
-private val preferenceSettings = listOf(
+private fun preferenceSettings(onOpenLocalBlocklist: () -> Unit) = listOf(
     MineSetting(Res.string.mine_setting_appearance, Res.string.mine_follow_system, AppIcon.Palette),
     MineSetting(Res.string.mine_setting_language, Res.string.mine_follow_system, AppIcon.Language),
     MineSetting(Res.string.mine_setting_content, Res.string.mine_setting_content_summary, AppIcon.Tune),
+    MineSetting(
+        Res.string.mine_local_blocklist_title,
+        Res.string.mine_local_blocklist_summary,
+        AppIcon.VisibilityOff,
+        onClick = onOpenLocalBlocklist,
+    ),
 )
 
 private val applicationSettings = listOf(
@@ -131,6 +140,7 @@ private val applicationSettings = listOf(
 fun MineScreen(
     uiState: MineUiState,
     onOpenLogin: () -> Unit,
+    onOpenLocalBlocklist: () -> Unit,
     onLogout: () -> Unit,
     onRetryDailyTasks: () -> Unit,
     modifier: Modifier = Modifier,
@@ -170,7 +180,7 @@ fun MineScreen(
         ) {
             when (val authState = uiState.authState) {
                 AuthState.Restoring -> CircularProgressIndicator(Modifier.padding(top = 48.dp))
-                AuthState.Guest -> GuestContent(onOpenLogin, uiState.isLoggingIn)
+                AuthState.Guest -> GuestContent(onOpenLogin, uiState.isLoggingIn, onOpenLocalBlocklist)
                 is AuthState.Authenticated -> SignedInContent(
                     userId = authState.userId,
                     user = authState.user,
@@ -178,6 +188,7 @@ fun MineScreen(
                     isLoggingOut = uiState.isLoggingOut,
                     onRetryDailyTasks = onRetryDailyTasks,
                     onRequestLogout = { showLogoutConfirmation = true },
+                    onOpenLocalBlocklist = onOpenLocalBlocklist,
                 )
             }
         }
@@ -207,7 +218,11 @@ fun MineScreen(
 }
 
 @Composable
-private fun GuestContent(onOpenLogin: () -> Unit, isLoggingIn: Boolean) {
+private fun GuestContent(
+    onOpenLogin: () -> Unit,
+    isLoggingIn: Boolean,
+    onOpenLocalBlocklist: () -> Unit,
+) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
@@ -216,7 +231,7 @@ private fun GuestContent(onOpenLogin: () -> Unit, isLoggingIn: Boolean) {
         ) {
             item(key = "login-prompt") { LoginPromptCard(onOpenLogin = onOpenLogin, isLoggingIn = isLoggingIn) }
             item(key = "preferences") {
-                SettingsSection(title = stringResource(Res.string.mine_preferences), settings = preferenceSettings)
+                SettingsSection(title = stringResource(Res.string.mine_preferences), settings = preferenceSettings(onOpenLocalBlocklist))
             }
             item(key = "application") {
                 SettingsSection(title = stringResource(Res.string.mine_application), settings = applicationSettings)
@@ -234,6 +249,7 @@ private fun SignedInContent(
     isLoggingOut: Boolean,
     onRetryDailyTasks: () -> Unit,
     onRequestLogout: () -> Unit,
+    onOpenLocalBlocklist: () -> Unit,
 ) {
     val contentSettings = listOf(
         MineSetting(
@@ -261,7 +277,7 @@ private fun SignedInContent(
                 SettingsSection(title = stringResource(Res.string.mine_content), settings = contentSettings)
             }
             item(key = "preferences") {
-                SettingsSection(title = stringResource(Res.string.mine_preferences), settings = preferenceSettings)
+                SettingsSection(title = stringResource(Res.string.mine_preferences), settings = preferenceSettings(onOpenLocalBlocklist))
             }
             item(key = "application") {
                 SettingsSection(title = stringResource(Res.string.mine_application), settings = applicationSettings)
@@ -592,7 +608,7 @@ private fun SettingRow(setting: MineSetting) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
-            .clickable(role = Role.Button) { /* TODO: Connect this setting to its destination or action. */ }
+            .clickable(role = Role.Button, onClick = setting.onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,

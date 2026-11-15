@@ -64,12 +64,13 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.data.result.DataError
+import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.component.CommonList
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleReplyOrder
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleThreadCommentItem
-import com.graveyard.feature.news.navigation.LocalNewsPresentation
+import com.graveyard.feature.news.ui.articleDetail.component.CommentBlocklistGate
 import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
 import com.graveyard.feature.news.viewmodel.ArticleRepliesUiState
@@ -95,6 +96,10 @@ import yingdilite.feature.news.generated.resources.news_loading_more
 @Composable
 internal fun ArticleRepliesPage(
     mutations: CommentMutationState,
+    localBlocklist: LocalBlocklistState,
+    pendingUnblockUserIds: Set<Long>,
+    onRetryLocalBlocklist: () -> Unit,
+    onUnblockUser: (Long) -> Unit,
     commentId: Long,
     state: ArticleRepliesUiState,
     replies: LazyPagingItems<ArticleComment>,
@@ -108,10 +113,12 @@ internal fun ArticleRepliesPage(
     onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
     composerVisible: Boolean = false,
+    commentActionsVisible: Boolean = false,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
     snackbarHostState: SnackbarHostState,
 ) {
     val root = state.metadata?.mainComment?.let(mutations::applyComment)
+    val blockedUserIds = localBlocklist.snapshot?.blockedUserIds.orEmpty()
     val snapshot = replies.itemSnapshotList
     val remoteIds = snapshot.items.mapTo(mutableSetOf()) { it.id }
     val localReplies = if (state.order == ArticleReplyOrder.Descending) {
@@ -129,7 +136,6 @@ internal fun ArticleRepliesPage(
         append is LoadState.NotLoading && append.endOfPaginationReached
     val retry = { if (state.feed == null) onLoad() else replies.retry() }
     val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
-    val commentActionsVisible = LocalNewsPresentation.current.commentActionsVisible
     Scaffold(
         modifier = Modifier.fillMaxSize().blur(if (commentActionsVisible) 24.dp else 0.dp),
         contentWindowInsets = stableSafeDrawing,
@@ -158,7 +164,7 @@ internal fun ArticleRepliesPage(
             )
         },
         bottomBar = {
-            if (root != null) {
+            if (root != null && localBlocklist.isLoaded && root.author.id !in blockedUserIds) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().alpha(if (composerVisible) 0f else 1f),
                 ) {
@@ -179,7 +185,10 @@ internal fun ArticleRepliesPage(
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+        CommentBlocklistGate(
+            state = localBlocklist, onRetry = onRetryLocalBlocklist,
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+        ) {
             if (hasReplies && error != null) {
                 CommentsRefreshError(retry, stringResource(Res.string.article_replies_refresh_failed))
             }
@@ -195,6 +204,8 @@ internal fun ArticleRepliesPage(
                             ArticleThreadCommentItem(
                                 root, root.id, state.metadata?.isManager == true, true,
                                 onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick,
+                                isBlocked = root.author.id in blockedUserIds,
+                                unblockPending = root.author.id in pendingUnblockUserIds, onUnblockUser = onUnblockUser,
                             )
                         }
                         item(key = "reply-heading", contentType = "heading") {
@@ -239,6 +250,8 @@ internal fun ArticleRepliesPage(
                                 ArticleThreadCommentItem(
                                     reply, commentId, false, false,
                                     onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick,
+                                    isBlocked = reply.author.id in blockedUserIds,
+                                    unblockPending = reply.author.id in pendingUnblockUserIds, onUnblockUser = onUnblockUser,
                                 )
                             }
                         }

@@ -18,7 +18,6 @@ import com.graveyard.yingdilite.navigation.APP_ROUTE_KEY
 import com.graveyard.yingdilite.navigation.APP_TOP_LEVEL_KEY
 import com.graveyard.yingdilite.navigation.AdaptivePaneLayout
 import com.graveyard.yingdilite.navigation.AppScenePresentation
-import com.graveyard.yingdilite.navigation.CommentActionsRoute
 
 private const val NEWS_READING_WORKSPACE_KEY = "news-reading-workspace"
 // 新闻布局模式仅供本功能的场景切换判断使用，避免应用公共状态依赖 NewsLayoutMode。
@@ -47,11 +46,6 @@ internal data class NewsSceneStrategy(
         val last = entries.lastOrNull() ?: return null
         if (last.metadata[APP_TOP_LEVEL_KEY] != NewsRoute) return null
         val route = last.metadata[APP_ROUTE_KEY]
-        if (route is CommentActionsRoute) {
-            val reading = createScene(entries.dropLast(1)) as? NewsScene ?: return null
-            if (reading.articleEntry == null) return null
-            return reading.copy(actionsEntry = last, previousEntries = entries.dropLast(1))
-        }
         if (route == NewsRoute) {
             return NewsScene(feedLayout, last, null, emptyList())
         }
@@ -78,7 +72,6 @@ internal data class NewsScene(
     val articleEntry: NavEntry<NavKey>?,
     override val previousEntries: List<NavEntry<NavKey>>,
     val repliesEntry: NavEntry<NavKey>? = null,
-    val actionsEntry: NavEntry<NavKey>? = null,
 ) : Scene<NavKey> {
     private val selected = articleEntry?.metadata?.get(APP_ROUTE_KEY) as? ArticleRoute
 
@@ -94,15 +87,12 @@ internal data class NewsScene(
         if (layout.list != null) add(feedEntry)
         if (repliesEntry == null || layout.comments != null) articleEntry?.let(::add)
         repliesEntry?.let(::add)
-        actionsEntry?.let(::add)
     }
     private val presentation = AppScenePresentation(
         showsApplicationNavigation = layout.showsNavigation,
         visibleEntryKeys = entries.mapNotNull { it.metadata[APP_ROUTE_KEY] as? NavKey }.toSet(),
-        // 宽屏正文和列表仍可交互；评论区域由局部遮罩接管。
-        interactiveEntryKeys = entries.filter {
-            actionsEntry == null || (it != repliesEntry && (it != articleEntry || layout.comments != null))
-        }.mapNotNull { it.metadata[APP_ROUTE_KEY] as? NavKey }.toSet(),
+        // 页面内的临时菜单由页面自行接管，场景只管理真实导航条目。
+        interactiveEntryKeys = entries.mapNotNull { it.metadata[APP_ROUTE_KEY] as? NavKey }.toSet(),
     )
     // 公共展示状态与新闻专属布局模式分别声明，装饰场景后仍通过 metadata 读取。
     override val metadata = mapOf(
@@ -118,7 +108,6 @@ internal data class NewsScene(
             repliesVisible = repliesEntry != null,
             detailWidth = layout.detail?.width ?: 0f,
             commentsStart = (layout.comments?.left ?: 0f) - (articleBounds?.left ?: 0f),
-            commentActionsVisible = actionsEntry != null,
         )
         CompositionLocalProvider(LocalNewsPresentation provides newsPresentation) {
             val panes = buildList {
@@ -127,8 +116,6 @@ internal data class NewsScene(
                     add(articleEntry to articleBounds)
                 }
                 if (repliesEntry != null) (layout.comments ?: layout.detail)?.let { add(repliesEntry to it) }
-                // 最后绘制在评论窗格内，不覆盖正文、新闻列表或应用导航。
-                if (actionsEntry != null) (layout.comments ?: layout.detail)?.let { add(actionsEntry to it) }
             }
             AdaptivePaneLayout(panes = panes)
         }

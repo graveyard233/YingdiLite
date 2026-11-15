@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.designsystem.component.CommonList
@@ -61,9 +62,9 @@ import com.graveyard.core.model.news.ArticleCommentOrder
 import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentThread
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentItem
+import com.graveyard.feature.news.ui.articleDetail.component.CommentBlocklistGate
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentsBottomBar
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentsBottomBarHeight
-import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
 import com.graveyard.feature.news.viewmodel.ArticleCommentsUiState
@@ -89,6 +90,10 @@ import yingdilite.feature.news.generated.resources.news_retry
 @Composable
 internal fun ArticleCommentsPage(
     commentsState: ArticleCommentsUiState,
+    localBlocklist: LocalBlocklistState,
+    pendingUnblockUserIds: Set<Long>,
+    onRetryLocalBlocklist: () -> Unit,
+    onUnblockUser: (Long) -> Unit,
     mutations: CommentMutationState,
     comments: LazyPagingItems<ArticleCommentThread>,
     listState: LazyListState,
@@ -103,6 +108,7 @@ internal fun ArticleCommentsPage(
     onHateClick: (SnackbarHostState) -> Unit = {},
     onWriteCommentClick: () -> Unit = {},
     composerVisible: Boolean = false,
+    commentActionsVisible: Boolean = false,
     onLoadComments: () -> Unit,
     onOrderSelected: (ArticleCommentOrder) -> Unit,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
@@ -115,6 +121,7 @@ internal fun ArticleCommentsPage(
     snackbarHostState: SnackbarHostState,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val blockedUserIds = localBlocklist.snapshot?.blockedUserIds.orEmpty()
     val canScroll by remember(listState) {
         derivedStateOf { listState.canScrollForward || listState.canScrollBackward }
     }
@@ -123,7 +130,6 @@ internal fun ArticleCommentsPage(
         snapAnimationSpec = tween(150),
     )
     val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
-    val commentActionsVisible = LocalNewsPresentation.current.commentActionsVisible
     LaunchedEffect(canScroll) {
         if (!canScroll) {
             bottomBarScrollBehavior.state.heightOffset = 0f
@@ -206,7 +212,9 @@ internal fun ArticleCommentsPage(
         )
         val hasCommentsSession = commentsState.feed != null
 
-        Column(
+        CommentBlocklistGate(
+            state = localBlocklist,
+            onRetry = onRetryLocalBlocklist,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPadding)
@@ -262,6 +270,9 @@ internal fun ArticleCommentsPage(
                                 thread, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, onViewReplies,
                                 showDivider = !showSectionBreak || thread.mainComment.id != hotComments.last().mainComment.id,
                                 voteStates = voteStates,
+                                blockedUserIds = blockedUserIds,
+                                pendingUnblockUserIds = pendingUnblockUserIds,
+                                onUnblockUser = onUnblockUser,
                                 onReplyClick = onReplyClick,
                             )
                         }
@@ -325,7 +336,11 @@ internal fun ArticleCommentsPage(
                                 val presented = localThreads.getOrNull(index)
                                     ?: commentsSnapshot.items.getOrNull(remoteIndex)?.let(mutations::applyThread)
                                 presented?.let { thread ->
-                                    ArticleCommentItem(thread, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, onViewReplies, onReplyClick = onReplyClick, voteStates = voteStates)
+                                    ArticleCommentItem(
+                                        thread, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, onViewReplies,
+                                        onReplyClick = onReplyClick, voteStates = voteStates, blockedUserIds = blockedUserIds,
+                                        pendingUnblockUserIds = pendingUnblockUserIds, onUnblockUser = onUnblockUser,
+                                    )
                                 }
                             }
                         }

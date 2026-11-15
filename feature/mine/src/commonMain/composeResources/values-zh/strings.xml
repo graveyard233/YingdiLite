@@ -40,6 +40,30 @@
     <string name="mine_logout_failed">退出登录失败，请重试。</string>
 
     <!-- 设置项 -->
+    <string name="mine_local_blocklist_title">本地黑名单</string>
+    <string name="mine_local_blocklist_summary">管理此设备上屏蔽的用户</string>
+    <string name="mine_local_blocklist_back">返回我的</string>
+    <string name="mine_local_blocklist_scope_title">仅在此设备生效</string>
+    <string name="mine_local_blocklist_scope_description">不会改变平台关注或屏蔽关系。</string>
+    <string name="mine_local_blocklist_count">已屏蔽 %1$d 位用户</string>
+    <string name="mine_local_blocklist_recent">最近加入</string>
+    <string name="mine_local_blocklist_joined">加入于 %1$s</string>
+    <string name="mine_local_blocklist_unknown_date">加入时间未知</string>
+    <string name="mine_local_blocklist_unknown_user">用户 %1$d</string>
+    <string name="mine_local_blocklist_unblock">解除屏蔽</string>
+    <string name="mine_local_blocklist_unblock_description">解除对 %1$s 的本地屏蔽</string>
+    <string name="mine_local_blocklist_unblocking_description">正在解除对 %1$s 的本地屏蔽</string>
+    <string name="mine_local_blocklist_unblock_succeeded">已解除本地屏蔽</string>
+    <string name="mine_local_blocklist_unblock_failed">解除屏蔽失败，请重试。</string>
+    <string name="mine_local_blocklist_unblock_row_failed">解除失败，请重试</string>
+    <string name="mine_local_blocklist_loading">正在读取黑名单…</string>
+    <string name="mine_local_blocklist_load_failed">读取黑名单失败</string>
+    <string name="mine_local_blocklist_load_failed_description">请重试读取本地保存的名单。</string>
+    <string name="mine_local_blocklist_stale_error">更新名单失败，当前显示上次读取的名单。</string>
+    <string name="mine_local_blocklist_retry">重试</string>
+    <string name="mine_local_blocklist_empty_title">暂无屏蔽用户</string>
+    <string name="mine_local_blocklist_empty_description">你可以在评论的更多菜单中屏蔽用户。</string>
+
     <string name="mine_setting_appearance">外观主题</string>
     <string name="mine_follow_system">跟随系统</string>
     <string name="mine_setting_language">语言</string>

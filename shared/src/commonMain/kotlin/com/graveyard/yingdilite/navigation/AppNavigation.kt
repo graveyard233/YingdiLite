@@ -70,10 +70,12 @@ import com.graveyard.feature.community.ui.CommunityScreen
 import com.graveyard.feature.mine.navigation.MineLoginRoute
 import com.graveyard.feature.mine.navigation.MineAgreementRoute
 import com.graveyard.feature.mine.navigation.MineRoute
+import com.graveyard.feature.mine.navigation.LocalBlocklistRoute
 import com.graveyard.feature.mine.ui.agreement.screen.MineAgreementScreen
 import com.graveyard.feature.mine.ui.login.screen.MineLoginRouteScreen
 import com.graveyard.feature.mine.ui.effect.MineLoginFeedback
 import com.graveyard.feature.mine.ui.mine.screen.MineRouteScreen
+import com.graveyard.feature.mine.ui.localBlocklist.screen.LocalBlocklistRouteScreen
 import com.graveyard.feature.news.navigation.ArticleRoute
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.feature.news.navigation.UserRelationshipAuthAction
@@ -81,9 +83,6 @@ import com.graveyard.feature.news.navigation.ArticleRepliesRoute
 import com.graveyard.feature.news.navigation.NewsRoute
 import com.graveyard.feature.news.ui.articleDetail.screen.ArticleRouteScreen
 import com.graveyard.feature.news.ui.articleDetail.screen.ArticleRepliesRouteScreen
-import com.graveyard.feature.news.ui.articleDetail.component.UserRelationshipSheetContent
-import com.graveyard.feature.news.ui.articleDetail.component.CommentActionsSheet
-import com.graveyard.feature.news.ui.articleDetail.component.OwnCommentActionsSheetContent
 import com.graveyard.feature.news.ui.newsList.screen.NewsRouteScreen
 import com.graveyard.yingdilite.navigation.auth.LoginRoute
 import com.graveyard.yingdilite.navigation.auth.LoginAgreementRoute
@@ -99,14 +98,12 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import com.graveyard.feature.news.viewmodel.ArticleViewModel
-import com.graveyard.feature.news.viewmodel.ArticleRepliesViewModel
 import com.graveyard.yingdilite.navigation.news.NewsSceneStrategy
 import com.graveyard.yingdilite.navigation.news.calculateNewsLayout
 import com.graveyard.yingdilite.navigation.news.calculateNewsSingleLayout
 import com.graveyard.yingdilite.navigation.news.openImages
 import com.graveyard.yingdilite.navigation.news.openLinkedArticle
 import com.graveyard.yingdilite.navigation.news.openReplies
-import com.graveyard.yingdilite.navigation.news.openCommentActions
 import com.graveyard.yingdilite.navigation.news.canInteractWithArticle
 import com.graveyard.yingdilite.navigation.news.isRepliesPaneChange
 import com.graveyard.yingdilite.navigation.news.selectArticle
@@ -129,12 +126,12 @@ private val hiddenNavigationRouteTypes = listOf(
     CardsChildRoute::class,
     MineLoginRoute::class,
     MineAgreementRoute::class,
+    LocalBlocklistRoute::class,
     LoginRoute::class,
     LoginAgreementRoute::class,
     ArticleRoute::class,
     ArticleRepliesRoute::class,
     ImageGalleryRoute::class,
-    CommentActionsRoute::class,
 )
 
 @OptIn(ExperimentalMaterial3AdaptiveNavigationSuiteApi::class)
@@ -150,12 +147,12 @@ fun AppNavigation(
                 subclass(ArticleRoute::class, ArticleRoute.serializer())
                 subclass(ArticleRepliesRoute::class, ArticleRepliesRoute.serializer())
                 subclass(ImageGalleryRoute::class, ImageGalleryRoute.serializer())
-                subclass(CommentActionsRoute::class, CommentActionsRoute.serializer())
                 subclass(CommunityRoute::class, CommunityRoute.serializer())
                 subclass(CommunityChildRoute::class, CommunityChildRoute.serializer())
                 subclass(CardsRoute::class, CardsRoute.serializer())
                 subclass(CardsChildRoute::class, CardsChildRoute.serializer())
                 subclass(MineRoute::class, MineRoute.serializer())
+                subclass(LocalBlocklistRoute::class, LocalBlocklistRoute.serializer())
                 subclass(MineLoginRoute::class, MineLoginRoute.serializer())
                 subclass(MineAgreementRoute::class, MineAgreementRoute.serializer())
                 subclass(LoginRoute::class, LoginRoute.serializer())
@@ -201,7 +198,6 @@ fun AppNavigation(
     val galleryStrategy = remember { DialogSceneStrategy<NavKey>() }
     val gallery = navigationState.currentKey as? ImageGalleryRoute
     val overlayKey: NavKey? = gallery
-    var commentActionFeedback by remember { mutableStateOf<Pair<NavKey, String>?>(null) }
 
     fun handleBack() {
         // A single dispatch can request several pops before the Dialog owns back handling.
@@ -241,7 +237,7 @@ fun AppNavigation(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (key == NewsRoute || key == MineRoute || key is ArticleRoute || key is ArticleRepliesRoute || key is ImageGalleryRoute || key is CommentActionsRoute) {
+                    .then(if (key == NewsRoute || key == MineRoute || key == LocalBlocklistRoute || key is ArticleRoute || key is ArticleRepliesRoute || key is ImageGalleryRoute) {
                         Modifier
                     } else Modifier.safeDrawingPadding()),
             ) {
@@ -270,11 +266,6 @@ fun AppNavigation(
                             )
                         }
                     },
-                    commentActionMessage = commentActionFeedback?.takeIf { it.first == key }?.second,
-                    onCommentActionMessageConsumed = {
-                        if (commentActionFeedback?.first == key) commentActionFeedback = null
-                    },
-                    onCommentActionCompleted = { source, message -> commentActionFeedback = source to message },
                     onShowMessage = { message ->
                         if (key in navigationState.currentSubStack && key in currentTargetPresentation.interactiveEntryKeys) {
                             snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
@@ -368,7 +359,6 @@ fun AppNavigation(
                             destinations = topLevelDestinations,
                             onNavigate = { destination ->
                                 if (navigationState.currentKey !is ImageGalleryRoute && authFlow.snapshot.prompt == null) {
-                                    if (navigationState.currentKey is CommentActionsRoute) navigator.goBack()
                                     navigator.navigate(destination)
                                 }
                             },
@@ -452,40 +442,6 @@ fun AppNavigation(
 
 private fun ArticleRoute.articleContentKey(): String = "article:${instanceId.ifBlank { articleId }}"
 
-/** 删除复用来源条目的 ViewModel；Sheet 本身不新建评论控制器。 */
-@Composable
-private fun OwnCommentActionsEntry(
-    key: CommentActionsRoute,
-    ownerTabKey: NavKey,
-    navigator: Navigator,
-    interactive: Boolean,
-    onClosed: () -> Unit,
-) {
-    val commentId = key.deleteCommentId ?: return
-    val stack = navigator.state.subStacks[ownerTabKey] ?: return
-    val source = stack.getOrNull(stack.indexOf(key) - 1)
-    val article = when (source) {
-        is ArticleRoute -> source
-        is ArticleRepliesRoute -> source.article
-        else -> return
-    }
-    val articleOwner = navigator.state.rememberEntryViewModelStoreOwner(ownerTabKey, article.articleContentKey())
-    val articleViewModel = koinViewModel<ArticleViewModel>(viewModelStoreOwner = articleOwner) {
-        parametersOf(article.articleId, article.articleTitle)
-    }
-    if (source is ArticleRepliesRoute) {
-        val repliesOwner = navigator.state.rememberEntryViewModelStoreOwner(
-            ownerTabKey, "article-replies:" + source.instanceId,
-        )
-        val repliesViewModel = koinViewModel<ArticleRepliesViewModel>(viewModelStoreOwner = repliesOwner) {
-            parametersOf(source.article.articleId, source.commentId, articleViewModel.readingSession)
-        }
-        OwnCommentActionsSheetContent(repliesViewModel, commentId, interactive, onClosed)
-    } else {
-        OwnCommentActionsSheetContent(articleViewModel, commentId, interactive, onClosed)
-    }
-}
-
 private fun NavKey.hasAppNavigation(): Boolean = this::class !in hiddenNavigationRouteTypes
 
 private const val NAVIGATION_TRANSITION_DURATION_MILLIS = 300
@@ -505,9 +461,6 @@ private fun AppNavEntry(
     interactive: Boolean,
     canInteractNow: () -> Boolean,
     onRequireLogin: (AuthContinuation, String) -> Unit,
-    commentActionMessage: String?,
-    onCommentActionMessageConsumed: () -> Unit,
-    onCommentActionCompleted: (NavKey, String) -> Unit,
     onShowMessage: suspend (String) -> Unit,
 ) {
     when (key) {
@@ -527,8 +480,6 @@ private fun AppNavEntry(
             LocalNewsPresentation provides LocalNewsPresentation.current.copy(interactive = interactive),
         ) {
             ArticleRouteScreen(
-                commentActionMessage = commentActionMessage,
-                onCommentActionMessageConsumed = onCommentActionMessageConsumed,
                 articleId = key.articleId,
                 articleTitle = key.articleTitle,
                 replyNum = key.replyNum,
@@ -542,14 +493,6 @@ private fun AppNavEntry(
                     } else null
                 },
                 onRequireLogin = onRequireLogin,
-                onCommentActions = { comment ->
-                    if (interactive) navigator.openCommentActions(
-                        comment.author.id, key,
-                        deleteCommentId = comment.id.takeIf {
-                            comment.author.id == (authRepository.state.value as? AuthState.Authenticated)?.userId
-                        },
-                    )
-                },
                 onBack = { if (interactive && navigator.canInteractWithArticle(key)) navigator.goBack() },
                 onImageClick = { urls, index ->
                     if (interactive) navigator.openImages(urls, index, source = key)
@@ -572,8 +515,6 @@ private fun AppNavEntry(
                 parametersOf(key.article.articleId, key.article.articleTitle)
             }
             ArticleRepliesRouteScreen(
-                commentActionMessage = commentActionMessage,
-                onCommentActionMessageConsumed = onCommentActionMessageConsumed,
                 readingSession = articleViewModel.readingSession,
                 articleId = key.article.articleId,
                 commentId = key.commentId,
@@ -586,50 +527,11 @@ private fun AppNavEntry(
                     } else null
                 },
                 onRequireLogin = onRequireLogin,
-                onCommentActions = { comment ->
-                    if (interactive) navigator.openCommentActions(
-                        comment.author.id, key,
-                        deleteCommentId = comment.id.takeIf {
-                            comment.author.id == (authRepository.state.value as? AuthState.Authenticated)?.userId
-                        },
-                    )
-                },
                 onBack = { if (interactive && navigator.state.currentKey == key) navigator.goBack() },
                 onImageClick = { urls, index ->
                     if (interactive) navigator.openImages(urls, index, source = key)
                 },
             )
-        }
-        is CommentActionsRoute -> {
-            fun closeActions() {
-                if (interactive && navigator.state.currentKey == key) navigator.goBack()
-            }
-            val authResult = authFlow.resultFor(ownerTabKey, key)
-            LaunchedEffect(authResult?.request?.requestId, interactive) {
-                if (interactive && authResult != null && authResult.request.continuation == UserRelationshipAuthAction) {
-                    authFlow.take(authResult.request.requestId, ownerTabKey, key, authResult.userId)
-                }
-            }
-            CommentActionsSheet(
-                interactive = interactive,
-                onDismiss = ::closeActions,
-            ) {
-                if (key.deleteCommentId != null) {
-                    OwnCommentActionsEntry(key, ownerTabKey, navigator, interactive, ::closeActions)
-                } else UserRelationshipSheetContent(
-                    targetUserId = key.targetUserId,
-                    interactive = interactive,
-                    onLogin = { message -> if (interactive && canInteractNow()) onRequireLogin(UserRelationshipAuthAction, message) },
-                    onCompleted = { message ->
-                        if (interactive && navigator.state.currentKey == key) {
-                            val stack = navigator.state.subStacks[ownerTabKey]
-                            val source = stack?.getOrNull(stack.indexOf(key) - 1)
-                            source?.let { onCommentActionCompleted(it, message) }
-                            navigator.goBack()
-                        }
-                    },
-                )
-            }
         }
         is ImageGalleryRoute -> ImageGalleryPage(
             urls = key.urls,
@@ -653,6 +555,14 @@ private fun AppNavEntry(
         )
         MineRoute -> MineRouteScreen(
             onOpenLogin = { if (interactive) navigator.openLogin(authRepository.state.value) },
+            onOpenLocalBlocklist = {
+                if (interactive && navigator.state.currentKey == key) navigator.navigate(LocalBlocklistRoute)
+            },
+            onShowMessage = onShowMessage,
+        )
+        LocalBlocklistRoute -> LocalBlocklistRouteScreen(
+            interactive = interactive,
+            onBack = { if (interactive && navigator.state.currentKey == key) navigator.goBack() },
             onShowMessage = onShowMessage,
         )
         is LoginRoute -> MineLoginRouteScreen(

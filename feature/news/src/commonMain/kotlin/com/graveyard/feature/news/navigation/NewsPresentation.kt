@@ -11,7 +11,6 @@ data class NewsPresentation(
     val listVisible: Boolean = true,
     val interactive: Boolean = true,
     val repliesVisible: Boolean = false,
-    val commentActionsVisible: Boolean = false,
     // Pane dimensions relative to the article container, in dp (including hinge gaps).
     val detailWidth: Float = 0f,
     val commentsStart: Float = 0f,

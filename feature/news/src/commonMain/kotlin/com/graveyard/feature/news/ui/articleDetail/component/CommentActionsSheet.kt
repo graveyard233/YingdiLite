@@ -29,25 +29,48 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.graveyard.feature.news.viewmodel.CommentActionsState
+import com.graveyard.feature.news.viewmodel.CommentEditorController
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.relationship_back
 
-/** 嵌在评论窗格内，遮罩和拖动范围均受窗格边界约束。返回由 Navigation 3 处理。 */
+/** 页面状态控制的临时菜单；遮罩、拖动和返回均限制在当前评论窗格。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CommentActionsSheet(interactive: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun CommentActionsSheet(
+    state: CommentActionsState,
+    editor: CommentEditorController,
+    interactive: Boolean,
+    onDismiss: () -> Unit,
+    onLogin: (String) -> Unit,
+    onCompleted: (String) -> Unit,
+) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
     val scope = rememberCoroutineScope()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val backState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = backState,
+        isBackEnabled = interactive,
+        onBackCompleted = onDismiss,
+    )
     LaunchedEffect(sheetState) {
         sheetState.expand()
-        snapshotFlow { sheetState.currentValue }.first { it == SheetValue.Hidden }
+    }
+    LaunchedEffect(sheetState) {
+        // 独立观察关闭，避免下滑或点遮罩取消展开动画时一起取消关闭监听。
+        snapshotFlow { sheetState.targetValue }.first { it != SheetValue.Hidden }
+        snapshotFlow { sheetState.currentValue == SheetValue.Hidden && sheetState.targetValue == SheetValue.Hidden }
+            .first { it }
         currentOnDismiss()
     }
     BottomSheetScaffold(
@@ -62,7 +85,18 @@ fun CommentActionsSheet(interactive: Boolean, onDismiss: () -> Unit, content: @C
         containerColor = Color.Transparent,
         sheetContent = {
             Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
-                content()
+                if (state.deleteCommentId != null) {
+                    OwnCommentActionsSheetContent(editor, state.deleteCommentId, interactive, onDismiss)
+                } else {
+                    UserRelationshipSheetContent(
+                        targetUserId = state.targetUserId,
+                        targetUsername = state.targetUsername,
+                        targetAvatarUrl = state.targetAvatarUrl,
+                        interactive = interactive,
+                        onLogin = onLogin,
+                        onCompleted = onCompleted,
+                    )
+                }
             }
         },
     ) {
@@ -72,7 +106,7 @@ fun CommentActionsSheet(interactive: Boolean, onDismiss: () -> Unit, content: @C
                     enabled = interactive,
                     interactionSource = null, indication = null,
                     onClickLabel = stringResource(Res.string.relationship_back),
-                ) { scope.launch { sheetState.hide(); currentOnDismiss() } },
+                ) { scope.launch { sheetState.hide() } },
         )
     }
 }

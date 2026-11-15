@@ -10,6 +10,7 @@ import com.graveyard.core.data.repository.ArticleRepliesFeed
 import com.graveyard.core.data.repository.NewsRepository
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentVote
@@ -36,6 +37,7 @@ import kotlinx.coroutines.launch
 class ArticleRepliesViewModel internal constructor(
     private val repository: NewsRepository,
     private val authRepository: AuthRepository,
+    userSettingRepository: UserSettingRepository,
     internal val readingSession: ArticleReadingSession,
     private val articleId: String,
     private val commentId: Long,
@@ -47,6 +49,42 @@ class ArticleRepliesViewModel internal constructor(
         readingSession.postId, viewModelScope, repository, authRepository, commentMutations,
     )
     val commentMutationState = commentMutations.state
+    private val mutableCommentActionsState = MutableStateFlow<CommentActionsState?>(null)
+    internal val commentActionsState = mutableCommentActionsState.asStateFlow()
+    private val mutableCommentActionMessage = MutableStateFlow<String?>(null)
+    internal val commentActionMessage = mutableCommentActionMessage.asStateFlow()
+
+    internal fun openCommentActions(comment: ArticleComment) {
+        if (comment.author.id <= 0L || mutableCommentActionsState.value != null) return
+        val ownComment = comment.author.id == currentUserId()
+        if (ownComment && !commentEditor.showActions(comment)) return
+        mutableCommentActionsState.value = CommentActionsState(
+            comment.author.id, comment.author.username, comment.author.head,
+            deleteCommentId = comment.id.takeIf { ownComment },
+        )
+    }
+
+    internal fun dismissCommentActions() {
+        mutableCommentActionsState.value = null
+        commentEditor.dismissActions()
+    }
+
+    internal fun completeCommentActions(message: String) {
+        mutableCommentActionMessage.value = message
+        dismissCommentActions()
+    }
+
+    internal fun consumeCommentActionMessage() { mutableCommentActionMessage.value = null }
+
+    private val commentBlocklist = CommentBlocklistController(viewModelScope, userSettingRepository)
+    val localBlocklistState = commentBlocklist.state
+    val localBlockedUserIds = commentBlocklist.blockedUserIds
+    val localBlocklistActions = commentBlocklist.actions
+
+    fun retryLocalBlocklist() = commentBlocklist.retry()
+    fun unblockUser(userId: Long) = commentBlocklist.unblockUser(userId)
+    fun consumeLocalBlocklistFeedback(id: Long) = commentBlocklist.consumeFeedback(id)
+
     private val commentSnapshots = mutableMapOf<Long, ArticleComment>()
     private val mutableUiState = MutableStateFlow(
         ArticleRepliesUiState(

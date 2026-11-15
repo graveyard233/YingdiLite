@@ -3,6 +3,7 @@ package com.graveyard.core.data.di
 import com.graveyard.core.data.repository.DefaultNewsRepository
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.DefaultAuthRepository
+import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.repository.NewsRepository
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.qualifier.named
@@ -19,4 +20,5 @@ val repositoryModule = module {
         )
     }
     singleOf(::DefaultNewsRepository).bind(NewsRepository::class)
+    singleOf(::UserSettingRepository)
 }

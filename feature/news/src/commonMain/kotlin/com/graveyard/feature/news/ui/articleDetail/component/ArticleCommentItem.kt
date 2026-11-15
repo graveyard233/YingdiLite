@@ -111,6 +111,9 @@ internal fun ArticleCommentItem(
     modifier: Modifier = Modifier,
     showDivider: Boolean = true,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
+    blockedUserIds: Set<Long> = emptySet(),
+    pendingUnblockUserIds: Set<Long> = emptySet(),
+    onUnblockUser: (Long) -> Unit = {},
 ) {
     val comment = thread.mainComment
     val replies = thread.replies.take(ReplyPreviewLimit)
@@ -121,17 +124,23 @@ internal fun ArticleCommentItem(
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = if (needShowReply) 8.dp else 0.dp),
         ) {
             CommentBody(comment, comment.id, thread.isManager, true, true,
-                onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick)
+                onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick,
+                isBlocked = comment.author.id in blockedUserIds,
+                unblockPending = comment.author.id in pendingUnblockUserIds, onUnblockUser = onUnblockUser)
             if (needShowReply) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(top = if (comment.author.id in blockedUserIds) 8.dp else 0.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 10.dp),
                 ) {
                     replies.forEachIndexed { index, reply ->
                         if (index > 0) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                         }
-                        ReplyPreview(reply, comment.id, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick)
+                        ReplyPreview(reply, comment.id, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick,
+                            isBlocked = reply.author.id in blockedUserIds,
+                            unblockPending = reply.author.id in pendingUnblockUserIds, onUnblockUser = onUnblockUser)
                     }
                     if (replyCount > replies.size) {
                         TextButton(
@@ -168,11 +177,15 @@ internal fun ArticleThreadCommentItem(
     onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
     onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
+    isBlocked: Boolean = false,
+    unblockPending: Boolean = false,
+    onUnblockUser: (Long) -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
             CommentBody(comment, parentCommentId, isManager, isRoot, isRoot,
-                onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick)
+                onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick,
+                isBlocked = isBlocked, unblockPending = unblockPending, onUnblockUser = onUnblockUser)
         }
         if (!isRoot) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
@@ -191,7 +204,14 @@ private fun CommentBody(
     onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState>,
     onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
+    isBlocked: Boolean = false,
+    unblockPending: Boolean = false,
+    onUnblockUser: (Long) -> Unit = {},
 ) {
+    if (isBlocked) {
+        BlockedCommentContent(comment.author.id, comment.author.username, unblockPending, onUnblockUser)
+        return
+    }
     CommentAuthorHeader(comment, isManager, showLevel = showLevel, onMoreClicked = {
         onMoreClicked(comment, parentCommentId)
     })
@@ -212,8 +232,15 @@ private fun ReplyPreview(
     onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState>,
     onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
+    isBlocked: Boolean = false,
+    unblockPending: Boolean = false,
+    onUnblockUser: (Long) -> Unit = {},
 ) {
     Column(modifier = Modifier.padding(top = 8.dp)) {
+        if (isBlocked) {
+            BlockedCommentContent(comment.author.id, comment.author.username, unblockPending, onUnblockUser, compact = true)
+            return@Column
+        }
         ReplyContent(comment)
         if (comment.isVisible && !comment.authorDelete) {
             CommentImages(comment.imageUrls, onImageClick, compact = true)

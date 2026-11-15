@@ -40,6 +40,30 @@
     <string name="mine_logout_failed">Could not sign out. Please try again.</string>
 
     <!-- Settings -->
+    <string name="mine_local_blocklist_title">Local blocklist</string>
+    <string name="mine_local_blocklist_summary">Manage users blocked on this device</string>
+    <string name="mine_local_blocklist_back">Back to Me</string>
+    <string name="mine_local_blocklist_scope_title">Only applies to this device</string>
+    <string name="mine_local_blocklist_scope_description">Does not change who you follow or block on the platform.</string>
+    <string name="mine_local_blocklist_count">%1$d blocked users</string>
+    <string name="mine_local_blocklist_recent">Recently added</string>
+    <string name="mine_local_blocklist_joined">Added %1$s</string>
+    <string name="mine_local_blocklist_unknown_date">Date added unknown</string>
+    <string name="mine_local_blocklist_unknown_user">User %1$d</string>
+    <string name="mine_local_blocklist_unblock">Unblock</string>
+    <string name="mine_local_blocklist_unblock_description">Unblock %1$s on this device</string>
+    <string name="mine_local_blocklist_unblocking_description">Unblocking %1$s on this device</string>
+    <string name="mine_local_blocklist_unblock_succeeded">User unblocked on this device</string>
+    <string name="mine_local_blocklist_unblock_failed">Could not unblock user. Please try again.</string>
+    <string name="mine_local_blocklist_unblock_row_failed">Could not unblock. Try again.</string>
+    <string name="mine_local_blocklist_loading">Loading blocked users…</string>
+    <string name="mine_local_blocklist_load_failed">Could not load the blocklist</string>
+    <string name="mine_local_blocklist_load_failed_description">Please try reading the local blocklist again.</string>
+    <string name="mine_local_blocklist_stale_error">Could not update the blocklist. Showing the last loaded list.</string>
+    <string name="mine_local_blocklist_retry">Retry</string>
+    <string name="mine_local_blocklist_empty_title">No blocked users</string>
+    <string name="mine_local_blocklist_empty_description">You can block users from the more menu on a comment.</string>
+
     <string name="mine_setting_appearance">Appearance</string>
     <string name="mine_follow_system">System default</string>
     <string name="mine_setting_language">Language</string>

@@ -150,4 +150,16 @@
     <string name="relationship_login">Sign in</string>
     <string name="relationship_load_failed">Could not load relationship</string>
     <string name="relationship_self">You cannot follow or block yourself</string>
+    <string name="local_block_user">Block user locally</string>
+    <string name="local_unblock_user">Unblock user locally</string>
+    <string name="local_block_explanation">Hide this user’s comments and posts on this device.</string>
+    <string name="local_block_loading">Loading local blocklist…</string>
+    <string name="local_block_load_failed">Could not load the local blocklist. Please retry.</string>
+    <string name="local_block_action_failed">Could not save the local blocklist. Please retry.</string>
+    <string name="local_user_blocked">User blocked locally</string>
+    <string name="local_user_unblocked">User unblocked locally</string>
+    <string name="local_comment_blocked">Hidden</string>
+    <string name="local_comment_unblock">Unblock</string>
+    <string name="local_block_user_id">User %1$d</string>
+    <string name="local_unblock_user_description">Unblock %1$s on this device</string>
 </resources>

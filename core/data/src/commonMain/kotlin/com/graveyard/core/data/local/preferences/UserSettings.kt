@@ -2,8 +2,11 @@ package com.graveyard.core.data.local.preferences
 
 import com.graveyard.core.data.auth.AuthSession
 import com.graveyard.core.data.auth.AuthUser
+import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.model.news.TagInfo
+import com.graveyard.core.model.user.LocalBlockedUser
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 用户订阅列表和全量标签列表共用的内置默认值，顺序即展示顺序。
@@ -53,7 +56,7 @@ interface UserSettings {
 
     suspend fun saveUserProfile(user: AuthUser)
 
-    /** 仅删除账号数据，保留语言、订阅等偏好。 */
+    /** 仅删除账号数据，保留语言、订阅、本地黑名单等设备偏好。 */
     suspend fun clearSession()
 
     /** 同一磁盘版本的目录、订阅和派生信息；解码与合并在后台进行。 */
@@ -98,6 +101,22 @@ interface UserSettings {
      * 列表必须非空，且每个标签都必须有正数 ID、非空白 title 和唯一 ID。
      */
     suspend fun setAllTagList(tags: List<TagInfo>): TagSettingsSnapshot
+
+    /** 共享的本地黑名单读取状态；首次成功前 snapshot 为 null，异常保留上次快照。 */
+    val localBlocklistState: StateFlow<LocalBlocklistState>
+
+    /** 最近成功读取的记录；首读前不发射，读取错误通过 localBlocklistState 提供。 */
+    val localBlockedUsers: Flow<List<LocalBlockedUser>>
+
+    /** 重新读取本地黑名单，不清空已成功读取的快照。 */
+    fun retryLocalBlocklist()
+
+    /** 本机加入或更新作者资料；同 ID 幂等，已有加入时间和非空资料不会被空值覆盖。 */
+    suspend fun blockUser(userId: Long, username: String, avatarUrl: String)
+
+    /** 本机解除用户屏蔽；合法但不存在的 ID 视为成功，不操作平台关系。 */
+    suspend fun unblockUser(userId: Long)
+
 }
 
 data class TagSettingsSnapshot(

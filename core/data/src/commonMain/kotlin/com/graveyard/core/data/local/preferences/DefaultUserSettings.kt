@@ -8,20 +8,29 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.graveyard.core.data.auth.AuthSession
 import com.graveyard.core.data.auth.AuthUser
+import com.graveyard.core.data.repository.LocalBlocklistSnapshot
+import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.model.news.TagInfo
+import com.graveyard.core.model.user.LocalBlockedUser
 import com.graveyard.core.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -29,6 +38,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 internal class DefaultUserSettings(
     private val dataStore: DataStore<Preferences>,
@@ -40,6 +51,7 @@ internal class DefaultUserSettings(
     private val cached = MutableStateFlow<Preferences?>(null)
     private val cachedTags = MutableStateFlow<TagSettingsSnapshot?>(null)
     private val writeMutex = Mutex()
+    private val localBlocklistRetry = MutableStateFlow(0L)
 
     init {
         scope.launch {
@@ -234,6 +246,98 @@ internal class DefaultUserSettings(
         val revision: Long,
     )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val localBlocklistState: StateFlow<LocalBlocklistState> = localBlocklistRetry
+        .flatMapLatest {
+            dataStore.data
+                .map { it[LOCAL_BLOCKED_USERS_KEY] }
+                // 凭证、语言等无关字段变化时，不重复解析名单。
+                .distinctUntilChanged()
+                .map { raw ->
+                    try {
+                        Result.success(LocalBlocklistSnapshot(decodeLocalBlockedUsers(raw)))
+                    } catch (exception: Exception) {
+                        if (exception is CancellationException) throw exception
+                        Logger.e(TAG, "解析本地黑名单失败，保留最近一次快照", exception)
+                        Result.failure(exception)
+                    }
+                }
+                .retryWhen { cause, _ ->
+                    if (cause is CancellationException || cause !is Exception) throw cause
+                    Logger.e(TAG, "读取本地黑名单失败，保留最近一次快照", cause)
+                    emit(Result.failure(cause))
+                    delay(1_000L)
+                    true
+                }
+        }
+        .runningFold(LocalBlocklistState()) { previous, result ->
+            result.fold(
+                onSuccess = { LocalBlocklistState(snapshot = it) },
+                onFailure = { previous.copy(error = it) },
+            )
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(scope, SharingStarted.Eagerly, LocalBlocklistState())
+
+    override val localBlockedUsers: Flow<List<LocalBlockedUser>> = localBlocklistState
+        .map { it.snapshot?.users }
+        .filterNotNull()
+        .distinctUntilChanged()
+
+    override fun retryLocalBlocklist() {
+        localBlocklistRetry.update { it + 1L }
+    }
+
+    @OptIn(ExperimentalTime::class)
+    override suspend fun blockUser(userId: Long, username: String, avatarUrl: String) {
+        require(userId > 0L) { "A local block requires a positive user ID." }
+        updateLocalBlockedUsers { users ->
+            val existing = users.firstOrNull { it.userId == userId }
+            val updated = LocalBlockedUser(
+                userId = userId,
+                username = username.ifBlank { existing?.username.orEmpty() },
+                avatarUrl = avatarUrl.ifBlank { existing?.avatarUrl.orEmpty() },
+                blockedAt = existing?.blockedAt ?: Clock.System.now().toEpochMilliseconds(),
+            )
+            if (existing == null) listOf(updated) + users
+            else users.map { if (it.userId == userId) updated else it }
+        }
+    }
+
+    override suspend fun unblockUser(userId: Long) {
+        require(userId > 0L) { "A local unblock requires a positive user ID." }
+        updateLocalBlockedUsers { users -> users.filterNot { it.userId == userId } }
+    }
+
+    private suspend fun updateLocalBlockedUsers(
+        transform: (List<LocalBlockedUser>) -> List<LocalBlockedUser>,
+    ) {
+        withContext(Dispatchers.Default) {
+            writeMutex.withLock {
+                dataStore.edit { preferences ->
+                    withContext(Dispatchers.Default) {
+                        // 必须在事务内读取最新版本；损坏数据直接失败，不能当作空名单覆盖。
+                        val previous = decodeLocalBlockedUsers(preferences[LOCAL_BLOCKED_USERS_KEY])
+                        val updated = transform(previous)
+                        if (updated != previous) {
+                            preferences.setJson(LOCAL_BLOCKED_USERS_KEY, updated, json)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun decodeLocalBlockedUsers(raw: String?): List<LocalBlockedUser> {
+        if (raw == null) return emptyList()
+        val users = json.decodeFromString<List<LocalBlockedUser>>(raw)
+        require(users.all { it.userId > 0L && it.blockedAt >= 0L }) {
+            "Stored local blocks must have positive IDs and nonnegative timestamps."
+        }
+        return users.distinctBy { it.userId }
+    }
+
+
     private companion object {
         const val TAG = "UserSettings"
         const val DEFAULT_LANGUAGE = "zh"
@@ -242,6 +346,7 @@ internal class DefaultUserSettings(
         val REFRESH_TOKEN_KEY = stringPreferencesKey("refresh_token")
         val USER_ID_KEY = longPreferencesKey("user_id")
         val USER_PROFILE_KEY = stringPreferencesKey("auth_user_profile")
+        val LOCAL_BLOCKED_USERS_KEY = stringPreferencesKey("local_blocked_users")
         val TAGS_USER_KEY = stringPreferencesKey("tags_user_tags")
         val TAGS_ALL_KEY = stringPreferencesKey("tags_all_tags")
         val TAGS_REMOTE_KEY = booleanPreferencesKey("tags_catalog_remote")

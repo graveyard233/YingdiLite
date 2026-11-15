@@ -28,6 +28,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.news.ArticleCommentOrder
@@ -59,6 +60,10 @@ private const val PAGE_COUNT = 2
 internal fun ArticlePaneHost(
     uiState: ArticleUiState,
     commentsState: ArticleCommentsUiState,
+    localBlocklist: LocalBlocklistState,
+    pendingUnblockUserIds: Set<Long>,
+    onRetryLocalBlocklist: () -> Unit,
+    onUnblockUser: (Long) -> Unit,
     presentation: NewsPresentation,
     onBack: () -> Unit,
     onMoreClicked: () -> Unit,
@@ -93,6 +98,8 @@ internal fun ArticlePaneHost(
     articleSnackbarHostState: SnackbarHostState,
     commentsSnackbarHostState: SnackbarHostState,
     editorSnackbarHostState: SnackbarHostState,
+    commentActionsVisible: Boolean,
+    commentActionsContent: @Composable () -> Unit,
 ) {
     // Keep the presenter and scroll position outside the single/dual-pane branches.
     val commentsFlow: Flow<PagingData<ArticleCommentThread>> = remember(commentsState.feed) {
@@ -146,8 +153,9 @@ internal fun ArticlePaneHost(
         backInfo = listOf(ArticleNavigationEventInfo),
         forwardInfo = emptyList(),
     )
-    LaunchedEffect(presentation.panesSideBySide) {
+    LaunchedEffect(presentation.panesSideBySide, commentActionsVisible) {
         // A thread opened from the wide comments pane must also return to comments on a phone.
+        if (commentActionsVisible) singlePaneFocus = COMMENTS_PAGE
         pagerState.requestScrollToPage(singlePaneFocus)
         if (presentation.panesSideBySide) {
             // Abort a partially dragged page without persisting its pixel offset.
@@ -204,7 +212,7 @@ internal fun ArticlePaneHost(
 
     NavigationBackHandler(
         state = backHandlerState,
-        isBackEnabled = presentation.interactive && !presentation.commentActionsVisible &&
+        isBackEnabled = presentation.interactive && !commentActionsVisible &&
             (editorVisible || (!presentation.repliesVisible && commentsAwaitingBack)),
         onBackCancelled = {
             if (!editorVisible) {
@@ -264,6 +272,10 @@ internal fun ArticlePaneHost(
                     if (!presentation.repliesVisible) pageState.SaveableStateProvider(COMMENTS_PAGE) {
                         ArticleCommentsPage(
                             commentsState = commentsState,
+                            localBlocklist = localBlocklist,
+                            pendingUnblockUserIds = pendingUnblockUserIds,
+                            onRetryLocalBlocklist = onRetryLocalBlocklist,
+                            onUnblockUser = onUnblockUser,
                             mutations = mutations,
                             comments = comments,
                             listState = commentsListState,
@@ -278,6 +290,7 @@ internal fun ArticlePaneHost(
                             onHateClick = onHateClick,
                             onWriteCommentClick = ::openArticleEditor,
                             composerVisible = editorVisible,
+                            commentActionsVisible = commentActionsVisible,
                             onReplyClick = ::openReplyEditor,
                             onLoadComments = onLoadComments,
                             onOrderSelected = onCommentOrderSelected,
@@ -291,7 +304,8 @@ internal fun ArticlePaneHost(
                         )
                     }
                 }
-                ArticleCommentEditor(editor, editorState, presentation.interactive && !presentation.repliesVisible, editorSnackbarHostState)
+                ArticleCommentEditor(editor, editorState, presentation.interactive && !presentation.repliesVisible && !commentActionsVisible, editorSnackbarHostState)
+                Box { if (!presentation.repliesVisible) commentActionsContent() }
             },
         ) { measurables, constraints ->
             val detailWidth = (presentation.detailWidth * density).toInt().coerceIn(0, constraints.maxWidth)
@@ -299,10 +313,12 @@ internal fun ArticlePaneHost(
             val detail = measurables[0].measure(Constraints.fixed(detailWidth, constraints.maxHeight))
             val comments = measurables.getOrNull(1)?.measure(Constraints.fixed(constraints.maxWidth - commentsX, constraints.maxHeight))
             val editor = measurables.getOrNull(2)?.measure(Constraints.fixed(constraints.maxWidth - commentsX, constraints.maxHeight))
+            val actions = measurables.getOrNull(3)?.measure(Constraints.fixed(constraints.maxWidth - commentsX, constraints.maxHeight))
             layout(constraints.maxWidth, constraints.maxHeight) {
                 detail.place(0, 0)
                 comments?.place(commentsX, 0)
                 editor?.place(commentsX, constraints.maxHeight - editor.height)
+                actions?.place(commentsX, 0)
             }
         }
     } else Box(modifier.fillMaxSize()) {
@@ -311,7 +327,7 @@ internal fun ArticlePaneHost(
             modifier = Modifier.fillMaxSize(),
             // Keep detail mounted even when a wide layout returns to the comments page.
             beyondViewportPageCount = PAGE_COUNT - 1,
-            userScrollEnabled = presentation.interactive && !predictiveBackInProgress && !editorVisible,
+            userScrollEnabled = presentation.interactive && !predictiveBackInProgress && !editorVisible && !commentActionsVisible,
             key = { page -> page },
         ) { page ->
             when (page) {
@@ -319,6 +335,10 @@ internal fun ArticlePaneHost(
                 COMMENTS_PAGE -> pageState.SaveableStateProvider(COMMENTS_PAGE) {
                     ArticleCommentsPage(
                         commentsState = commentsState,
+                        localBlocklist = localBlocklist,
+                        pendingUnblockUserIds = pendingUnblockUserIds,
+                        onRetryLocalBlocklist = onRetryLocalBlocklist,
+                        onUnblockUser = onUnblockUser,
                         mutations = mutations,
                         comments = comments,
                         listState = commentsListState,
@@ -332,6 +352,7 @@ internal fun ArticlePaneHost(
                         onHateClick = onHateClick,
                         onWriteCommentClick = ::openArticleEditor,
                         composerVisible = editorVisible,
+                        commentActionsVisible = commentActionsVisible,
                         onReplyClick = ::openReplyEditor,
                         onLoadComments = onLoadComments,
                         onOrderSelected = onCommentOrderSelected,
@@ -346,7 +367,8 @@ internal fun ArticlePaneHost(
                 }
             }
         }
-        ArticleCommentEditor(editor, editorState, presentation.interactive && !presentation.repliesVisible, editorSnackbarHostState)
+        ArticleCommentEditor(editor, editorState, presentation.interactive && !presentation.repliesVisible && !commentActionsVisible, editorSnackbarHostState)
+        if (!presentation.repliesVisible && commentActionsVisible) commentActionsContent()
     }
 }
 

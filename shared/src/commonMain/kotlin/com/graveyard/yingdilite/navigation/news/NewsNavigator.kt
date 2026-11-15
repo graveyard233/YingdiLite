@@ -6,7 +6,6 @@ import com.graveyard.feature.news.navigation.ArticleRoute
 import com.graveyard.feature.news.navigation.ArticleRepliesRoute
 import com.graveyard.feature.news.navigation.NewsRoute
 import com.graveyard.yingdilite.navigation.ImageGalleryRoute
-import com.graveyard.yingdilite.navigation.CommentActionsRoute
 import kotlin.uuid.Uuid
 
 /** Extension in the assembly layer avoids a core:designsystem -> feature:news dependency. */
@@ -17,7 +16,6 @@ internal fun Navigator.selectArticle(
     likeNum: String = "",
 ) {
     if (state.currentTopLevelKey != NewsRoute) return
-    dismissCommentActionsSheet()
     replaceSelectedArticle(
         state.currentSubStack,
         ArticleRoute(
@@ -36,10 +34,9 @@ internal fun Navigator.openLinkedArticle(
     source: ArticleRoute? = null,
 ) {
     if (state.currentTopLevelKey != NewsRoute) return
-    val current = source ?: readingKey() as? ArticleRoute ?: return
+    val current = source ?: state.currentKey as? ArticleRoute ?: return
     if (!canInteractWithArticle(current)) return
     if (current.articleId == articleId) return
-    dismissCommentActionsSheet()
 
     state.currentSubStack.add(
         ArticleRoute(
@@ -63,34 +60,15 @@ internal fun Navigator.openImages(
     if (source is ArticleRoute) {
         if (!canInteractWithArticle(source)) return
     } else if (source !is ArticleRepliesRoute || state.currentKey != source) return
-    dismissCommentActionsSheet()
     navigate(ImageGalleryRoute(urls, index))
 }
 
 internal fun Navigator.canInteractWithArticle(article: ArticleRoute): Boolean =
     state.currentTopLevelKey == NewsRoute &&
-        (readingKey() == article || (readingKey() as? ArticleRepliesRoute)?.article == article)
-
-private fun Navigator.readingKey(): NavKey? =
-    if (state.currentKey is CommentActionsRoute) state.currentSubStack.getOrNull(state.currentSubStack.lastIndex - 1)
-    else state.currentKey
-
-private fun Navigator.dismissCommentActionsSheet() {
-    if (state.currentKey is CommentActionsRoute) goBack()
-}
-
-internal fun Navigator.openCommentActions(targetUserId: Long, source: NavKey, deleteCommentId: Long? = null) {
-    if (targetUserId <= 0L || state.currentTopLevelKey != NewsRoute) return
-    if (state.currentKey is CommentActionsRoute) return
-    if (source is ArticleRoute) {
-        if (!canInteractWithArticle(source)) return
-    } else if (source !is ArticleRepliesRoute || state.currentKey != source) return
-    navigate(CommentActionsRoute(targetUserId, deleteCommentId))
-}
+        (state.currentKey == article || (state.currentKey as? ArticleRepliesRoute)?.article == article)
 
 internal fun Navigator.openReplies(article: ArticleRoute, commentId: Long) {
-    if (commentId <= 0L || state.currentTopLevelKey != NewsRoute || readingKey() != article) return
-    dismissCommentActionsSheet()
+    if (commentId <= 0L || state.currentTopLevelKey != NewsRoute || state.currentKey != article) return
     navigate(ArticleRepliesRoute(article, commentId, Uuid.random().toString()))
 }
 
