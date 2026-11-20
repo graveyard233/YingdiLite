@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ internal fun NewsArticleItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    read: Boolean = false,
 ) {
     val label = article.tags.firstOrNull().orEmpty()
     val time = relativeNewsTime(article.showTime, nowEpochSeconds)
@@ -51,6 +53,7 @@ internal fun NewsArticleItem(
         replies?.let { stringResource(Res.string.news_comments, it) },
     ).joinToString(" · ")
     val colors = MaterialTheme.colorScheme
+    val dimTitle = read && !selected
 
     BoxWithConstraints {
         val compact = maxWidth < 400.dp || LocalDensity.current.fontScale > 1.3f
@@ -81,7 +84,8 @@ internal fun NewsArticleItem(
                     Text(
                         text = article.title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = colors.onSurface,
+                        fontWeight = if (dimTitle) FontWeight.Medium else null,
+                        color = if (dimTitle) colors.onSurfaceVariant.copy(alpha = 0.82f) else colors.onSurface,
                         maxLines = if (largeText) 3 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )

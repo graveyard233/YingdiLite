@@ -6,6 +6,7 @@ import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.user.DailyTask
 import com.graveyard.core.model.user.FollowList
 import com.graveyard.core.model.user.FollowRelationType
+import com.graveyard.core.model.user.ReadRecord
 import com.graveyard.core.model.user.RelationshipAction
 import com.graveyard.core.model.user.UserInfo
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,13 @@ interface AuthRepository {
 
     /** 当前账号当天的每日任务；每次都请求网络，不缓存。 */
     suspend fun getDailyTasks(): DataResult<List<DailyTask>>
+
+    /** 查询当前登录用户的一页阅读历史，包含新闻和社区帖子，page 从 1 开始。 */
+    suspend fun getReadRecordPage(
+        userId: Long,
+        page: Int = 1,
+        size: Int = 10,
+    ): DataResult<List<ReadRecord>>
 
     /** 读取目标用户资料及当前账号与其的关系；每次请求网络，不缓存。 */
     suspend fun getUserInfo(targetUserId: Long, userId: Long): DataResult<UserInfo>

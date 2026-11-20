@@ -43,7 +43,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class ArticleViewModel internal constructor(
     private val repository: NewsRepository,
     private val authRepository: AuthRepository,
-    userSettingRepository: UserSettingRepository,
+    private val userSettingRepository: UserSettingRepository,
     private val articleId: String,
     articleTitle: String,
     savedStateHandle: SavedStateHandle,
@@ -116,6 +116,7 @@ class ArticleViewModel internal constructor(
     private var voteCooldownJob: Job? = null
     private var interactionGeneration = 0L
     private var feedbackId = 0L
+    private var readRecordSaved = false
     private var interactionIdentity = currentUserId()
     private val commentSnapshots = mutableMapOf<Long, com.graveyard.core.model.news.ArticleComment>()
 
@@ -159,6 +160,15 @@ class ArticleViewModel internal constructor(
             if (result is DataResult.Success) {
                 result.data.replyNum.toLongOrNull()?.let { commentMutations.recordArticleCount(it) }
             }
+        }
+    }
+
+    internal fun markArticleRead() {
+        val postId = articleId.toLongOrNull()?.takeIf { it > 0L } ?: return
+        if (readRecordSaved || uiState.value.content?.articleId != postId) return
+        readRecordSaved = true
+        viewModelScope.launch {
+            userSettingRepository.markPostRead(postId.toString())
         }
     }
 

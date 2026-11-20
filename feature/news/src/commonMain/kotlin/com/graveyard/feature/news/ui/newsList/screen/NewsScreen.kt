@@ -151,6 +151,7 @@ internal fun NewsPage(
     onRefresh: () -> Unit,
     onArticleClick: (String, String, String, String) -> Unit,
     selectedArticleId: String? = null,
+    readPostIds: Set<String> = emptySet(),
     modifier: Modifier = Modifier,
 ) {
     val nowEpochSeconds = Clock.System.now().epochSeconds
@@ -269,6 +270,7 @@ internal fun NewsPage(
                             NewsArticleItem(
                                 article = article,
                                 selected = article.sourceId == selectedArticleId,
+                                read = article.sourceId in readPostIds,
                                 nowEpochSeconds = nowEpochSeconds,
                                 onClick = {
                                     onArticleClick(

@@ -10,6 +10,7 @@ import com.graveyard.core.data.mapper.toUserInfo
 import com.graveyard.core.data.network.YingdiApiExecutor
 import com.graveyard.core.data.network.model.DailyTaskInfoResponse
 import com.graveyard.core.data.network.model.FollowListResponse
+import com.graveyard.core.data.network.model.ReadRecordListResponse
 import com.graveyard.core.data.network.model.UserDetailResponse
 import com.graveyard.core.data.network.model.UserInfoResponse
 import com.graveyard.core.data.network.networkData.YingdiAuthRemoteData
@@ -23,6 +24,9 @@ import com.graveyard.core.model.user.DailyTaskKind
 import com.graveyard.core.model.user.FollowList
 import com.graveyard.core.model.user.FollowRelationType
 import com.graveyard.core.model.user.FollowUser
+import com.graveyard.core.model.user.ReadRecord
+import com.graveyard.core.model.user.ReadRecordAuthor
+import com.graveyard.core.model.user.ReadRecordPost
 import com.graveyard.core.model.user.RelationshipAction
 import com.graveyard.core.model.user.UserInfo
 import com.graveyard.core.utils.logging.Logger
@@ -49,7 +53,12 @@ internal class DefaultAuthRepository(
             try {
                 val restored = settings.session.first()
                 mutableState.value = restored.toAuthState()
-                if (restored != null) scope.launch { refreshCurrentUser() }
+                if (restored != null) {
+                    scope.launch {
+                        refreshCurrentUser()
+                        syncRecentReadRecords(restored.userId)
+                    }
+                }
                 settings.session.collect { mutableState.value = it.toAuthState() }
             } catch (exception: CancellationException) {
                 throw exception
@@ -79,7 +88,10 @@ internal class DefaultAuthRepository(
         trace?.stage("session_saved")
         mutableState.value = session.toAuthState()
         trace?.stage("auth_published")
-        scope.launch { refreshCurrentUser() }
+        scope.launch {
+            refreshCurrentUser()
+            syncRecentReadRecords(session.userId)
+        }
     }
 
     override suspend fun logout(): DataResult<Unit> = dataResult {
@@ -137,6 +149,61 @@ internal class DefaultAuthRepository(
                     completed = task.completed,
                 )
             }
+    }
+
+    override suspend fun getReadRecordPage(
+        userId: Long,
+        page: Int,
+        size: Int,
+    ): DataResult<List<ReadRecord>> = dataResult {
+        val response = requests.post<ReadRecordListResponse>(
+            "/web/user/read-record-list",
+            YingdiSignedForm.of(
+                "page" to page.toString(),
+                "size" to size.toString(),
+                "user_id" to userId.toString(),
+            ),
+            expectedArrayField = "data",
+            allowNullArray = true,
+        )
+        response.data.orEmpty().map { record ->
+            val author = record.author
+            val post = record.post
+            ReadRecord(
+                author = ReadRecordAuthor(
+                    userId = author.userId,
+                    nickname = author.nickname,
+                    avatar = author.avatar,
+                    creditsScore = author.creditsScore,
+                    badges = author.inUseMedals.badges,
+                    avatarBorder = author.inUseMedals.border,
+                    nameColor = author.inUseMedals.nameColor,
+                ),
+                post = ReadRecordPost(
+                    id = post.id,
+                    type = post.type,
+                    title = post.title,
+                    summary = post.simpleContent,
+                    cover = post.cover,
+                    images = post.imgs,
+                    videoUrl = post.videoUrl,
+                    url = post.url,
+                    replyCount = post.replyNum,
+                    likeCount = post.likeNum,
+                    publishedAt = post.showTime,
+                ),
+                readAt = record.createdAt,
+            )
+        }
+    }
+
+    private suspend fun syncRecentReadRecords(userId: Long) {
+        when (val result = getReadRecordPage(userId, page = 1, size = READ_RECORD_SYNC_PAGE_SIZE)) {
+            is DataResult.Success -> {
+                settings.mergeReadPostIds(result.data.map { it.post.id.toString() })
+            }
+            is DataResult.Failure -> Unit
+        }
     }
 
     override suspend fun getUserInfo(targetUserId: Long, userId: Long): DataResult<UserInfo> = dataResult {
@@ -227,6 +294,10 @@ internal class DefaultAuthRepository(
 
     private fun AuthSession?.toAuthState(): AuthState =
         if (this == null) AuthState.Guest else AuthState.Authenticated(userId, user)
+
+    private companion object {
+        const val READ_RECORD_SYNC_PAGE_SIZE = 10
+    }
 
     private suspend fun <T> dataResult(block: suspend () -> T): DataResult<T> = try {
         DataResult.Success(block())

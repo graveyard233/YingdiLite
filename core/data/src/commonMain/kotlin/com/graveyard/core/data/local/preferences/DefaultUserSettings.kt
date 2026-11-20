@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -126,6 +127,39 @@ internal class DefaultUserSettings(
             }
         }
     }
+
+    override val readPostIds: Flow<List<String>> = dataStore.data
+        .distinctUntilChangedBy { it[READ_POST_IDS_KEY] }
+        .map { it.readPostIds() }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+
+    override suspend fun markPostRead(postId: String) {
+        updateReadPostIds { current -> sequenceOf(postId) + current.asSequence() }
+    }
+
+    override suspend fun mergeReadPostIds(postIds: List<String>) {
+        updateReadPostIds { current -> current.asSequence() + postIds.asSequence() }
+    }
+
+    private suspend fun updateReadPostIds(order: (List<String>) -> Sequence<String>) {
+        writeMutex.withLock {
+            dataStore.edit { preferences ->
+                val current = preferences.readPostIds()
+                val updated = order(current)
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .take(MAX_READ_POST_IDS)
+                    .toList()
+                if (updated != current) {
+                    preferences.setJson(READ_POST_IDS_KEY, updated, json)
+                }
+            }
+        }
+    }
+
+    private fun Preferences.readPostIds(): List<String> =
+        getJson(READ_POST_IDS_KEY, json, emptyList())
 
     private val tagResults = dataStore.data
         .map { it.storedTags() }
@@ -341,11 +375,13 @@ internal class DefaultUserSettings(
     private companion object {
         const val TAG = "UserSettings"
         const val DEFAULT_LANGUAGE = "zh"
+        const val MAX_READ_POST_IDS = 100
         val LANGUAGE_KEY = stringPreferencesKey("language")
         val LOGIN_TOKEN_KEY = stringPreferencesKey("login_token")
         val REFRESH_TOKEN_KEY = stringPreferencesKey("refresh_token")
         val USER_ID_KEY = longPreferencesKey("user_id")
         val USER_PROFILE_KEY = stringPreferencesKey("auth_user_profile")
+        val READ_POST_IDS_KEY = stringPreferencesKey("read_post_ids")
         val LOCAL_BLOCKED_USERS_KEY = stringPreferencesKey("local_blocked_users")
         val TAGS_USER_KEY = stringPreferencesKey("tags_user_tags")
         val TAGS_ALL_KEY = stringPreferencesKey("tags_all_tags")

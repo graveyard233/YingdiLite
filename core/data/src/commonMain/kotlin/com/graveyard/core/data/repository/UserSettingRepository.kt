@@ -15,4 +15,6 @@ class UserSettingRepository(
         userSettings.blockUser(userId, username, avatarUrl)
 
     suspend fun unblockUser(userId: Long) = userSettings.unblockUser(userId)
+
+    suspend fun markPostRead(postId: String) = userSettings.markPostRead(postId)
 }

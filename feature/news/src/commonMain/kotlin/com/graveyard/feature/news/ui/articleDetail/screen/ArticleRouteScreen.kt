@@ -277,6 +277,7 @@ fun ArticleRouteScreen(
         onMoreClicked = viewModel::onMoreClicked,
         readingState = viewModel.readingState,
         onRetry = viewModel::loadArticle,
+        onContentRendered = viewModel::markArticleRead,
         onImageClick = onImageClick,
         onViewReplies = { commentId ->
             viewModel.dismissCommentActions()

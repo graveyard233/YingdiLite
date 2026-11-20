@@ -93,6 +93,7 @@ internal fun ArticleDetailPage(
     readingState: RichContentReadingState,
     webContentHost: @Composable (@Composable () -> Unit) -> Unit,
     onRetry: () -> Unit,
+    onContentRendered: () -> Unit,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit = { _, _, _ -> },
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
@@ -282,6 +283,7 @@ internal fun ArticleDetailPage(
                         },
                         onEvent = { event ->
                             when (event) {
+                                is RichContentEvent.Rendered -> onContentRendered()
                                 is RichContentEvent.ImageClick -> onImageClick(event.urls, event.index)
                                 is RichContentEvent.TemplateMessage -> {
                                     when (event.name) {

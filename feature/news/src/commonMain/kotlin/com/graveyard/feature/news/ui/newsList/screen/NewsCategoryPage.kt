@@ -26,6 +26,7 @@ internal fun NewsCategoryPage(
     onPageVisited: (Int) -> Unit,
     onArticleClick: (String, String, String, String) -> Unit,
     selectedArticleId: String? = null,
+    readPostIds: Set<String> = emptySet(),
 ) {
     val banners = remember(viewModel, tagId) {
         viewModel.uiState.map { state ->
@@ -64,6 +65,7 @@ internal fun NewsCategoryPage(
             },
             onArticleClick = onArticleClick,
             selectedArticleId = selectedArticleId,
+            readPostIds = readPostIds,
         )
     }
 }
