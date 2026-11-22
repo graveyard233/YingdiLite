@@ -15,6 +15,22 @@
     <string name="mine_my_favorites_summary">Saved articles and discussions</string>
     <string name="mine_my_history">History</string>
     <string name="mine_my_history_summary">Recently viewed content</string>
+    <string name="mine_history_empty">No browsing history yet</string>
+    <string name="mine_history_load_failed">Could not load browsing history</string>
+    <string name="mine_history_refresh_failed">Could not refresh browsing history. Try again.</string>
+    <string name="mine_history_news">News</string>
+    <string name="mine_history_community">Community</string>
+    <string name="mine_history_other">Post</string>
+    <string name="mine_history_untitled">Untitled post</string>
+    <string name="mine_history_recent">Recent reads</string>
+    <string name="mine_history_heatmap_expand">Expand reading calendar</string>
+    <string name="mine_history_heatmap_collapse">Collapse reading calendar</string>
+    <string name="mine_history_heatmap_less">Fewer</string>
+    <string name="mine_history_heatmap_more">More</string>
+    <plurals name="mine_history_heatmap_day">
+        <item quantity="one">%1$s, %2$d record</item>
+        <item quantity="other">%1$s, %2$d records</item>
+    </plurals>
     <string name="mine_following">Following</string>
     <string name="mine_followers">Followers</string>
     <string name="mine_likes">Likes</string>

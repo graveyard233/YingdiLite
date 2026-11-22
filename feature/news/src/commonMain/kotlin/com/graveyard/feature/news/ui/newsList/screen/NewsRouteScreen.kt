@@ -45,8 +45,7 @@ fun NewsRouteScreen(
     // Capture this composition's list once. A delegated read in pageCount would see
     // a new list before the pager's key/content callbacks have recomposed.
     val categories = viewModel.categories.collectAsState().value
-    val readPostIdList = viewModel.readPostIds.collectAsState().value
-    val readPostIds = remember(readPostIdList) { readPostIdList.toSet() }
+    val readPostIds = viewModel.readPostIds.collectAsState().value
     val tagEditor = viewModel.tagEditor
     val saveFailureMessage by rememberUpdatedState(stringResource(Res.string.news_tags_save_failed))
     val categoryIds = remember(categories) {

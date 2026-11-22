@@ -22,6 +22,8 @@ import com.graveyard.core.model.news.ArticleCommentVote
 import com.graveyard.core.model.news.ArticleCommentThread
 import com.graveyard.core.model.news.ArticleCommentsMetadata
 import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.user.ReadHistoryEntry
+import com.graveyard.core.model.user.ReadHistoryKind
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +41,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 class ArticleViewModel internal constructor(
     private val repository: NewsRepository,
@@ -165,10 +169,19 @@ class ArticleViewModel internal constructor(
 
     internal fun markArticleRead() {
         val postId = articleId.toLongOrNull()?.takeIf { it > 0L } ?: return
-        if (readRecordSaved || uiState.value.content?.articleId != postId) return
+        val state = uiState.value
+        val content = state.content ?: return
+        if (readRecordSaved || content.articleId != postId) return
         readRecordSaved = true
+        val entry = ReadHistoryEntry(
+            postId = postId.toString(),
+            readAt = Clock.System.now().epochSeconds,
+            title = state.articleTitle,
+            kind = ReadHistoryKind.News,
+            author = content.newsAuthor.username,
+        )
         viewModelScope.launch {
-            userSettingRepository.markPostRead(postId.toString())
+            userSettingRepository.mergeReadHistory(listOf(entry))
         }
     }
 

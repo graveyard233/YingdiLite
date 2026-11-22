@@ -5,6 +5,7 @@ import com.graveyard.core.data.auth.AuthUser
 import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.model.news.TagInfo
 import com.graveyard.core.model.user.LocalBlockedUser
+import com.graveyard.core.model.user.ReadHistoryEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -59,14 +60,14 @@ interface UserSettings {
     /** 仅删除账号数据，保留语言、订阅、本地黑名单和已读记录等设备偏好。 */
     suspend fun clearSession()
 
-    /** 本机共用的有序已读帖子 ID，最多 100 条。首次读取无记录时发出空列表。 */
-    val readPostIds: Flow<List<String>>
+    /** 从本机浏览历史派生的已读帖子 ID 集合。 */
+    val readPostIds: Flow<Set<String>>
 
-    /** 将已读帖子移到列表头部，重复阅读时更新顺序。 */
-    suspend fun markPostRead(postId: String)
+    /** 本机浏览历史，按阅读时间从新到旧排列。 */
+    val readHistory: Flow<List<ReadHistoryEntry>>
 
-    /** 用按最新到最旧排列的服务端帖子 ID 补充记录，保留已有本机记录的顺序。 */
-    suspend fun mergeReadPostIds(postIds: List<String>)
+    /** 合并本机或服务端的浏览历史摘要。 */
+    suspend fun mergeReadHistory(entries: List<ReadHistoryEntry>)
 
     /** 同一磁盘版本的目录、订阅和派生信息；解码与合并在后台进行。 */
     val tagSettings: Flow<TagSettingsSnapshot>

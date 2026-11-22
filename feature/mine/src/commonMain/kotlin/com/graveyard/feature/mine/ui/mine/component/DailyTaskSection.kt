@@ -80,8 +80,14 @@ fun DailyTaskSection(state: DailyTasksUiState, onRetry: () -> Unit, modifier: Mo
             when {
                 tasks != null -> {
                     DailyProgressHeader(completed = tasks.count(DailyTask::completed), total = tasks.size)
-                    tasks.forEach { task ->
-                        TaskDivider()
+                    if (tasks.isNotEmpty()) {
+                         HorizontalDivider(
+                             modifier = Modifier.padding(horizontal = 16.dp),
+                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                         )
+                    }
+                    tasks.forEachIndexed{ index,task ->
+                        if (index > 0) TaskDivider()
                         DailyTaskRow(task)
                     }
                 }

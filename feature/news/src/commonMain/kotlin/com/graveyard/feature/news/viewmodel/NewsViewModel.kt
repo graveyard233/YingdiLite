@@ -42,10 +42,10 @@ class NewsViewModel(
             initialValue = userSettings.getUserTagList(),
         )
 
-    val readPostIds: StateFlow<List<String>> = userSettings.readPostIds.stateIn(
+    val readPostIds: StateFlow<Set<String>> = userSettings.readPostIds.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = emptyList(),
+        initialValue = emptySet(),
     )
 
     private val newsSessions = mutableMapOf<Int, NewsSession>()

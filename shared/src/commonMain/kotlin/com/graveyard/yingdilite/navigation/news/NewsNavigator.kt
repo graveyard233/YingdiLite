@@ -27,13 +27,26 @@ internal fun Navigator.selectArticle(
     )
 }
 
+/** Pushes an article onto whichever top-level stack currently owns the source page. */
+internal fun Navigator.openArticleFromCurrentStack(
+    articleId: String,
+    articleTitle: String,
+) {
+    state.currentSubStack.add(
+        ArticleRoute(
+            articleId = articleId,
+            articleTitle = articleTitle,
+            instanceId = Uuid.random().toString(),
+        ),
+    )
+}
+
 /** Pushes an article opened from a card, preserving the source article in the back stack. */
 internal fun Navigator.openLinkedArticle(
     articleId: String,
     articleTitle: String,
     source: ArticleRoute? = null,
 ) {
-    if (state.currentTopLevelKey != NewsRoute) return
     val current = source ?: state.currentKey as? ArticleRoute ?: return
     if (!canInteractWithArticle(current)) return
     if (current.articleId == articleId) return
@@ -53,7 +66,6 @@ internal fun Navigator.openImages(
     index: Int,
     source: NavKey = state.currentKey,
 ) {
-    if (state.currentTopLevelKey != NewsRoute) return
     if (urls.isEmpty() || index !in urls.indices) return
     // A second tap while the gallery is already open must not stack another copy.
     if (state.currentSubStack.lastOrNull() is ImageGalleryRoute) return
@@ -64,11 +76,10 @@ internal fun Navigator.openImages(
 }
 
 internal fun Navigator.canInteractWithArticle(article: ArticleRoute): Boolean =
-    state.currentTopLevelKey == NewsRoute &&
-        (state.currentKey == article || (state.currentKey as? ArticleRepliesRoute)?.article == article)
+    state.currentKey == article || (state.currentKey as? ArticleRepliesRoute)?.article == article
 
 internal fun Navigator.openReplies(article: ArticleRoute, commentId: Long) {
-    if (commentId <= 0L || state.currentTopLevelKey != NewsRoute || state.currentKey != article) return
+    if (commentId <= 0L || state.currentKey != article) return
     navigate(ArticleRepliesRoute(article, commentId, Uuid.random().toString()))
 }
 

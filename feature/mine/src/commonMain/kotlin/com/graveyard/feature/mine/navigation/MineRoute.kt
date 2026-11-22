@@ -11,6 +11,9 @@ data object MineRoute : NavKey
 data object LocalBlocklistRoute : NavKey
 
 @Serializable
+data object ReadHistoryRoute : NavKey
+
+@Serializable
 data object MineLoginRoute : NavKey
 
 @Serializable

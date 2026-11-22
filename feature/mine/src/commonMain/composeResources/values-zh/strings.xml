@@ -15,6 +15,21 @@
     <string name="mine_my_favorites_summary">收藏的文章与讨论</string>
     <string name="mine_my_history">浏览历史</string>
     <string name="mine_my_history_summary">最近看过的内容</string>
+    <string name="mine_history_empty">暂无浏览历史</string>
+    <string name="mine_history_load_failed">无法读取浏览历史</string>
+    <string name="mine_history_refresh_failed">刷新浏览历史失败，请重试</string>
+    <string name="mine_history_news">新闻</string>
+    <string name="mine_history_community">社区</string>
+    <string name="mine_history_other">帖子</string>
+    <string name="mine_history_untitled">无标题帖子</string>
+    <string name="mine_history_recent">最近浏览</string>
+    <string name="mine_history_heatmap_expand">展开浏览日历</string>
+    <string name="mine_history_heatmap_collapse">收起浏览日历</string>
+    <string name="mine_history_heatmap_less">少</string>
+    <string name="mine_history_heatmap_more">多</string>
+    <plurals name="mine_history_heatmap_day">
+        <item quantity="other">%1$s，%2$d 条记录</item>
+    </plurals>
     <string name="mine_following">关注</string>
     <string name="mine_followers">粉丝</string>
     <string name="mine_likes">获赞</string>

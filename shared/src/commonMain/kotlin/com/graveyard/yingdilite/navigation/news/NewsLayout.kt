@@ -39,6 +39,7 @@ internal fun calculateNewsLayout(
     verticalHinges: List<PaneBounds> = emptyList(),
     horizontalHinges: List<PaneBounds> = emptyList(),
     forceSingle: Boolean = false,
+    includeList: Boolean = true,
 ): NewsLayout {
     val w = (width - navigationWidth).coerceAtLeast(0f)
     val h = height.coerceAtLeast(0f)
@@ -86,7 +87,9 @@ internal fun calculateNewsLayout(
         }
         return place(widths(low, NewsPaneMinimums.Comments), gap)
     }
-    readingPanes(true)?.let { return NewsLayout(NewsLayoutMode.ReadingTriple, it[0], it[1], it[2]) }
+    if (includeList) {
+        readingPanes(true)?.let { return NewsLayout(NewsLayoutMode.ReadingTriple, it[0], it[1], it[2]) }
+    }
     readingPanes(false)?.let { return NewsLayout(NewsLayoutMode.ReadingDual, detail = it[0], comments = it[1]) }
     return single(NewsLayoutMode.ReadingSingle)
 }

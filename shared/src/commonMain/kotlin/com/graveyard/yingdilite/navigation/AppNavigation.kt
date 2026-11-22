@@ -71,11 +71,13 @@ import com.graveyard.feature.mine.navigation.MineLoginRoute
 import com.graveyard.feature.mine.navigation.MineAgreementRoute
 import com.graveyard.feature.mine.navigation.MineRoute
 import com.graveyard.feature.mine.navigation.LocalBlocklistRoute
+import com.graveyard.feature.mine.navigation.ReadHistoryRoute
 import com.graveyard.feature.mine.ui.agreement.screen.MineAgreementScreen
 import com.graveyard.feature.mine.ui.login.screen.MineLoginRouteScreen
 import com.graveyard.feature.mine.ui.effect.MineLoginFeedback
 import com.graveyard.feature.mine.ui.mine.screen.MineRouteScreen
 import com.graveyard.feature.mine.ui.localBlocklist.screen.LocalBlocklistRouteScreen
+import com.graveyard.feature.mine.ui.readHistory.ReadHistoryRouteScreen
 import com.graveyard.feature.news.navigation.ArticleRoute
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.feature.news.navigation.UserRelationshipAuthAction
@@ -102,6 +104,7 @@ import com.graveyard.yingdilite.navigation.news.NewsSceneStrategy
 import com.graveyard.yingdilite.navigation.news.calculateNewsLayout
 import com.graveyard.yingdilite.navigation.news.calculateNewsSingleLayout
 import com.graveyard.yingdilite.navigation.news.openImages
+import com.graveyard.yingdilite.navigation.news.openArticleFromCurrentStack
 import com.graveyard.yingdilite.navigation.news.openLinkedArticle
 import com.graveyard.yingdilite.navigation.news.openReplies
 import com.graveyard.yingdilite.navigation.news.canInteractWithArticle
@@ -127,6 +130,7 @@ private val hiddenNavigationRouteTypes = listOf(
     MineLoginRoute::class,
     MineAgreementRoute::class,
     LocalBlocklistRoute::class,
+    ReadHistoryRoute::class,
     LoginRoute::class,
     LoginAgreementRoute::class,
     ArticleRoute::class,
@@ -153,6 +157,7 @@ fun AppNavigation(
                 subclass(CardsChildRoute::class, CardsChildRoute.serializer())
                 subclass(MineRoute::class, MineRoute.serializer())
                 subclass(LocalBlocklistRoute::class, LocalBlocklistRoute.serializer())
+                subclass(ReadHistoryRoute::class, ReadHistoryRoute.serializer())
                 subclass(MineLoginRoute::class, MineLoginRoute.serializer())
                 subclass(MineAgreementRoute::class, MineAgreementRoute.serializer())
                 subclass(LoginRoute::class, LoginRoute.serializer())
@@ -234,12 +239,12 @@ fun AppNavigation(
                 APP_TOP_LEVEL_KEY to ownerTabKey,
             ),
         ) {
+            val handlesInsets = key == NewsRoute || key == MineRoute || key == LocalBlocklistRoute ||
+                key == ReadHistoryRoute || key is ArticleRoute || key is ArticleRepliesRoute || key is ImageGalleryRoute
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (key == NewsRoute || key == MineRoute || key == LocalBlocklistRoute || key is ArticleRoute || key is ArticleRepliesRoute || key is ImageGalleryRoute) {
-                        Modifier
-                    } else Modifier.safeDrawingPadding()),
+                    .then(if (handlesInsets) Modifier else Modifier.safeDrawingPadding()),
             ) {
                 // 离场场景仍可能可见，但不能继续触发页面操作；弹层下的条目也可能暂时不可交互。
                 // 按场景和条目集合共同判断，保留宽屏下多个 pane 同时交互的能力。
@@ -299,7 +304,11 @@ fun AppNavigation(
                 )
             }
             // Reserve the potential rail before choosing a mode to avoid hide/show oscillation.
-            fun calculate(reading: Boolean, reserveNavigation: Boolean) = calculateNewsLayout(
+            fun calculate(
+                reading: Boolean,
+                reserveNavigation: Boolean,
+                includeList: Boolean = true,
+            ) = calculateNewsLayout(
                 width = maxWidth.value,
                 height = maxHeight.value - if (reserveNavigation) barHeight else 0f,
                 reading = reading,
@@ -308,6 +317,7 @@ fun AppNavigation(
                     vertical.map { it.copy(left = it.left + reservedRailWidth) }
                 } else vertical,
                 horizontalHinges = horizontal,
+                includeList = includeList,
             )
             val feedLayout = calculate(reading = false, reserveNavigation = true)
             val candidate = calculate(reading = true, reserveNavigation = true)
@@ -315,7 +325,15 @@ fun AppNavigation(
                 // Reclaim rail space for the article; do not promote the single-pane decision.
                 calculateNewsSingleLayout(maxWidth.value, maxHeight.value, vertical, horizontal)
             }
-            val newsStrategy = NewsSceneStrategy(feedLayout, readingLayout)
+            val hostedCandidate = calculate(
+                reading = true,
+                reserveNavigation = true,
+                includeList = false,
+            )
+            val hostedReadingLayout = if (hostedCandidate.showsNavigation) hostedCandidate else {
+                calculateNewsSingleLayout(maxWidth.value, maxHeight.value, vertical, horizontal)
+            }
+            val newsStrategy = NewsSceneStrategy(feedLayout, readingLayout, hostedReadingLayout)
             val authStrategy = createAuthSceneStrategy(
                 width = maxWidth.value,
                 height = maxHeight.value,
@@ -439,7 +457,6 @@ fun AppNavigation(
         }
     }
 }
-
 private fun ArticleRoute.articleContentKey(): String = "article:${instanceId.ifBlank { articleId }}"
 
 private fun NavKey.hasAppNavigation(): Boolean = this::class !in hiddenNavigationRouteTypes
@@ -558,12 +575,24 @@ private fun AppNavEntry(
             onOpenLocalBlocklist = {
                 if (interactive && navigator.state.currentKey == key) navigator.navigate(LocalBlocklistRoute)
             },
+            onOpenReadHistory = {
+                if (interactive && navigator.state.currentKey == key) navigator.navigate(ReadHistoryRoute)
+            },
             onShowMessage = onShowMessage,
         )
         LocalBlocklistRoute -> LocalBlocklistRouteScreen(
             interactive = interactive,
             onBack = { if (interactive && navigator.state.currentKey == key) navigator.goBack() },
             onShowMessage = onShowMessage,
+        )
+        ReadHistoryRoute -> ReadHistoryRouteScreen(
+            interactive = interactive,
+            onBack = { if (interactive && navigator.state.currentKey == key) navigator.goBack() },
+            onOpenNews = { articleId, articleTitle ->
+                if (interactive && navigator.state.currentKey == key) {
+                    navigator.openArticleFromCurrentStack(articleId, articleTitle)
+                }
+            },
         )
         is LoginRoute -> MineLoginRouteScreen(
             interactive = interactive,

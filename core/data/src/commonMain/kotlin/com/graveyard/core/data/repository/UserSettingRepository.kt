@@ -1,6 +1,7 @@
 package com.graveyard.core.data.repository
 
 import com.graveyard.core.data.local.preferences.UserSettings
+import com.graveyard.core.model.user.ReadHistoryEntry
 
 /** Shared application settings access, reusing the existing storage and flows. */
 class UserSettingRepository(
@@ -8,6 +9,7 @@ class UserSettingRepository(
 ) {
     val localBlocklistState = userSettings.localBlocklistState
     val localBlockedUsers = userSettings.localBlockedUsers
+    val readHistory = userSettings.readHistory
 
     fun retryLocalBlocklist() = userSettings.retryLocalBlocklist()
 
@@ -16,5 +18,5 @@ class UserSettingRepository(
 
     suspend fun unblockUser(userId: Long) = userSettings.unblockUser(userId)
 
-    suspend fun markPostRead(postId: String) = userSettings.markPostRead(postId)
+    suspend fun mergeReadHistory(entries: List<ReadHistoryEntry>) = userSettings.mergeReadHistory(entries)
 }

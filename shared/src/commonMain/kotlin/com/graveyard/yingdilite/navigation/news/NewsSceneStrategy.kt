@@ -38,14 +38,23 @@ private val sideBySideModes = setOf(NewsLayoutMode.ReadingDual, NewsLayoutMode.R
 internal data class NewsSceneStrategy(
     val feedLayout: NewsLayout,
     val readingLayout: NewsLayout,
+    val hostedReadingLayout: NewsLayout,
 ) : SceneStrategy<NavKey> {
     override fun SceneStrategyScope<NavKey>.calculateScene(entries: List<NavEntry<NavKey>>): Scene<NavKey>? =
         createScene(entries)
 
     fun createScene(entries: List<NavEntry<NavKey>>): Scene<NavKey>? {
         val last = entries.lastOrNull() ?: return null
-        if (last.metadata[APP_TOP_LEVEL_KEY] != NewsRoute) return null
         val route = last.metadata[APP_ROUTE_KEY]
+        return if (last.metadata[APP_TOP_LEVEL_KEY] == NewsRoute) {
+            createNewsScene(entries, route)
+        } else {
+            createHostedReadingScene(entries, route)
+        }
+    }
+
+    private fun createNewsScene(entries: List<NavEntry<NavKey>>, route: Any?): Scene<NavKey>? {
+        val last = entries.lastOrNull() ?: return null
         if (route == NewsRoute) {
             return NewsScene(feedLayout, last, null, emptyList())
         }
@@ -63,6 +72,27 @@ internal data class NewsSceneStrategy(
         } else last
         return NewsScene(readingLayout, entries[feedIndex], articleEntry, entries.dropLast(1),
             repliesEntry = last.takeIf { route is ArticleRepliesRoute })
+    }
+
+    private fun createHostedReadingScene(entries: List<NavEntry<NavKey>>, route: Any?): Scene<NavKey>? {
+        val last = entries.lastOrNull() ?: return null
+        if (route !is ArticleRoute && route !is ArticleRepliesRoute) return null
+        val ownerTopLevel = last.metadata[APP_TOP_LEVEL_KEY] ?: return null
+        val articleEntry = if (route is ArticleRepliesRoute) {
+            entries.getOrNull(entries.lastIndex - 1)?.takeIf {
+                it.metadata[APP_ROUTE_KEY] == route.article &&
+                    it.metadata[APP_TOP_LEVEL_KEY] == ownerTopLevel
+            } ?: return null
+        } else {
+            last
+        }
+        if (articleEntry.metadata[APP_TOP_LEVEL_KEY] != ownerTopLevel) return null
+        return ArticleReadingScene(
+            layout = hostedReadingLayout,
+            articleEntry = articleEntry,
+            previousEntries = entries.dropLast(1),
+            repliesEntry = last.takeIf { route is ArticleRepliesRoute },
+        )
     }
 }
 
@@ -116,6 +146,54 @@ internal data class NewsScene(
                     add(articleEntry to articleBounds)
                 }
                 if (repliesEntry != null) (layout.comments ?: layout.detail)?.let { add(repliesEntry to it) }
+            }
+            AdaptivePaneLayout(panes = panes)
+        }
+    }
+}
+
+internal data class ArticleReadingScene(
+    val layout: NewsLayout,
+    val articleEntry: NavEntry<NavKey>,
+    override val previousEntries: List<NavEntry<NavKey>>,
+    val repliesEntry: NavEntry<NavKey>? = null,
+) : Scene<NavKey> {
+    private val selected = articleEntry.metadata[APP_ROUTE_KEY] as ArticleRoute
+    private val articleBounds = if (repliesEntry != null) layout.detail else layout.article
+
+    override val key: Any = repliesEntry?.contentKey
+        ?: (selected.instanceId.ifBlank { selected.articleId })
+            .let { "hosted-article-reading" to it }
+    override val entries = buildList {
+        if (articleBounds != null && (repliesEntry == null || layout.comments != null)) add(articleEntry)
+        repliesEntry?.let(::add)
+    }
+    private val presentation = AppScenePresentation(
+        showsApplicationNavigation = layout.showsNavigation,
+        visibleEntryKeys = entries.mapNotNull { it.metadata[APP_ROUTE_KEY] as? NavKey }.toSet(),
+        interactiveEntryKeys = entries.mapNotNull { it.metadata[APP_ROUTE_KEY] as? NavKey }.toSet(),
+    )
+    override val metadata = mapOf(
+        APP_PRESENTATION_KEY to presentation,
+        NEWS_LAYOUT_MODE_KEY to layout.mode,
+    )
+    override val content: @Composable () -> Unit = {
+        val newsPresentation = NewsPresentation(
+            layoutMode = layout.mode,
+            selectedArticleId = selected.articleId,
+            listVisible = false,
+            repliesVisible = repliesEntry != null,
+            detailWidth = layout.detail?.width ?: 0f,
+            commentsStart = (layout.comments?.left ?: 0f) - (articleBounds?.left ?: 0f),
+        )
+        CompositionLocalProvider(LocalNewsPresentation provides newsPresentation) {
+            val panes = buildList {
+                if (articleBounds != null && (repliesEntry == null || layout.comments != null)) {
+                    add(articleEntry to articleBounds)
+                }
+                repliesEntry?.let { replyEntry ->
+                    (layout.comments ?: layout.detail)?.let { add(replyEntry to it) }
+                }
             }
             AdaptivePaneLayout(panes = panes)
         }

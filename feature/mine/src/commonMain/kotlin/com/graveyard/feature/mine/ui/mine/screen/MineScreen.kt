@@ -141,6 +141,7 @@ fun MineScreen(
     uiState: MineUiState,
     onOpenLogin: () -> Unit,
     onOpenLocalBlocklist: () -> Unit,
+    onOpenReadHistory: () -> Unit,
     onLogout: () -> Unit,
     onRetryDailyTasks: () -> Unit,
     modifier: Modifier = Modifier,
@@ -180,7 +181,12 @@ fun MineScreen(
         ) {
             when (val authState = uiState.authState) {
                 AuthState.Restoring -> CircularProgressIndicator(Modifier.padding(top = 48.dp))
-                AuthState.Guest -> GuestContent(onOpenLogin, uiState.isLoggingIn, onOpenLocalBlocklist)
+                AuthState.Guest -> GuestContent(
+                    onOpenLogin = onOpenLogin,
+                    isLoggingIn = uiState.isLoggingIn,
+                    onOpenLocalBlocklist = onOpenLocalBlocklist,
+                    onOpenReadHistory = onOpenReadHistory,
+                )
                 is AuthState.Authenticated -> SignedInContent(
                     userId = authState.userId,
                     user = authState.user,
@@ -189,6 +195,7 @@ fun MineScreen(
                     onRetryDailyTasks = onRetryDailyTasks,
                     onRequestLogout = { showLogoutConfirmation = true },
                     onOpenLocalBlocklist = onOpenLocalBlocklist,
+                    onOpenReadHistory = onOpenReadHistory,
                 )
             }
         }
@@ -222,6 +229,7 @@ private fun GuestContent(
     onOpenLogin: () -> Unit,
     isLoggingIn: Boolean,
     onOpenLocalBlocklist: () -> Unit,
+    onOpenReadHistory: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -230,6 +238,12 @@ private fun GuestContent(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item(key = "login-prompt") { LoginPromptCard(onOpenLogin = onOpenLogin, isLoggingIn = isLoggingIn) }
+            item(key = "content") {
+                SettingsSection(
+                    title = stringResource(Res.string.mine_content),
+                    settings = listOf(readHistorySetting(onOpenReadHistory)),
+                )
+            }
             item(key = "preferences") {
                 SettingsSection(title = stringResource(Res.string.mine_preferences), settings = preferenceSettings(onOpenLocalBlocklist))
             }
@@ -250,6 +264,7 @@ private fun SignedInContent(
     onRetryDailyTasks: () -> Unit,
     onRequestLogout: () -> Unit,
     onOpenLocalBlocklist: () -> Unit,
+    onOpenReadHistory: () -> Unit,
 ) {
     val contentSettings = listOf(
         MineSetting(
@@ -259,7 +274,7 @@ private fun SignedInContent(
             subtitleArgs = if (user == null) emptyList() else listOf(user.postTotal),
         ),
         MineSetting(Res.string.mine_my_favorites, Res.string.mine_my_favorites_summary, AppIcon.Favorite),
-        MineSetting(Res.string.mine_my_history, Res.string.mine_my_history_summary, AppIcon.Refresh),
+        readHistorySetting(onOpenReadHistory),
     )
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -287,6 +302,13 @@ private fun SignedInContent(
         }
     }
 }
+
+private fun readHistorySetting(onOpenReadHistory: () -> Unit) = MineSetting(
+    Res.string.mine_my_history,
+    Res.string.mine_my_history_summary,
+    AppIcon.Refresh,
+    onClick = onOpenReadHistory,
+)
 
 @Composable
 private fun ProfileHeader(userId: Long, user: AuthUser?) {
@@ -384,7 +406,7 @@ private fun ProfileHeader(userId: Long, user: AuthUser?) {
                 )
             }
             HorizontalDivider(
-                modifier = Modifier.padding(top = 16.dp),
+                modifier = Modifier.padding(top = 16.dp).fillMaxWidth(0.85f).align(Alignment.CenterHorizontally),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
             )
             Row(

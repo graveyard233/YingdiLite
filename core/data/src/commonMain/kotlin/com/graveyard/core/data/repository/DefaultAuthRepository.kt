@@ -6,6 +6,7 @@ import com.graveyard.core.data.auth.AuthUser
 import com.graveyard.core.data.auth.LoginTrace
 import com.graveyard.core.data.crypto.YingdiSignProfile
 import com.graveyard.core.data.local.preferences.UserSettings
+import com.graveyard.core.data.mapper.toReadHistoryEntry
 import com.graveyard.core.data.mapper.toUserInfo
 import com.graveyard.core.data.network.YingdiApiExecutor
 import com.graveyard.core.data.network.model.DailyTaskInfoResponse
@@ -200,7 +201,7 @@ internal class DefaultAuthRepository(
     private suspend fun syncRecentReadRecords(userId: Long) {
         when (val result = getReadRecordPage(userId, page = 1, size = READ_RECORD_SYNC_PAGE_SIZE)) {
             is DataResult.Success -> {
-                settings.mergeReadPostIds(result.data.map { it.post.id.toString() })
+                settings.mergeReadHistory(result.data.map(ReadRecord::toReadHistoryEntry))
             }
             is DataResult.Failure -> Unit
         }

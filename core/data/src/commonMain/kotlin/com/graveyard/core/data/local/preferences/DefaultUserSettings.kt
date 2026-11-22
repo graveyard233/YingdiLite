@@ -12,20 +12,25 @@ import com.graveyard.core.data.repository.LocalBlocklistSnapshot
 import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.model.news.TagInfo
 import com.graveyard.core.model.user.LocalBlockedUser
+import com.graveyard.core.model.user.ReadHistoryEntry
+import com.graveyard.core.model.user.ReadHistoryKind
 import com.graveyard.core.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
@@ -51,6 +56,7 @@ internal class DefaultUserSettings(
     // 整份偏好的最近一次快照；null 表示磁盘值尚未加载完成，同步读取此时回退默认值。
     private val cached = MutableStateFlow<Preferences?>(null)
     private val cachedTags = MutableStateFlow<TagSettingsSnapshot?>(null)
+    private val cachedReadHistory = MutableStateFlow<List<ReadHistoryEntry>?>(null)
     private val writeMutex = Mutex()
     private val localBlocklistRetry = MutableStateFlow(0L)
 
@@ -128,38 +134,59 @@ internal class DefaultUserSettings(
         }
     }
 
-    override val readPostIds: Flow<List<String>> = dataStore.data
-        .distinctUntilChangedBy { it[READ_POST_IDS_KEY] }
-        .map { it.readPostIds() }
+    override val readHistory: Flow<List<ReadHistoryEntry>> = flow {
+        if (cachedReadHistory.value == null) {
+            writeMutex.withLock { loadReadHistoryLocked() }
+        }
+        emitAll(cachedReadHistory.filterNotNull())
+    }.flowOn(Dispatchers.Default)
+
+    override val readPostIds: Flow<Set<String>> = readHistory
+        .map { entries -> entries.mapTo(HashSet(entries.size), ReadHistoryEntry::postId) }
         .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
 
-    override suspend fun markPostRead(postId: String) {
-        updateReadPostIds { current -> sequenceOf(postId) + current.asSequence() }
-    }
-
-    override suspend fun mergeReadPostIds(postIds: List<String>) {
-        updateReadPostIds { current -> current.asSequence() + postIds.asSequence() }
-    }
-
-    private suspend fun updateReadPostIds(order: (List<String>) -> Sequence<String>) {
-        writeMutex.withLock {
-            dataStore.edit { preferences ->
-                val current = preferences.readPostIds()
-                val updated = order(current)
-                    .filter { it.isNotBlank() }
-                    .distinct()
-                    .take(MAX_READ_POST_IDS)
+    override suspend fun mergeReadHistory(entries: List<ReadHistoryEntry>) {
+        if (entries.isEmpty()) return
+        withContext(Dispatchers.Default) {
+            writeMutex.withLock {
+                val current = loadReadHistoryLocked()
+                val merged = current.associateByTo(linkedMapOf(), ReadHistoryEntry::postId)
+                for (entry in entries) {
+                    val previous = merged[entry.postId]
+                    val (newer, older) = if (previous == null || entry.readAt >= previous.readAt) {
+                        entry to previous
+                    } else {
+                        previous to entry
+                    }
+                    merged[entry.postId] = if (older == null) newer else newer.copy(
+                        title = newer.title.ifBlank { older.title },
+                        kind = newer.kind.takeUnless { it == ReadHistoryKind.Other } ?: older.kind,
+                        author = newer.author.ifBlank { older.author },
+                        cover = newer.cover.ifBlank { older.cover },
+                    )
+                }
+                val updated = merged.values.asSequence()
+                    .filter { it.readAt > 0 }
+                    .sortedByDescending(ReadHistoryEntry::readAt)
+                    .take(MAX_READ_HISTORY)
                     .toList()
                 if (updated != current) {
-                    preferences.setJson(READ_POST_IDS_KEY, updated, json)
+                    // 页面关闭可能取消调用协程，已经开始的写入仍需同步内存状态。
+                    withContext(NonCancellable) {
+                        dataStore.edit { it.setJson(READ_HISTORY_KEY, updated, json) }
+                        cachedReadHistory.value = updated
+                    }
                 }
             }
         }
     }
 
-    private fun Preferences.readPostIds(): List<String> =
-        getJson(READ_POST_IDS_KEY, json, emptyList())
+    private suspend fun loadReadHistoryLocked(): List<ReadHistoryEntry> =
+        cachedReadHistory.value ?: dataStore.data.first()
+            .getJson<List<ReadHistoryEntry>>(READ_HISTORY_KEY, json, emptyList())
+            .filter { it.readAt > 0 }
+            .also { cachedReadHistory.value = it }
 
     private val tagResults = dataStore.data
         .map { it.storedTags() }
@@ -375,13 +402,13 @@ internal class DefaultUserSettings(
     private companion object {
         const val TAG = "UserSettings"
         const val DEFAULT_LANGUAGE = "zh"
-        const val MAX_READ_POST_IDS = 100
+        const val MAX_READ_HISTORY = 100
         val LANGUAGE_KEY = stringPreferencesKey("language")
         val LOGIN_TOKEN_KEY = stringPreferencesKey("login_token")
         val REFRESH_TOKEN_KEY = stringPreferencesKey("refresh_token")
         val USER_ID_KEY = longPreferencesKey("user_id")
         val USER_PROFILE_KEY = stringPreferencesKey("auth_user_profile")
-        val READ_POST_IDS_KEY = stringPreferencesKey("read_post_ids")
+        val READ_HISTORY_KEY = stringPreferencesKey("read_history")
         val LOCAL_BLOCKED_USERS_KEY = stringPreferencesKey("local_blocked_users")
         val TAGS_USER_KEY = stringPreferencesKey("tags_user_tags")
         val TAGS_ALL_KEY = stringPreferencesKey("tags_all_tags")
