@@ -205,7 +205,7 @@ internal fun NewsPage(
                         key = "banners",
                         contentType = "banner-placeholder",
                     ) {
-                        BannerPlaceholder()
+//                        BannerPlaceholder()
                     }
                     bannerState.error != null -> item(
                         key = "banner-error",
@@ -236,7 +236,7 @@ internal fun NewsPage(
                     } else {
                         when (refresh) {
                             LoadState.Loading -> items(
-                                count = 5,
+                                count = 8,
                                 key = { "news-placeholder-$it" },
                                 contentType = { "news-placeholder" },
                             ) {

@@ -2,14 +2,12 @@ package com.graveyard.feature.news.ui.newsList.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -23,7 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -165,36 +167,70 @@ private fun NewsArticleItemPreview() {
 @Composable
 internal fun NewsArticlePlaceholder() {
     val colors = MaterialTheme.colorScheme
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(112.dp)
-            .background(colors.surfaceContainerLow),
+            .clearAndSetSemantics {},
     ) {
-        Row(
+        val compact = maxWidth < 400.dp || LocalDensity.current.fontScale > 1.3f
+        val imageHeight = if (compact) 72.dp else 88.dp
+        val imageWidth = imageHeight * (124f / 88f)
+        Canvas(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .fillMaxWidth()
+                .height(112.dp)
+                .clearAndSetSemantics {},
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-            ) {
-                Spacer(Modifier.fillMaxWidth().height(16.dp).background(colors.surfaceContainerHigh))
-                Spacer(Modifier.height(8.dp))
-                Spacer(Modifier.fillMaxWidth(0.7f).height(16.dp).background(colors.surfaceContainerHigh))
-                Spacer(Modifier.weight(1f))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Spacer(Modifier.width(64.dp).height(16.dp).background(colors.surfaceContainerHigh))
-                    Spacer(Modifier.width(80.dp).height(12.dp).background(colors.surfaceContainerHigh))
-                }
-            }
-            NewsImage("", Modifier.size(width = 124.dp, height = 88.dp).clip(MaterialTheme.shapes.small))
+            val horizontalPadding = 16.dp.toPx()
+            val verticalPadding = 12.dp.toPx()
+            val gap = 12.dp.toPx()
+            val imageHeightPx = imageHeight.toPx()
+            val imageWidthPx = imageWidth.toPx()
+            val contentWidth = size.width - horizontalPadding * 2f
+            val textWidth = contentWidth - imageWidthPx - gap
+            val skeletonColor = colors.surfaceContainerHigh
+            val smallCorner = CornerRadius(4.dp.toPx())
+
+            drawRoundRect(
+                color = skeletonColor,
+                topLeft = Offset(horizontalPadding, verticalPadding),
+                size = Size(textWidth, 16.dp.toPx()),
+                cornerRadius = smallCorner,
+            )
+            drawRoundRect(
+                color = skeletonColor,
+                topLeft = Offset(horizontalPadding, verticalPadding + 24.dp.toPx()),
+                size = Size(textWidth * 0.7f, 16.dp.toPx()),
+                cornerRadius = smallCorner,
+            )
+
+            val metadataTop = size.height - verticalPadding - 16.dp.toPx()
+            drawRoundRect(
+                color = skeletonColor,
+                topLeft = Offset(horizontalPadding, metadataTop),
+                size = Size(64.dp.toPx(), 16.dp.toPx()),
+                cornerRadius = smallCorner,
+            )
+            drawRoundRect(
+                color = skeletonColor,
+                topLeft = Offset(horizontalPadding + 72.dp.toPx(), metadataTop + 2.dp.toPx()),
+                size = Size(80.dp.toPx(), 12.dp.toPx()),
+                cornerRadius = smallCorner,
+            )
+            drawRoundRect(
+                color = skeletonColor,
+                topLeft = Offset(
+                    size.width - horizontalPadding - imageWidthPx,
+                    (size.height - imageHeightPx) / 2f,
+                ),
+                size = Size(imageWidthPx, imageHeightPx),
+                cornerRadius = CornerRadius(8.dp.toPx()),
+            )
+            drawLine(
+                color = colors.outlineVariant.copy(alpha = 0.45f),
+                start = Offset(0f, size.height - 0.5f),
+                end = Offset(size.width, size.height - 0.5f),
+            )
         }
     }
 }
