@@ -9,6 +9,7 @@ import com.graveyard.core.data.network.model.CommentGroup
 import com.graveyard.core.data.network.model.CommentListResponse
 import com.graveyard.core.data.network.model.CommentReply
 import com.graveyard.core.data.network.model.HearthstoneCardResponse
+import com.graveyard.core.data.network.model.HearthstoneDeckResponse
 import com.graveyard.core.data.network.model.NewsListResponse
 import com.graveyard.core.data.network.model.TagDetail
 import com.graveyard.core.data.network.model.TopContentResponse
@@ -19,6 +20,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.accept
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -46,12 +48,14 @@ internal class YingdiNetData(
     private val mobileBaseUrl: String = "https://mob.iyingdi.com"
     private val legacyBaseUrl: String = "https://api2.iyingdi.com"
 
+    private val legacyJsonContentType: ContentType = ContentType.parse("text/json")
+
     /** Card queries have no login/signature and use a separate success/card envelope. */
     override suspend fun getHearthstoneCard(cardId: Long): HearthstoneCardResponse {
         if (cardId <= 0L) throw DataException(DataError.Parsing)
         val response = client.get("$legacyBaseUrl/hearthstone/card/$cardId") {
             // This legacy endpoint returns text/json and rejects an application/json-only Accept with 406.
-            accept(ContentType.Any)
+            accept(legacyJsonContentType)
         }
         if (!response.status.isSuccess()) {
             throw DataException(DataError.Http(statusCode = response.status.value))
@@ -276,5 +280,31 @@ internal class YingdiNetData(
             ),
             expectedUserId = expectedUserId,
         )
+    }
+
+    override suspend fun getHearthstoneDeck(deckId: Long): HearthstoneDeckResponse {
+        if (deckId <= 0L) throw DataException(DataError.Parsing)
+        val token = settings.session.first()?.loginToken
+        val response = client.get("$legacyBaseUrl/hearthstone/deck/$deckId") {
+            accept(legacyJsonContentType)
+            parameter("id", deckId)
+            parameter("format", "json")
+            if (token != null) parameter("token", token)
+        }
+        if (!response.status.isSuccess()) {
+            throw DataException(DataError.Http(statusCode = response.status.value))
+        }
+
+        val body = response.bodyAsText()
+        val result = withContext(Dispatchers.Default) {
+            json.decodeFromString<HearthstoneDeckResponse>(body)
+        }
+        if (!result.success) {
+            throw DataException(DataError.Business(retCode = null, retMsg = result.msg))
+        }
+        if (result.deck?.id != deckId || result.cards == null) {
+            throw DataException(DataError.Parsing)
+        }
+        return result
     }
 }

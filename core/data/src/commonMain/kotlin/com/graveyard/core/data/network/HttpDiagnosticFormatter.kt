@@ -75,7 +75,8 @@ internal class HttpDiagnosticFormatter(
         val mediaType = type?.withoutParameters()?.toString()?.lowercase()
         val charset = type?.parameter("charset")?.lowercase()
         if (charset != null && charset !in setOf("utf-8", "utf8")) return false
-        return mediaType == "application/x-www-form-urlencoded" ||
+        return mediaType == "text/json" ||
+            mediaType == "application/x-www-form-urlencoded" ||
             mediaType == "application/json" || mediaType?.endsWith("+json") == true
     }
 

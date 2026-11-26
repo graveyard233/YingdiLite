@@ -1,6 +1,8 @@
 package com.graveyard.core.data.di
 
 import com.graveyard.core.data.repository.DefaultNewsRepository
+import com.graveyard.core.data.repository.DeckRepository
+import com.graveyard.core.data.repository.DefaultDeckRepository
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.DefaultAuthRepository
 import com.graveyard.core.data.repository.UserSettingRepository
@@ -20,5 +22,6 @@ val repositoryModule = module {
         )
     }
     singleOf(::DefaultNewsRepository).bind(NewsRepository::class)
+    singleOf(::DefaultDeckRepository).bind(DeckRepository::class)
     singleOf(::UserSettingRepository)
 }

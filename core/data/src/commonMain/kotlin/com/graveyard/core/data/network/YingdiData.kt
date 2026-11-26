@@ -5,6 +5,7 @@ import com.graveyard.core.data.network.model.CommentGroup
 import com.graveyard.core.data.network.model.CommentListResponse
 import com.graveyard.core.data.network.model.CommentReply
 import com.graveyard.core.data.network.model.HearthstoneCardResponse
+import com.graveyard.core.data.network.model.HearthstoneDeckResponse
 import com.graveyard.core.data.network.model.NewsListResponse
 import com.graveyard.core.data.network.model.TagDetail
 import com.graveyard.core.data.network.model.TopContentResponse
@@ -100,4 +101,8 @@ internal interface YingdiData {
         action: Int,
         expectedUserId: Long? = null,
     )
+
+    /** Legacy Hearthstone deck detail GET with an optional session token. */
+    suspend fun getHearthstoneDeck(deckId: Long): HearthstoneDeckResponse
+
 }

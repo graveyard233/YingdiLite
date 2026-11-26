@@ -24,4 +24,13 @@ internal data class HearthstoneCardDto(
     val rarity: String? = null,
     val rule: String? = null,
     val seriesName: String? = null,
+    val thumbnail: String? = null,
+    val runeCost: HearthstoneRuneCostDto? = null,
+)
+
+@Serializable
+internal data class HearthstoneRuneCostDto(
+    val blood: Int = 0,
+    val frost: Int = 0,
+    val unholy: Int = 0,
 )

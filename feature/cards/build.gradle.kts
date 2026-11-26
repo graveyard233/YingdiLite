@@ -65,7 +65,16 @@ kotlin {
                 implementation(libs.compose.ui)
                 implementation(libs.androidx.navigation3.ui)
                 implementation(libs.kotlinx.serialization.json)
+                implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.androidx.lifecycle.viewmodelCompose)
+                implementation(libs.androidx.lifecycle.runtimeCompose)
+                implementation(project.dependencies.platform(libs.koin.bom))
+                implementation(libs.koin.core)
+                implementation(libs.koin.compose)
+                implementation(libs.koin.compose.viewmodel)
                 implementation(project(":core:designsystem"))
+                implementation(project(":core:data"))
+                implementation(project(":core:model"))
             }
         }
     }

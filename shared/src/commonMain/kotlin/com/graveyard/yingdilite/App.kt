@@ -11,6 +11,7 @@ import com.graveyard.core.designsystem.theme.AppTheme
 import com.graveyard.core.designsystem.webview.WebViewPoolProvider
 import com.graveyard.core.utils.logging.Logger
 import com.graveyard.feature.news.di.newsModule
+import com.graveyard.feature.cards.di.cardsModule
 import com.graveyard.feature.mine.di.mineModule
 import com.graveyard.yingdilite.navigation.AppNavigation
 import org.koin.compose.KoinApplication
@@ -33,6 +34,7 @@ fun App(
                 localStorageModule(dataStore),
                 repositoryModule,
                 newsModule,
+                cardsModule,
                 mineModule,
             )
         },

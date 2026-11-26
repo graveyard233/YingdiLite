@@ -150,7 +150,6 @@ internal fun ArticleDetailPage(
                 snackbarHostState.showSnackbar(if (copied) deckCopiedMessage else deckCopyFailedMessage)
             }
             is NewsDeckMessage.Link -> {
-                // TODO: open the deck detail for type/game/id from the article's deck card.
                 onDeckLinkClick(message.type, message.game, message.id)
             }
         }

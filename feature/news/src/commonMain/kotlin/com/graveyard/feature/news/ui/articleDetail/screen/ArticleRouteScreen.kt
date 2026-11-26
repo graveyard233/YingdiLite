@@ -67,6 +67,7 @@ fun ArticleRouteScreen(
     authResult: AuthResult?,
     onTakeAuthResult: (AuthResult) -> AuthResult?,
     onRequireLogin: (AuthContinuation, String) -> Unit,
+    onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit = { _, _, _ -> },
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
     replyNum: String = "",
     likeNum: String = "",
@@ -279,6 +280,7 @@ fun ArticleRouteScreen(
         onRetry = viewModel::loadArticle,
         onContentRendered = viewModel::markArticleRead,
         onImageClick = onImageClick,
+        onDeckLinkClick = onDeckLinkClick,
         onViewReplies = { commentId ->
             viewModel.dismissCommentActions()
             onViewReplies(commentId)

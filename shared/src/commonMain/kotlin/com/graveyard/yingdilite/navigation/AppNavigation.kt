@@ -59,10 +59,13 @@ import com.graveyard.core.designsystem.navigation.auth.AuthRequiredDialog
 import com.graveyard.core.designsystem.navigation.auth.rememberAuthFlowState
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.repository.AuthRepository
+import com.graveyard.core.model.card.DeckGame
 import com.graveyard.feature.cards.navigation.CardsChildRoute
 import com.graveyard.feature.cards.navigation.CardsRoute
+import com.graveyard.feature.cards.navigation.DeckDetailRoute
 import com.graveyard.feature.cards.ui.CardsChildScreen
 import com.graveyard.feature.cards.ui.CardsScreen
+import com.graveyard.feature.cards.ui.deckDetail.screen.DeckDetailRouteScreen
 import com.graveyard.feature.community.navigation.CommunityChildRoute
 import com.graveyard.feature.community.navigation.CommunityRoute
 import com.graveyard.feature.community.ui.CommunityChildScreen
@@ -110,6 +113,7 @@ import com.graveyard.yingdilite.navigation.news.openReplies
 import com.graveyard.yingdilite.navigation.news.canInteractWithArticle
 import com.graveyard.yingdilite.navigation.news.isRepliesPaneChange
 import com.graveyard.yingdilite.navigation.news.selectArticle
+import com.graveyard.yingdilite.navigation.cards.openDeck
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.json.Json
@@ -127,6 +131,7 @@ private val topLevelKeys = topLevelDestinations.map(TopLevelDestination::key)
 // 按路由类型决定是否显示应用导航，带参路由无需构造实例进行相等匹配。
 private val hiddenNavigationRouteTypes = listOf(
     CardsChildRoute::class,
+    DeckDetailRoute::class,
     MineLoginRoute::class,
     MineAgreementRoute::class,
     LocalBlocklistRoute::class,
@@ -155,6 +160,7 @@ fun AppNavigation(
                 subclass(CommunityChildRoute::class, CommunityChildRoute.serializer())
                 subclass(CardsRoute::class, CardsRoute.serializer())
                 subclass(CardsChildRoute::class, CardsChildRoute.serializer())
+                subclass(DeckDetailRoute::class, DeckDetailRoute.serializer())
                 subclass(MineRoute::class, MineRoute.serializer())
                 subclass(LocalBlocklistRoute::class, LocalBlocklistRoute.serializer())
                 subclass(ReadHistoryRoute::class, ReadHistoryRoute.serializer())
@@ -231,6 +237,7 @@ fun AppNavigation(
                 is ImageGalleryRoute -> "image-gallery:${key.instanceId}"
                 is ArticleRoute -> key.articleContentKey()
                 is ArticleRepliesRoute -> "article-replies:${key.instanceId}"
+                is DeckDetailRoute -> "deck-detail:${key.instanceId}"
                 else -> key.toString()
             },
             metadata = galleryMetadata + mapOf(
@@ -240,7 +247,8 @@ fun AppNavigation(
             ),
         ) {
             val handlesInsets = key == NewsRoute || key == MineRoute || key == LocalBlocklistRoute ||
-                key == ReadHistoryRoute || key is ArticleRoute || key is ArticleRepliesRoute || key is ImageGalleryRoute
+                key == ReadHistoryRoute || key is ArticleRoute || key is ArticleRepliesRoute ||
+                key is DeckDetailRoute || key is ImageGalleryRoute
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -510,6 +518,18 @@ private fun AppNavEntry(
                     } else null
                 },
                 onRequireLogin = onRequireLogin,
+                onDeckLinkClick = { type, game, id ->
+                    val deckGame = when {
+                        type?.equals("old", ignoreCase = true) == true &&
+                            game?.equals("hearthstone", ignoreCase = true) == true -> DeckGame.Hearthstone
+                        else -> null
+                    }
+                    if (interactive && deckGame != null) {
+                        id?.toLongOrNull()?.let { deckId ->
+                            navigator.openDeck(deckGame, deckId, source = key)
+                        }
+                    }
+                },
                 onBack = { if (interactive && navigator.canInteractWithArticle(key)) navigator.goBack() },
                 onImageClick = { urls, index ->
                     if (interactive) navigator.openImages(urls, index, source = key)
@@ -568,6 +588,10 @@ private fun AppNavEntry(
             if (interactive) navigator.navigate(CardsChildRoute)
         }
         CardsChildRoute -> CardsChildScreen(
+            onBack = { if (interactive && navigator.state.currentKey == key) navigator.goBack() },
+        )
+        is DeckDetailRoute -> DeckDetailRouteScreen(
+            route = key,
             onBack = { if (interactive && navigator.state.currentKey == key) navigator.goBack() },
         )
         MineRoute -> MineRouteScreen(
