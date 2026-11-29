@@ -8,3 +8,7 @@ enum class Game {
     @SerialName("hearthstone")
     Hearthstone,
 }
+
+fun Game.normalizeCardId(cardId: String): String? = when (this) {
+    Game.Hearthstone -> cardId.toLongOrNull()?.takeIf { it > 0L }?.toString()
+}

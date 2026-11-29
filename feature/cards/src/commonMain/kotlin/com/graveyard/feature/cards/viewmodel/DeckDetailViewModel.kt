@@ -2,7 +2,7 @@ package com.graveyard.feature.cards.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.graveyard.core.data.repository.DeckRepository
+import com.graveyard.core.data.repository.CardRepository
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.card.DeckDetail
 import com.graveyard.core.model.card.Game
@@ -20,7 +20,7 @@ internal sealed interface DeckDetailUiState {
 internal class DeckDetailViewModel(
     private val game: Game,
     private val deckId: Long,
-    private val repository: DeckRepository,
+    private val repository: CardRepository,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow<DeckDetailUiState>(DeckDetailUiState.Loading)
     val uiState = mutableUiState.asStateFlow()

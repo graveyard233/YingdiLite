@@ -1,6 +1,6 @@
 package com.graveyard.core.model.card
 
-/** Hearthstone card details; other games use their own models. Rules are plain text. */
+/** Hearthstone card details with a plain-text rule for callers that do not render formatting. */
 data class HearthstoneCard(
     val id: Long,
     val name: String,
@@ -14,4 +14,17 @@ data class HearthstoneCard(
     val rarity: String,
     val rule: String,
     val seriesName: String,
-)
+    val relatedCards: List<HearthstoneCard> = emptyList(),
+    val faction: String = "",
+    val description: String = "",
+    val artist: String = "",
+    val standard: Boolean = false,
+    val wild: Boolean = false,
+    val forge: Int? = null,
+    val goldForge: Int? = null,
+    val decompose: Int? = null,
+    val goldDecompose: Int? = null,
+    val ruleParts: List<HearthstoneCardRulePart> = emptyList(),
+) : CardDetail
+
+data class HearthstoneCardRulePart(val text: String, val bold: Boolean)

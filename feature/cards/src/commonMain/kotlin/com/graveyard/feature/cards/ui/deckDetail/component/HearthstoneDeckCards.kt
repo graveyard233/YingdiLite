@@ -134,7 +134,7 @@ private fun DeckCardRow(entry: HearthstoneDeckCard, interactive: Boolean, onClic
     val nameColor = when (rarity) {
         Res.string.cards_rarity_rare -> Color(0xFF9CC8FF)
         Res.string.cards_rarity_epic -> Color(0xFFE3B4FF)
-        Res.string.cards_rarity_legendary -> Color(0xFFFFD58A)
+        Res.string.cards_rarity_legendary -> Color(0xFFF5A623)
         else -> cardForeground
     }
     val openDetailsLabel = stringResource(Res.string.cards_card_open_details)

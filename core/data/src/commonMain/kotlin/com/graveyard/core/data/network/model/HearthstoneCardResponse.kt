@@ -8,6 +8,7 @@ internal data class HearthstoneCardResponse(
     val success: Boolean = false,
     val card: HearthstoneCardDto? = null,
     val msg: String? = null,
+    val relatedCards: List<HearthstoneCardDto> = emptyList(),
 )
 
 @Serializable
@@ -26,6 +27,15 @@ internal data class HearthstoneCardDto(
     val seriesName: String? = null,
     val thumbnail: String? = null,
     val runeCost: HearthstoneRuneCostDto? = null,
+    val faction: String? = null,
+    val description: String? = null,
+    val artist: String? = null,
+    val standard: Int? = null,
+    val wild: Int? = null,
+    val forge: Int? = null,
+    val goldForge: Int? = null,
+    val decompose: Int? = null,
+    val goldDecompose: Int? = null,
 )
 
 @Serializable

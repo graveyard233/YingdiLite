@@ -66,7 +66,7 @@ import com.graveyard.feature.cards.navigation.CardsRoute
 import com.graveyard.feature.cards.navigation.DeckDetailRoute
 import com.graveyard.feature.cards.ui.CardsChildScreen
 import com.graveyard.feature.cards.ui.CardsScreen
-import com.graveyard.feature.cards.ui.cardDetail.screen.CardDetailPlaceholder
+import com.graveyard.feature.cards.ui.cardDetail.screen.CardDetailRouteScreen
 import com.graveyard.feature.cards.ui.deckDetail.screen.DeckDetailRouteScreen
 import com.graveyard.feature.community.navigation.CommunityChildRoute
 import com.graveyard.feature.community.navigation.CommunityRoute
@@ -115,6 +115,7 @@ import com.graveyard.yingdilite.navigation.news.openReplies
 import com.graveyard.yingdilite.navigation.news.canInteractWithArticle
 import com.graveyard.yingdilite.navigation.news.isRepliesPaneChange
 import com.graveyard.yingdilite.navigation.news.selectArticle
+import com.graveyard.yingdilite.navigation.cards.CardDetailSceneStrategy
 import com.graveyard.yingdilite.navigation.cards.openCard
 import com.graveyard.yingdilite.navigation.cards.openDeck
 import kotlinx.serialization.modules.SerializersModule
@@ -266,6 +267,7 @@ fun AppNavigation(
                     authFlow.snapshot.prompt == null
                 AppNavEntry(
                     key = key,
+                    darkTheme = darkTheme,
                     ownerTabKey = ownerTabKey,
                     navigator = navigator,
                     authRepository = authRepository,
@@ -357,9 +359,11 @@ fun AppNavigation(
                 verticalHinges = vertical,
                 horizontalHinges = horizontal,
             )
+            val cardDetailStrategy = CardDetailSceneStrategy(maxWidth.value, maxHeight.value, vertical, horizontal)
             val underlyingEntries = if (overlayKey != null) entries.dropLast(1) else entries
             val targetScene = authStrategy.createScene(underlyingEntries)
                 ?: newsStrategy.createScene(underlyingEntries)
+                ?: cardDetailStrategy.createScene(underlyingEntries)
             val basePresentation = targetScene?.let(::scenePresentation) ?: AppScenePresentation(
                 showsApplicationNavigation = navigationState.currentKey.hasAppNavigation(),
                 visibleEntryKeys = setOf(navigationState.currentKey),
@@ -405,7 +409,7 @@ fun AppNavigation(
                     onBack = ::handleBack,
                     modifier = Modifier.fillMaxSize(),
                     sceneDecoratorStrategies = listOf(navigationSceneDecorator),
-                    sceneStrategies = listOf(galleryStrategy, authStrategy, newsStrategy),
+                    sceneStrategies = listOf(galleryStrategy, authStrategy, newsStrategy, cardDetailStrategy),
                     sharedTransitionScope = this,
                     transitionSpec = {
                         if (isRepliesPaneChange(initialState, targetState) || isLoginAgreementPaneChange(initialState, targetState)) {
@@ -484,6 +488,7 @@ private const val NAVIGATION_TRANSITION_DURATION_MILLIS = 300
 @Composable
 private fun AppNavEntry(
     key: NavKey,
+    darkTheme: Boolean,
     ownerTabKey: NavKey,
     navigator: Navigator,
     authRepository: AuthRepository,
@@ -604,9 +609,14 @@ private fun AppNavEntry(
                 if (interactive) navigator.openCard(game, cardId, source = key)
             },
         )
-        is CardDetailRoute -> CardDetailPlaceholder(
+        is CardDetailRoute -> CardDetailRouteScreen(
+            route = key,
+            darkTheme = darkTheme,
             interactive = interactive,
             onBack = { if (interactive && navigator.state.currentKey == key) navigator.goBack() },
+            onOpenRelatedCard = { game, cardId ->
+                if (interactive && canInteractNow()) navigator.openCard(game, cardId, source = key)
+            },
         )
         MineRoute -> MineRouteScreen(
             onOpenLogin = { if (interactive) navigator.openLogin(authRepository.state.value) },

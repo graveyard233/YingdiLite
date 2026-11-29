@@ -48,6 +48,13 @@ internal val imageIcon = toolbarIcon(
         "M5,5v14h14V5Z M6,17l4,-5 3,3 2,-3 3,5Z M8.5,6.5a1.5,1.5 0,1 1,0,3 1.5,1.5 0,0 1,0,-3Z",
 )
 
+// Google Material Icons, 24px (Apache 2.0).
+internal val contentCopyIcon = toolbarIcon(
+    "ContentCopy",
+    "M16,1H4C2.9,1 2,1.9 2,3v14h2V3h12V1z M19,5H8c-1.1,0 -2,0.9 -2,2v14" +
+        "c0,1.1 0.9,2 2,2h11c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2z M19,21H8V7h11v14z",
+)
+
 internal val refreshIcon = toolbarIcon(
     "Refresh",
     "M17.65,6.35A8,8 0,1 0,20,12H18a6,6 0,1 1,-1.76,-4.24L13,11h8V3Z",

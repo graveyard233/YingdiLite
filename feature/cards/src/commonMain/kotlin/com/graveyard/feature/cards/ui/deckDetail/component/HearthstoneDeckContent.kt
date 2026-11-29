@@ -244,7 +244,7 @@ internal fun DeckRunes(runes: HearthstoneDeckRunes, gemSize: Int = 8) {
     }
 }
 
-private fun formatDust(value: Int): String = value.toString().reversed().chunked(3).joinToString(",").reversed()
+internal fun formatDust(value: Int): String = value.toString().reversed().chunked(3).joinToString(",").reversed()
 
 @Composable
 private fun formatLabel(format: String): String = when (format.lowercase()) {
@@ -255,7 +255,7 @@ private fun formatLabel(format: String): String = when (format.lowercase()) {
 }
 
 @Composable
-private fun factionLabel(faction: String): String = when (faction.lowercase()) {
+internal fun factionLabel(faction: String): String = when (faction.lowercase()) {
     "deathknight" -> stringResource(Res.string.cards_class_death_knight)
     "demonhunter" -> stringResource(Res.string.cards_class_demon_hunter)
     "druid" -> stringResource(Res.string.cards_class_druid)

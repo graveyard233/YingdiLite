@@ -12,6 +12,7 @@ import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.ArticleContent
 import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.data.repository.ArticleCommentsFeed
+import com.graveyard.core.data.repository.CardRepository
 import com.graveyard.core.data.repository.NewsRepository
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataResult
@@ -46,6 +47,7 @@ import kotlin.time.ExperimentalTime
 
 class ArticleViewModel internal constructor(
     private val repository: NewsRepository,
+    private val cardRepository: CardRepository,
     private val authRepository: AuthRepository,
     private val userSettingRepository: UserSettingRepository,
     private val articleId: String,
@@ -210,7 +212,7 @@ class ArticleViewModel internal constructor(
         val generation = ++hearthstoneCardGeneration
         mutableHearthstoneCardState.value = selected
         hearthstoneCardRequest = viewModelScope.launch {
-            val result = repository.getHearthstoneCard(selected.cardId)
+            val result = cardRepository.getHearthstoneCard(selected.cardId)
             currentCoroutineContext().ensureActive()
             if (generation != hearthstoneCardGeneration) return@launch
             mutableHearthstoneCardState.value = when (result) {

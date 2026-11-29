@@ -24,6 +24,7 @@ enum class AppIcon(val imageVector: ImageVector) {
     Comment(commentIcon),
     Edit(editIcon),
     Image(imageIcon),
+    ContentCopy(contentCopyIcon),
     Refresh(refreshIcon),
     Menu(menu),
     DragHandle(dragHandle),

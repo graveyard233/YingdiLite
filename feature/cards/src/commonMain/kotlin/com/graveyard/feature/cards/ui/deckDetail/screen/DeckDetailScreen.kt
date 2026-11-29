@@ -3,6 +3,7 @@ package com.graveyard.feature.cards.ui.deckDetail.screen
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -55,7 +56,6 @@ import yingdilite.feature.cards.generated.resources.cards_deck_share
 import yingdilite.feature.cards.generated.resources.cards_deck_share_title
 import yingdilite.feature.cards.generated.resources.cards_retry
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DeckDetailScreen(
     uiState: DeckDetailUiState,
@@ -64,7 +64,36 @@ internal fun DeckDetailScreen(
     onRetry: () -> Unit,
     onOpenCard: (Game, String) -> Unit,
 ) {
-    val detail = (uiState as? DeckDetailUiState.Content)?.detail as? HearthstoneDeckDetail
+    when (uiState) {
+        DeckDetailUiState.Loading -> DeckDetailScaffold(interactive, onBack) { modifier ->
+            val loading = stringResource(Res.string.cards_deck_loading)
+            Box(modifier, contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
+            }
+        }
+        DeckDetailUiState.Error -> DeckDetailScaffold(interactive, onBack) { modifier ->
+            Box(modifier, contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(Res.string.cards_deck_load_failed))
+                    TextButton(onClick = onRetry, enabled = interactive) {
+                        Text(stringResource(Res.string.cards_retry))
+                    }
+                }
+            }
+        }
+        is DeckDetailUiState.Content -> when (val detail = uiState.detail) {
+            is HearthstoneDeckDetail -> HearthstoneDeckDetailPage(detail, interactive, onBack, onOpenCard)
+        }
+    }
+}
+
+@Composable
+private fun HearthstoneDeckDetailPage(
+    detail: HearthstoneDeckDetail,
+    interactive: Boolean,
+    onBack: () -> Unit,
+    onOpenCard: (Game, String) -> Unit,
+) {
     val clipboard = LocalClipboard.current
     val share = rememberDeckShareLauncher()
     val snackbar = remember { SnackbarHostState() }
@@ -89,6 +118,50 @@ internal fun DeckDetailScreen(
         }
     }
 
+    DeckDetailScaffold(
+        interactive = interactive,
+        onBack = onBack,
+        actions = {
+            IconButton(
+                enabled = interactive,
+                onClick = {
+                    val link = "https://www.iyingdi.com/web/tools/hearthstone/userdecks/deckdetail/${detail.id}"
+                    if (!share(detail.name.ifBlank { shareTitle }, link)) {
+                        copy(link, linkCopied)
+                    }
+                },
+            ) {
+                ShareIcon()
+            }
+        },
+        bottomBar = {
+            DeckActions(detail, interactive) {
+                detail.code?.let { copy(it, codeCopied) }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { modifier ->
+        HearthstoneDeckContent(
+            detail = detail,
+            interactive = interactive,
+            onCardClick = { entry ->
+                onOpenCard(Game.Hearthstone, entry.card.id.toString())
+            },
+            modifier = modifier,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeckDetailScaffold(
+    interactive: Boolean,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
+    content: @Composable (Modifier) -> Unit,
+) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
@@ -100,58 +173,14 @@ internal fun DeckDetailScreen(
                         Icon(AppIcon.ArrowBack.imageVector, contentDescription = stringResource(Res.string.cards_back))
                     }
                 },
-                actions = {
-                    if (detail != null) {
-                        IconButton(
-                            enabled = interactive,
-                            onClick = {
-                                val link = "https://www.iyingdi.com/web/tools/hearthstone/userdecks/deckdetail/${detail.id}"
-                                if (!share(detail.name.ifBlank { shareTitle }, link)) {
-                                    copy(link, linkCopied)
-                                }
-                            },
-                        ) {
-                            ShareIcon()
-                        }
-                    }
-                },
+                actions = actions,
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
             )
         },
-        bottomBar = {
-            if (detail != null) {
-                DeckActions(detail, interactive) {
-                    detail.code?.let { copy(it, codeCopied) }
-                }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = bottomBar,
+        snackbarHost = snackbarHost,
     ) { insets ->
-        val contentModifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
-        if (detail != null) {
-            HearthstoneDeckContent(
-                detail = detail,
-                interactive = interactive,
-                onCardClick = { entry ->
-                    onOpenCard(Game.Hearthstone, entry.card.id.toString())
-                },
-                modifier = contentModifier,
-            )
-        } else {
-            Box(contentModifier, contentAlignment = Alignment.Center) {
-                if (uiState == DeckDetailUiState.Loading) {
-                    val loading = stringResource(Res.string.cards_deck_loading)
-                    CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
-                } else {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(Res.string.cards_deck_load_failed))
-                        TextButton(onClick = onRetry, enabled = interactive) {
-                            Text(stringResource(Res.string.cards_retry))
-                        }
-                    }
-                }
-            }
-        }
+        content(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets))
     }
 }
 

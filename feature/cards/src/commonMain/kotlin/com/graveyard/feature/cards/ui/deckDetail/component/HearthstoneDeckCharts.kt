@@ -197,7 +197,7 @@ private fun CardTypes(types: Map<String, Int>, modifier: Modifier) {
 }
 
 @Composable
-private fun cardTypeLabel(type: String): String = when (type.lowercase()) {
+internal fun cardTypeLabel(type: String): String = when (type.lowercase()) {
     "随从", "minion" -> stringResource(Res.string.cards_type_minion)
     "法术", "spell" -> stringResource(Res.string.cards_type_spell)
     "武器", "weapon" -> stringResource(Res.string.cards_type_weapon)
