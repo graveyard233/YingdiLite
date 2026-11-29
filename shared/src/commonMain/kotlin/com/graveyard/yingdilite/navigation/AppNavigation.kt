@@ -59,12 +59,14 @@ import com.graveyard.core.designsystem.navigation.auth.AuthRequiredDialog
 import com.graveyard.core.designsystem.navigation.auth.rememberAuthFlowState
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.repository.AuthRepository
-import com.graveyard.core.model.card.DeckGame
+import com.graveyard.core.model.card.Game
+import com.graveyard.feature.cards.navigation.CardDetailRoute
 import com.graveyard.feature.cards.navigation.CardsChildRoute
 import com.graveyard.feature.cards.navigation.CardsRoute
 import com.graveyard.feature.cards.navigation.DeckDetailRoute
 import com.graveyard.feature.cards.ui.CardsChildScreen
 import com.graveyard.feature.cards.ui.CardsScreen
+import com.graveyard.feature.cards.ui.cardDetail.screen.CardDetailPlaceholder
 import com.graveyard.feature.cards.ui.deckDetail.screen.DeckDetailRouteScreen
 import com.graveyard.feature.community.navigation.CommunityChildRoute
 import com.graveyard.feature.community.navigation.CommunityRoute
@@ -113,6 +115,7 @@ import com.graveyard.yingdilite.navigation.news.openReplies
 import com.graveyard.yingdilite.navigation.news.canInteractWithArticle
 import com.graveyard.yingdilite.navigation.news.isRepliesPaneChange
 import com.graveyard.yingdilite.navigation.news.selectArticle
+import com.graveyard.yingdilite.navigation.cards.openCard
 import com.graveyard.yingdilite.navigation.cards.openDeck
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -132,6 +135,7 @@ private val topLevelKeys = topLevelDestinations.map(TopLevelDestination::key)
 private val hiddenNavigationRouteTypes = listOf(
     CardsChildRoute::class,
     DeckDetailRoute::class,
+    CardDetailRoute::class,
     MineLoginRoute::class,
     MineAgreementRoute::class,
     LocalBlocklistRoute::class,
@@ -161,6 +165,7 @@ fun AppNavigation(
                 subclass(CardsRoute::class, CardsRoute.serializer())
                 subclass(CardsChildRoute::class, CardsChildRoute.serializer())
                 subclass(DeckDetailRoute::class, DeckDetailRoute.serializer())
+                subclass(CardDetailRoute::class, CardDetailRoute.serializer())
                 subclass(MineRoute::class, MineRoute.serializer())
                 subclass(LocalBlocklistRoute::class, LocalBlocklistRoute.serializer())
                 subclass(ReadHistoryRoute::class, ReadHistoryRoute.serializer())
@@ -238,6 +243,7 @@ fun AppNavigation(
                 is ArticleRoute -> key.articleContentKey()
                 is ArticleRepliesRoute -> "article-replies:${key.instanceId}"
                 is DeckDetailRoute -> "deck-detail:${key.instanceId}"
+                is CardDetailRoute -> "card-detail:${key.instanceId}"
                 else -> key.toString()
             },
             metadata = galleryMetadata + mapOf(
@@ -521,7 +527,7 @@ private fun AppNavEntry(
                 onDeckLinkClick = { type, game, id ->
                     val deckGame = when {
                         type?.equals("old", ignoreCase = true) == true &&
-                            game?.equals("hearthstone", ignoreCase = true) == true -> DeckGame.Hearthstone
+                            game?.equals("hearthstone", ignoreCase = true) == true -> Game.Hearthstone
                         else -> null
                     }
                     if (interactive && deckGame != null) {
@@ -592,6 +598,14 @@ private fun AppNavEntry(
         )
         is DeckDetailRoute -> DeckDetailRouteScreen(
             route = key,
+            interactive = interactive,
+            onBack = { if (interactive && navigator.state.currentKey == key) navigator.goBack() },
+            onOpenCard = { game, cardId ->
+                if (interactive) navigator.openCard(game, cardId, source = key)
+            },
+        )
+        is CardDetailRoute -> CardDetailPlaceholder(
+            interactive = interactive,
             onBack = { if (interactive && navigator.state.currentKey == key) navigator.goBack() },
         )
         MineRoute -> MineRouteScreen(

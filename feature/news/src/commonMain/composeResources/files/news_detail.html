@@ -897,14 +897,15 @@
     }
 
     .yingdi-deck .copy-code {
+      --copy-code-foreground: var(--md-sys-color-on-primary, var(--background));
       flex: 1 1 0;
-      background: var(--secondary-container);
-      color: var(--on-secondary-container);
+      background: var(--primary);
+      color: var(--copy-code-foreground);
     }
 
     .yingdi-deck .copy-code:hover,
     .yingdi-deck .copy-code:active {
-      background: color-mix(in srgb, var(--on-secondary-container) 8%, var(--secondary-container));
+      background: color-mix(in srgb, var(--copy-code-foreground) 8%, var(--primary));
     }
 
     .yingdi-deck .deck-link {
@@ -944,7 +945,7 @@
       }
 
       .yingdi-deck .copy-code:focus:not(:active) {
-        background: var(--secondary-container);
+        background: var(--primary);
       }
 
       .yingdi-deck .deck-link:focus:not(:active) {

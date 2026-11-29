@@ -10,6 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.stringResource
+import yingdilite.feature.cards.generated.resources.Res
+import yingdilite.feature.cards.generated.resources.cards_open_child
+import yingdilite.feature.cards.generated.resources.cards_title
 
 @Composable
 fun CardsScreen(onOpenChild: () -> Unit) {
@@ -21,9 +25,9 @@ fun CardsScreen(onOpenChild: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Cards")
+            Text(stringResource(Res.string.cards_title))
             Button(onClick = onOpenChild) {
-                Text("打开 Cards 子页面")
+                Text(stringResource(Res.string.cards_open_child))
             }
         }
     }

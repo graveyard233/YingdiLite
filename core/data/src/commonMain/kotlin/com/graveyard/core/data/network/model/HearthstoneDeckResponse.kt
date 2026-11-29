@@ -35,6 +35,8 @@ internal data class HearthstoneDeckDto(
     val faction: String? = null,
     val format: String? = null,
     val runeCost: HearthstoneRuneCostDto? = null,
+    val price: Int? = null,
+    val goldPrice: Int? = null,
     val openTime: Long? = null,
     val updated: Long? = null,
     val tags: String? = null,

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cards_title">卡片</string>
+    <string name="cards_open_child">打开卡片子页面</string>
+    <string name="cards_child_title">卡片子页面</string>
+    <string name="cards_back">返回</string>
+    <string name="cards_retry">重试</string>
+    <string name="cards_card_detail_title">卡牌详情</string>
+    <string name="cards_deck_detail_title">套牌详情</string>
+    <string name="cards_deck_loading">正在加载套牌</string>
+    <string name="cards_deck_load_failed">卡组加载失败</string>
+    <string name="cards_deck_copy_code">复制代码</string>
+    <string name="cards_deck_copy_failed">复制失败</string>
+    <string name="cards_deck_code_copied">套牌代码已复制</string>
+    <string name="cards_deck_share">分享套牌</string>
+    <string name="cards_deck_share_title">炉石套牌</string>
+    <string name="cards_deck_link_copied">分享链接已复制</string>
+    <string name="cards_deck_name_fallback">卡组 %1$d</string>
+    <string name="cards_deck_player">玩家 · %1$s</string>
+    <string name="cards_deck_cost">普通造价</string>
+    <string name="cards_deck_golden_cost">金色造价</string>
+    <string name="cards_deck_id">套牌 ID</string>
+    <string name="cards_deck_dust">%1$s 尘</string>
+    <string name="cards_deck_empty">暂无卡牌</string>
+    <string name="cards_card_unknown">未知卡牌</string>
+    <string name="cards_card_open_details">查看卡牌详情</string>
+    <string name="cards_card_mana">%1$d 费</string>
+    <string name="cards_card_mana_unknown">费用未知</string>
+    <string name="cards_deck_mana_curve">法力曲线</string>
+    <string name="cards_deck_mana_high">7 费及以上</string>
+    <string name="cards_deck_mana_summary">%1$s，%2$s</string>
+    <string name="cards_deck_card_types">卡牌类型</string>
+    <string name="cards_deck_card_types_empty">暂无类型数据</string>
+    <string name="cards_deck_format_standard">标准模式</string>
+    <string name="cards_deck_format_wild">狂野模式</string>
+    <string name="cards_deck_format_twist">幻变模式</string>
+    <string name="cards_class_death_knight">死亡骑士</string>
+    <string name="cards_class_demon_hunter">恶魔猎手</string>
+    <string name="cards_class_druid">德鲁伊</string>
+    <string name="cards_class_hunter">猎人</string>
+    <string name="cards_class_mage">法师</string>
+    <string name="cards_class_paladin">圣骑士</string>
+    <string name="cards_class_priest">牧师</string>
+    <string name="cards_class_rogue">潜行者</string>
+    <string name="cards_class_shaman">萨满祭司</string>
+    <string name="cards_class_warlock">术士</string>
+    <string name="cards_class_warrior">战士</string>
+    <string name="cards_class_neutral">中立</string>
+    <string name="cards_type_minion">随从</string>
+    <string name="cards_type_spell">法术</string>
+    <string name="cards_type_weapon">武器</string>
+    <string name="cards_type_hero">英雄牌</string>
+    <string name="cards_type_location">地标</string>
+    <string name="cards_type_other">其他</string>
+    <string name="cards_rarity_free">免费</string>
+    <string name="cards_rarity_basic">基本</string>
+    <string name="cards_rarity_common">普通</string>
+    <string name="cards_rarity_rare">稀有</string>
+    <string name="cards_rarity_epic">史诗</string>
+    <string name="cards_rarity_legendary">传说</string>
+    <string name="cards_rune_separator">、</string>
+
+    <plurals name="cards_deck_likes">
+        <item quantity="other">点赞 %1$d票</item>
+    </plurals>
+
+    <plurals name="cards_deck_dislikes">
+        <item quantity="other">点踩 %1$d票</item>
+    </plurals>
+
+    <plurals name="cards_card_count">
+        <item quantity="other">%1$d 张</item>
+    </plurals>
+
+    <plurals name="cards_rune_blood">
+        <item quantity="other">%1$d枚鲜血符文</item>
+    </plurals>
+
+    <plurals name="cards_rune_frost">
+        <item quantity="other">%1$d枚冰霜符文</item>
+    </plurals>
+
+    <plurals name="cards_rune_unholy">
+        <item quantity="other">%1$d枚邪恶符文</item>
+    </plurals>
+</resources>

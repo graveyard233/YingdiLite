@@ -11,9 +11,7 @@ internal fun HearthstoneCardDto.toHearthstoneCard(): HearthstoneCard = Hearthsto
     id = id,
     name = cname.orEmpty().trim(),
     englishName = ename.orEmpty().trim(),
-    imageUrl = img?.trim()?.takeIf {
-        it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
-    },
+    imageUrl = img.toHearthstoneImageUrl(),
     mana = mana,
     attack = attack,
     health = hp,
@@ -24,3 +22,7 @@ internal fun HearthstoneCardDto.toHearthstoneCard(): HearthstoneCard = Hearthsto
         .text().replace(CARD_LINE_BREAK, "\n").trim(),
     seriesName = seriesName.orEmpty().trim(),
 )
+
+internal fun String?.toHearthstoneImageUrl(): String? = this?.trim()?.takeIf {
+    it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
+}

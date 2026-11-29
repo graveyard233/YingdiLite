@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cards_title">Cards</string>
+    <string name="cards_open_child">Open cards subpage</string>
+    <string name="cards_child_title">Cards subpage</string>
+    <string name="cards_back">Back</string>
+    <string name="cards_retry">Retry</string>
+    <string name="cards_card_detail_title">Card details</string>
+    <string name="cards_deck_detail_title">Deck details</string>
+    <string name="cards_deck_loading">Loading deck</string>
+    <string name="cards_deck_load_failed">Could not load the deck</string>
+    <string name="cards_deck_copy_code">Copy code</string>
+    <string name="cards_deck_copy_failed">Could not copy</string>
+    <string name="cards_deck_code_copied">Deck code copied</string>
+    <string name="cards_deck_share">Share deck</string>
+    <string name="cards_deck_share_title">Hearthstone deck</string>
+    <string name="cards_deck_link_copied">Share link copied</string>
+    <string name="cards_deck_name_fallback">Deck %1$d</string>
+    <string name="cards_deck_player">Player · %1$s</string>
+    <string name="cards_deck_cost">Crafting cost</string>
+    <string name="cards_deck_golden_cost">Golden crafting cost</string>
+    <string name="cards_deck_id">Deck ID</string>
+    <string name="cards_deck_dust">%1$s Dust</string>
+    <string name="cards_deck_empty">No cards</string>
+    <string name="cards_card_unknown">Unknown card</string>
+    <string name="cards_card_open_details">View card details</string>
+    <string name="cards_card_mana">%1$d mana</string>
+    <string name="cards_card_mana_unknown">Unknown mana cost</string>
+    <string name="cards_deck_mana_curve">Mana curve</string>
+    <string name="cards_deck_mana_high">7 mana or more</string>
+    <string name="cards_deck_mana_summary">%1$s, %2$s</string>
+    <string name="cards_deck_card_types">Card types</string>
+    <string name="cards_deck_card_types_empty">No card type data</string>
+    <string name="cards_deck_format_standard">Standard</string>
+    <string name="cards_deck_format_wild">Wild</string>
+    <string name="cards_deck_format_twist">Twist</string>
+    <string name="cards_class_death_knight">Death Knight</string>
+    <string name="cards_class_demon_hunter">Demon Hunter</string>
+    <string name="cards_class_druid">Druid</string>
+    <string name="cards_class_hunter">Hunter</string>
+    <string name="cards_class_mage">Mage</string>
+    <string name="cards_class_paladin">Paladin</string>
+    <string name="cards_class_priest">Priest</string>
+    <string name="cards_class_rogue">Rogue</string>
+    <string name="cards_class_shaman">Shaman</string>
+    <string name="cards_class_warlock">Warlock</string>
+    <string name="cards_class_warrior">Warrior</string>
+    <string name="cards_class_neutral">Neutral</string>
+    <string name="cards_type_minion">Minion</string>
+    <string name="cards_type_spell">Spell</string>
+    <string name="cards_type_weapon">Weapon</string>
+    <string name="cards_type_hero">Hero</string>
+    <string name="cards_type_location">Location</string>
+    <string name="cards_type_other">Other</string>
+    <string name="cards_rarity_free">Free</string>
+    <string name="cards_rarity_basic">Basic</string>
+    <string name="cards_rarity_common">Common</string>
+    <string name="cards_rarity_rare">Rare</string>
+    <string name="cards_rarity_epic">Epic</string>
+    <string name="cards_rarity_legendary">Legendary</string>
+    <string name="cards_rune_separator">,</string>
+
+    <plurals name="cards_deck_likes">
+        <item quantity="one">%1$d like</item>
+        <item quantity="other">%1$d likes</item>
+    </plurals>
+
+    <plurals name="cards_deck_dislikes">
+        <item quantity="one">%1$d dislike</item>
+        <item quantity="other">%1$d dislikes</item>
+    </plurals>
+
+    <plurals name="cards_card_count">
+        <item quantity="one">%1$d card</item>
+        <item quantity="other">%1$d cards</item>
+    </plurals>
+
+    <plurals name="cards_rune_blood">
+        <item quantity="one">%1$d Blood rune</item>
+        <item quantity="other">%1$d Blood runes</item>
+    </plurals>
+
+    <plurals name="cards_rune_frost">
+        <item quantity="one">%1$d Frost rune</item>
+        <item quantity="other">%1$d Frost runes</item>
+    </plurals>
+
+    <plurals name="cards_rune_unholy">
+        <item quantity="one">%1$d Unholy rune</item>
+        <item quantity="other">%1$d Unholy runes</item>
+    </plurals>
+</resources>
