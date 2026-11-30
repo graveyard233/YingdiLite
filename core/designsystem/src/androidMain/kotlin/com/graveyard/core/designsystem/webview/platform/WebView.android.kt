@@ -39,6 +39,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
@@ -71,33 +72,52 @@ internal actual fun NativeWebView(port: WebViewPort, bindingId: Long, interactio
         val scope = rememberCoroutineScope()
         val decay = rememberSplineBasedDecay<Float>()
         val coordinator = remember(dispatcher, scope, decay) { WebViewScrollCoordinator(dispatcher, scope, decay) }
-        AndroidView(
-            factory = { context ->
-                if (interaction == WebViewInteraction.NestedScroll) WebViewScrollContainer(context, view, coordinator)
-                else FrameLayout(context).apply {
-                    (view.parent as? ViewGroup)?.removeView(view)
-                    addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                }
-            },
-            modifier = if (interaction == WebViewInteraction.NestedScroll) modifier.nestedScroll(connection, dispatcher) else modifier,
-            onReset = { container ->
-                // Reparenting keeps the live WebView and fullscreen session; only stop input.
-                if (container is WebViewScrollContainer) container.stopScroll()
-                else {
+        // The wrapper detaches before its AndroidView child, so focus is gone before the holder is removed.
+        Box(modifier.then(ClearFocusOnDetachElement(view)), propagateMinConstraints = true) {
+            AndroidView(
+                factory = { context ->
+                    if (interaction == WebViewInteraction.NestedScroll) WebViewScrollContainer(context, view, coordinator)
+                    else FrameLayout(context).apply {
+                        (view.parent as? ViewGroup)?.removeView(view)
+                        addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    }
+                },
+                modifier = if (interaction == WebViewInteraction.NestedScroll) Modifier.nestedScroll(connection, dispatcher) else Modifier,
+                onReset = { container ->
+                    // Reparenting keeps the live WebView and fullscreen session; only stop input.
+                    if (container is WebViewScrollContainer) container.stopScroll()
+                    else {
+                        coordinator.cancel()
+                        view.flingScroll(0, 0)
+                    }
+                },
+                onRelease = { container ->
                     coordinator.cancel()
-                    view.flingScroll(0, 0)
-                }
-            },
-            onRelease = { container ->
-                coordinator.cancel()
-                container.removeAllViews()
-            },
-        )
+                    container.removeAllViews()
+                },
+            )
+        }
     }
     androidPort.fullScreenContent?.let { content ->
         key(content) {
             WebViewFullScreenDialog(content, onDismiss = { androidPort.hideCustomView(content) })
         }
+    }
+}
+
+/**
+ * Removing a focused View makes the framework search for new focus while Compose is still applying
+ * changes. That search remeasures the pager and subcomposes a Scaffold slot whose recomposition is
+ * not applied yet, which crashes. Dropping focus first avoids the search in touch mode.
+ */
+private data class ClearFocusOnDetachElement(val view: View) : ModifierNodeElement<ClearFocusOnDetachNode>() {
+    override fun create() = ClearFocusOnDetachNode(view)
+    override fun update(node: ClearFocusOnDetachNode) { node.view = view }
+}
+
+private class ClearFocusOnDetachNode(var view: View) : Modifier.Node() {
+    override fun onDetach() {
+        if (view.hasFocus()) view.clearFocus()
     }
 }
 
@@ -423,10 +443,16 @@ private class AndroidWebViewPort(context: Context, configuration: WebViewConfigu
             )
         }
 
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            // Reported for every main-frame commit, including same-document ones that never finish a load.
+            if (current()) onLoad?.invoke(history())
+        }
+
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (current() && request.isForMainFrame && (mainUrl == null || request.url.toString() == mainUrl)) {
                 hideCustomView()
                 onLoad?.invoke(WebLoadEvent.Failed(navigation, error.description.toString()))
+                onLoad?.invoke(history())
             }
         }
 
@@ -434,6 +460,7 @@ private class AndroidWebViewPort(context: Context, configuration: WebViewConfigu
             if (current() && request.isForMainFrame && (mainUrl == null || request.url.toString() == mainUrl)) {
                 hideCustomView()
                 onLoad?.invoke(WebLoadEvent.Failed(navigation, errorResponse.reasonPhrase ?: "HTTP error", errorResponse.statusCode))
+                onLoad?.invoke(history())
             }
         }
 
@@ -482,8 +509,17 @@ private class AndroidWebViewPort(context: Context, configuration: WebViewConfigu
 
     override fun loadUrl(url: String) { if (!destroyed) { begin(); view.loadUrl(url) } }
     override fun reload() { if (!destroyed) { begin(); view.reload() } }
-    override fun goBack() { if (!destroyed && view.canGoBack()) { begin(); view.goBack() } }
-    override fun goForward() { if (!destroyed && view.canGoForward()) { begin(); view.goForward() } }
+    private fun history() = WebLoadEvent.History(view.canGoBack(), view.canGoForward())
+
+    // A rejected command means the published state is stale; republish it so back handling cannot get stuck.
+    override fun goBack() {
+        if (destroyed) return
+        if (view.canGoBack()) { begin(); view.goBack() } else onLoad?.invoke(history())
+    }
+    override fun goForward() {
+        if (destroyed) return
+        if (view.canGoForward()) { begin(); view.goForward() } else onLoad?.invoke(history())
+    }
     override fun stopLoading() { if (!destroyed) { hideCustomView(); epoch++; view.stopLoading() } }
     override fun evaluate(script: String) {
         if (!destroyed) runCatching { view.evaluateJavascript(script, null) }.onFailure {

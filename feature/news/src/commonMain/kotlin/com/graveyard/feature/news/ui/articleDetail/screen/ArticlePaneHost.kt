@@ -9,6 +9,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.webview.RichContentReadingState
+import com.graveyard.core.designsystem.webview.page.rememberWebPageState
 import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.news.ArticleCommentOrder
 import com.graveyard.core.model.news.ArticleComment
@@ -227,6 +229,21 @@ internal fun ArticlePaneHost(
         },
     )
 
+    // Kept above the pane branches so a layout change keeps the loaded original page and its history.
+    var showOriginal by rememberSaveable(uiState.articleId) { mutableStateOf(false) }
+    val showingOriginal = showOriginal && uiState.content?.baseUrl != null
+    val originalPageState = key(uiState.articleId, showingOriginal) { rememberWebPageState() }
+    // System back walks the original page's history only after every in-app layer above has closed.
+    // The top bar arrow keeps calling handleBack, so it still leaves the article directly.
+    val webBackHandlerState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = webBackHandlerState,
+        isBackEnabled = presentation.interactive && !commentActionsVisible && !editorVisible &&
+            !presentation.repliesVisible && !commentsAwaitingBack &&
+            showingOriginal && originalPageState.canGoBack,
+        onBackCompleted = { originalPageState.goBack() },
+    )
+
     // Move only the WebView subtree; Scaffold and inset modifiers must attach normally.
     val webContentHost = remember(uiState.articleId) {
         movableContentOf<@Composable () -> Unit> { content -> content() }
@@ -239,6 +256,9 @@ internal fun ArticlePaneHost(
                 onMoreClicked = onMoreClicked,
                 readingState = readingState,
                 webContentHost = webContentHost,
+                showingOriginal = showingOriginal,
+                onShowingOriginalChange = { showOriginal = it },
+                originalPageState = originalPageState,
                 onRetry = onRetry,
                 onContentRendered = onContentRendered,
                 onImageClick = onImageClick,

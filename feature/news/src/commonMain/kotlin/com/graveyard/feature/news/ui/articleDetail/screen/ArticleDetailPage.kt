@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.BottomAppBarState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,10 +34,12 @@ import androidx.compose.material3.TopAppBarState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -50,6 +54,9 @@ import com.graveyard.core.designsystem.platform.plainTextClipEntry
 import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.webview.RichContentView
+import com.graveyard.core.designsystem.webview.page.WebPageSource
+import com.graveyard.core.designsystem.webview.page.WebPageState
+import com.graveyard.core.designsystem.webview.page.WebPageView
 import com.graveyard.core.designsystem.webview.platform.WebNavigationDecision
 import com.graveyard.core.designsystem.webview.platform.WebViewInteraction
 import com.graveyard.feature.news.ui.articleDetail.NEWS_CARD_MESSAGE
@@ -80,6 +87,10 @@ import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_deck_copied
 import yingdilite.feature.news.generated.resources.article_deck_copy_failed
 import yingdilite.feature.news.generated.resources.article_more
+import yingdilite.feature.news.generated.resources.article_open_original
+import yingdilite.feature.news.generated.resources.article_opening_original
+import yingdilite.feature.news.generated.resources.article_refresh
+import yingdilite.feature.news.generated.resources.article_switch_to_app
 import yingdilite.feature.news.generated.resources.news_back
 import yingdilite.feature.news.generated.resources.article_close_selection
 import yingdilite.feature.news.generated.resources.news_load_failed
@@ -92,6 +103,9 @@ internal fun ArticleDetailPage(
     onMoreClicked: () -> Unit,
     readingState: RichContentReadingState,
     webContentHost: @Composable (@Composable () -> Unit) -> Unit,
+    showingOriginal: Boolean,
+    onShowingOriginalChange: (Boolean) -> Unit,
+    originalPageState: WebPageState,
     onRetry: () -> Unit,
     onContentRendered: () -> Unit,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
@@ -122,7 +136,10 @@ internal fun ArticleDetailPage(
     }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(state = topBarState)
     val contentController = remember(uiState.articleId) { RichContentController() }
-    val showToolbar = !uiState.isLoading && uiState.error == null && uiState.content != null
+    val originalUrl = uiState.content?.baseUrl
+    val originalLoading = showingOriginal && originalPageState.error == null &&
+        (originalPageState.isLoading || originalPageState.currentUrl == null)
+    val showToolbar = !showingOriginal && !uiState.isLoading && uiState.error == null && uiState.content != null
     val toolbarState = rememberArticleBottomAppBarState(
         articleId = uiState.articleId,
         enabled = contentVisible && showToolbar,
@@ -181,11 +198,45 @@ internal fun ArticleDetailPage(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onMoreClicked) {
-                        Icon(
-                            imageVector = AppIcon.MoreVert.imageVector,
-                            contentDescription = stringResource(Res.string.article_more),
-                        )
+                    var menuExpanded by remember(uiState.articleId) { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = {
+                            menuExpanded = true
+                            onMoreClicked()
+                        }) {
+                            Icon(
+                                imageVector = AppIcon.MoreVert.imageVector,
+                                contentDescription = stringResource(Res.string.article_more),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.article_refresh)) },
+                                enabled = if (showingOriginal) !originalLoading else !uiState.isLoading,
+                                onClick = {
+                                    menuExpanded = false
+                                    if (showingOriginal) originalPageState.reload() else onRetry()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    val label = when {
+                                        originalLoading -> Res.string.article_opening_original
+                                        showingOriginal -> Res.string.article_switch_to_app
+                                        else -> Res.string.article_open_original
+                                    }
+                                    Text(stringResource(label))
+                                },
+                                enabled = originalUrl != null && !originalLoading && !uiState.isLoading,
+                                onClick = {
+                                    menuExpanded = false
+                                    onShowingOriginalChange(!showingOriginal)
+                                },
+                            )
+                        }
                     }
                 },
             )
@@ -247,6 +298,14 @@ internal fun ArticleDetailPage(
             contentAlignment = Alignment.Center,
         ) {
             when {
+                showingOriginal && originalUrl != null -> webContentHost {
+                    WebPageView(
+                        source = WebPageSource.Url(originalUrl),
+                        state = originalPageState,
+                        modifier = Modifier.fillMaxSize(),
+                        interaction = WebViewInteraction.NestedScroll,
+                    )
+                }
                 uiState.isLoading -> CircularProgressIndicator()
                 uiState.error != null -> NewsErrorState(
                     title = stringResource(Res.string.news_load_failed),
@@ -263,6 +322,7 @@ internal fun ArticleDetailPage(
                         controller = contentController,
                         isVisible = contentVisible,
                         templateData = buildJsonObject {
+                            put("typography", NewsDetailTemplate.typography())
                             val newsAuthor = uiState.newsAuthor
                             put("author", buildJsonObject {
                                 put("id", newsAuthor.id)

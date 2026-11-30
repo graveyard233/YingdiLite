@@ -430,6 +430,12 @@ private class IosWebViewPort(private val configuration: WebViewConfiguration) : 
         }
 
         @ObjCSignatureOverride
+        override fun webView(webView: WKWebView, didCommitNavigation: WKNavigation?) {
+            // WebKit updates the back-forward list on commit. Same-document changes are not reported here.
+            if (!destroyed) onLoad?.invoke(history())
+        }
+
+        @ObjCSignatureOverride
         override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
             if (!destroyed && didFinishNavigation != null && didFinishNavigation == activeNavigation) {
                 onLoad?.invoke(WebLoadEvent.Finished(navigationId, webView.URL?.absoluteString, webView.canGoBack, webView.canGoForward))
@@ -492,8 +498,12 @@ private class IosWebViewPort(private val configuration: WebViewConfiguration) : 
     private fun failed(native: WKNavigation?, error: NSError) {
         if (!destroyed && native != null && native == activeNavigation && error.code != NSURLErrorCancelled.toLong()) {
             onLoad?.invoke(WebLoadEvent.Failed(navigationId, error.localizedDescription))
+            onLoad?.invoke(history())
         }
     }
+
+    // Explicit return type: the delegates above call this while the type of `view` is still being inferred.
+    private fun history(): WebLoadEvent.History = WebLoadEvent.History(view.canGoBack, view.canGoForward)
 
     private fun begin(url: String?, action: () -> WKNavigation?) {
         if (destroyed) return
@@ -512,8 +522,13 @@ private class IosWebViewPort(private val configuration: WebViewConfiguration) : 
         begin(url) { view.loadRequest(NSURLRequest.requestWithURL(target)) }
     }
     override fun reload() { begin(view.URL?.absoluteString) { view.reload() } }
-    override fun goBack() { if (view.canGoBack) begin(null) { view.goBack() } }
-    override fun goForward() { if (view.canGoForward) begin(null) { view.goForward() } }
+    // A rejected command means the published state is stale; republish it so back handling cannot get stuck.
+    override fun goBack() {
+        if (view.canGoBack) begin(null) { view.goBack() } else if (!destroyed) onLoad?.invoke(history())
+    }
+    override fun goForward() {
+        if (view.canGoForward) begin(null) { view.goForward() } else if (!destroyed) onLoad?.invoke(history())
+    }
     override fun stopLoading() {
         if (!destroyed) { navigationId++; activeNavigation = null; initialAction = false; view.stopLoading() }
     }

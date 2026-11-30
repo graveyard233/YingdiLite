@@ -27,6 +27,8 @@ internal sealed interface WebLoadEvent {
     data class Started(val navigation: Long, val url: String?) : WebLoadEvent
     data class Finished(val navigation: Long, val url: String?, val back: Boolean, val forward: Boolean) : WebLoadEvent
     data class Failed(val navigation: Long, val message: String, val httpStatus: Int? = null) : WebLoadEvent
+    /** Back-forward state outside a finished load: commits, failures and rejected history commands. */
+    data class History(val back: Boolean, val forward: Boolean) : WebLoadEvent
     data object ProcessTerminated : WebLoadEvent
 }
 

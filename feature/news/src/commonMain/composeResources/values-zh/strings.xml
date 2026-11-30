@@ -61,6 +61,10 @@
     <string name="article_comments_title">评论</string>
     <string name="article_back_to_detail">返回详情</string>
     <string name="article_more">更多</string>
+    <string name="article_refresh">刷新</string>
+    <string name="article_open_original">打开原文</string>
+    <string name="article_opening_original">正在打开原文…</string>
+    <string name="article_switch_to_app">切换到应用版</string>
     <string name="article_close_selection">关闭文章</string>
     <string name="article_deck_copied">卡组代码已复制</string>
     <string name="article_deck_copy_failed">复制失败，请重试</string>

@@ -5,6 +5,9 @@
     <string name="image_gallery_close">Close image</string>
     <string name="image_gallery_download">Download image</string>
     <string name="image_gallery_load_failed">Couldn't load image</string>
+    <string name="image_gallery_view_original">View original</string>
+    <string name="image_gallery_loading_original">Loading original…</string>
+    <string name="image_gallery_retry_original">Retry loading original</string>
     <string name="auth_required_title">Sign in to continue</string>
     <string name="auth_go_to_login">Sign in</string>
     <string name="auth_cancel">Cancel</string>

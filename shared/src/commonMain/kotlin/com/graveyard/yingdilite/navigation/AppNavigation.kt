@@ -46,6 +46,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
+import com.graveyard.core.data.network.yingdiOriginalImageUrl
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.designsystem.media.ImageGalleryPage
 import com.graveyard.core.designsystem.media.imageGalleryDialogProperties
@@ -587,6 +588,7 @@ private fun AppNavEntry(
             onClose = {
                 if (interactive && navigator.state.currentKey == key) navigator.goBack()
             },
+            resolveOriginalUrl = ::yingdiOriginalImageUrl,
         )
         CommunityRoute -> CommunityScreen {
             if (interactive) navigator.navigate(CommunityChildRoute)

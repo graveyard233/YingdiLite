@@ -88,6 +88,11 @@ internal class WebPageRuntime(override val port: WebViewPort) : PooledWebViewEnt
                 target.isLoading = false
                 target.error = WebPageError(event.message, event.httpStatus)
             }
+            // Not tied to a navigation id: same-document commits never start one.
+            is WebLoadEvent.History -> {
+                target.canGoBack = event.back
+                target.canGoForward = event.forward
+            }
             WebLoadEvent.ProcessTerminated -> {
                 broken = true
                 target.isLoading = false

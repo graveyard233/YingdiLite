@@ -21,6 +21,11 @@
       --on-secondary-container: #0a3d30;
       --avatar-background: #dfe8f5;
       --avatar-foreground: #176b55;
+      /* Article body type. The host overrides both through templateData.typography; these are the
+         values used when it sends nothing. Card and author-bar sizes are fixed UI type and do not
+         follow them. */
+      --article-font-size: 18px;
+      --article-line-height: 1.7;
     }
 
     @media (prefers-color-scheme: dark) {
@@ -54,7 +59,7 @@
     body {
       margin: 0;
       padding: 16px;
-      font: 17px/1.75 system-ui, sans-serif;
+      font: var(--article-font-size)/var(--article-line-height) system-ui, sans-serif;
       letter-spacing: 0;
     }
 
@@ -1057,6 +1062,29 @@
         root.style.colorScheme = theme.dark ? 'dark' : 'light';
       };
 
+      // Article body type from templateData.typography. Values outside a readable range, or of the
+      // wrong type, fall back to the stylesheet defaults rather than producing unreadable text.
+      const TYPOGRAPHY_PROPERTIES = ['--article-font-size', '--article-line-height'];
+
+      const clearTypography = () => {
+        const root = document.documentElement;
+        TYPOGRAPHY_PROPERTIES.forEach((property) => root.style.removeProperty(property));
+      };
+
+      const applyTypography = (typography) => {
+        clearTypography();
+        if (!typography || typeof typography !== 'object') return;
+        const root = document.documentElement;
+        const fontSize = typography.fontSize;
+        if (Number.isFinite(fontSize) && fontSize >= 12 && fontSize <= 32) {
+          root.style.setProperty('--article-font-size', `${fontSize}px`);
+        }
+        const lineHeight = typography.lineHeight;
+        if (Number.isFinite(lineHeight) && lineHeight >= 1.2 && lineHeight <= 2.5) {
+          root.style.setProperty('--article-line-height', String(lineHeight));
+        }
+      };
+
       const blockSelector = 'p,h1,h2,h3,h4,h5,h6,li,img,blockquote,pre,table,figure,video,iframe';
 
       const markerOf = (element) => {
@@ -1892,6 +1920,7 @@
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         content.replaceChildren();
         clearAuthor();
+        clearTypography();
         window.scrollTo(0, 0);
       };
 
@@ -1984,6 +2013,8 @@
           current = context;
           document.getElementById('content-base').href = payload.baseUrl;
           updateTheme(payload.theme);
+          // Type is set before the article is inserted so the restored anchor measures final layout.
+          applyTypography(payload.templateData?.typography);
           renderAuthor(payload.templateData?.author);
 
           restoreTarget = normalizePosition(payload.position || { scrollY: payload.scrollY });
