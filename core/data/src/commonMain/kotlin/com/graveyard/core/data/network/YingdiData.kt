@@ -4,6 +4,8 @@ import com.graveyard.core.data.network.model.ArticleContentResponse
 import com.graveyard.core.data.network.model.CommentGroup
 import com.graveyard.core.data.network.model.CommentListResponse
 import com.graveyard.core.data.network.model.CommentReply
+import com.graveyard.core.data.network.model.CommunityPostListResponse
+import com.graveyard.core.data.network.model.CommunityTopPostListResponse
 import com.graveyard.core.data.network.model.HearthstoneCardResponse
 import com.graveyard.core.data.network.model.HearthstoneDeckResponse
 import com.graveyard.core.data.network.model.NewsListResponse
@@ -105,4 +107,21 @@ internal interface YingdiData {
     /** Legacy Hearthstone deck detail GET with an optional session token. */
     suspend fun getHearthstoneDeck(deckId: Long): HearthstoneDeckResponse
 
+    /** 板块置顶帖：`POST /web/bbs/top-post-list`。[tagId] 为板块标签 id，例如炉石传说是 `17`。 */
+    suspend fun getCommunityTopPostList(tagId: Int): CommunityTopPostListResponse
+
+    /**
+     * 板块帖子列表（页码分页）：`POST /web/bbs/post-list`。
+     *
+     * [page] 从 `1` 开始。响应没有总数或 `has_more`，返回空列表或条数少于 [size] 时结束分页。
+     * 切换 [order] 时回到第 1 页并清空已有数据。
+     *
+     * @param order `hot` 为按热度排序，`created` 为按发布时间排序。
+     */
+    suspend fun getCommunityPostList(
+        page: Int,
+        size: Int,
+        tagId: Int,
+        order: String,
+    ): CommunityPostListResponse
 }

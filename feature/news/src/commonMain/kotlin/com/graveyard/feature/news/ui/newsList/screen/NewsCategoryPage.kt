@@ -38,9 +38,7 @@ internal fun NewsCategoryPage(
     )
     LaunchedEffect(viewModel, tagId) {
         onPageVisited(tagId)
-        if (tagId !in viewModel.uiState.value.bannersByTag) {
-            viewModel.reloadBanners(tagId)
-        }
+        viewModel.loadBannersIfNeeded(tagId)
     }
     stateHolder.SaveableStateProvider(tagId) {
         val listState = rememberLazyListState()

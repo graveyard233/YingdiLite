@@ -4,7 +4,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -22,14 +21,14 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.model.news.NewsArticle
+import com.graveyard.core.model.news.TagInfo
 import com.graveyard.feature.news.ui.newsList.component.NewsTagEditorSheet
 import com.graveyard.feature.news.viewmodel.NewsTagEditor
 import com.graveyard.feature.news.navigation.NewsPresentation
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import com.graveyard.feature.news.viewmodel.NewsViewModel
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import yingdilite.feature.news.generated.resources.Res
@@ -37,70 +36,64 @@ import yingdilite.feature.news.generated.resources.news_tags_save_failed
 
 @Composable
 fun NewsRouteScreen(
+    categories: List<TagInfo>,
+    selectedTagId: Int,
+    onSelectTag: (Int) -> Unit,
     onShowMessage: suspend (String) -> Unit,
     onArticleClick: (String, String, String, String) -> Unit,
     presentation: NewsPresentation = LocalNewsPresentation.current,
     viewModel: NewsViewModel = koinViewModel(),
 ) {
-    // Capture this composition's list once. A delegated read in pageCount would see
-    // a new list before the pager's key/content callbacks have recomposed.
-    val categories = viewModel.categories.collectAsState().value
     val readPostIds = viewModel.readPostIds.collectAsState().value
     val tagEditor = viewModel.tagEditor
     val saveFailureMessage by rememberUpdatedState(stringResource(Res.string.news_tags_save_failed))
     val categoryIds = remember(categories) {
         categories.map { it.id }
     }
-    val selectedTagIds = remember(viewModel) {
-        viewModel.uiState.map { it.selectedTagId }.distinctUntilChanged()
-    }
-    val selectedTagId by selectedTagIds.collectAsState(
-        initial = viewModel.uiState.value.selectedTagId,
-    )
-    // A recreated ViewModel has no selection yet; restore the category by ID, not pager index.
-    var savedTagId by rememberSaveable { mutableStateOf(selectedTagId) }
-    val activeTagId = (selectedTagId ?: savedTagId)?.takeIf { it in categoryIds } ?: categoryIds.first()
-    SideEffect { savedTagId = activeTagId }
-    val currentTagId by rememberUpdatedState(activeTagId)
+    val currentTagId by rememberUpdatedState(selectedTagId)
     val currentCategoryIds by rememberUpdatedState(categoryIds)
+    val selectTag by rememberUpdatedState(onSelectTag)
     val showMessage by rememberUpdatedState(onShowMessage)
     LaunchedEffect(tagEditor) {
         tagEditor.messages.collect { showMessage(saveFailureMessage) }
     }
     val stateHolder = rememberSaveableStateHolder()
     val pagerState = rememberPagerState(
-        initialPage = categoryIds.indexOf(activeTagId),
+        initialPage = categoryIds.indexOf(selectedTagId),
         pageCount = { categories.size },
     )
     val pagingItemsByTag = remember(viewModel) {
         mutableStateMapOf<Int, LazyPagingItems<NewsArticle>>()
     }
     val currentPresentation by rememberUpdatedState(presentation)
-    LaunchedEffect(presentation.interactive, presentation.listVisible) {
-        if (!presentation.interactive || !presentation.listVisible) tagEditor.close()
+    val canSelectTag = presentation.interactive && presentation.listVisible
+    val canSelectTagNow by rememberUpdatedState(canSelectTag)
+    LaunchedEffect(canSelectTag) {
+        if (!canSelectTag) tagEditor.close()
     }
     var visitedTagIds by rememberSaveable { mutableStateOf(emptyList<Int>()) }
     var previousCategoryIds by rememberSaveable { mutableStateOf(categoryIds) }
     var pagerCategoryIds by remember { mutableStateOf(emptyList<Int>()) }
+    var pagerTagId by remember { mutableStateOf<Int?>(null) }
+    var wasPagerInteractive by remember { mutableStateOf(false) }
     var isSynchronizingPager by remember { mutableStateOf(true) }
-    var requestedTagId by remember { mutableStateOf<Int?>(null) }
     var pagerNavigationRequest by remember { mutableStateOf(0) }
 
     val isCurrentPage: (Int) -> Boolean = { tagId ->
-        currentPresentation.interactive && currentPresentation.listVisible && currentTagId == tagId &&
+        canSelectTagNow && currentTagId == tagId && pagerTagId == tagId &&
             !isSynchronizingPager &&
             !pagerState.isScrollInProgress &&
             currentCategoryIds.getOrNull(pagerState.settledPage) == tagId
     }
-    val onSelectTag: (Int) -> Unit = { tagId ->
-        isSynchronizingPager = true
-        requestedTagId = tagId
-        pagerNavigationRequest++
-        visitedTagIds = (visitedTagIds + tagId).distinct()
-        viewModel.selectTag(tagId)
+    val onTabClick: (Int) -> Unit = { tagId ->
+        if (canSelectTagNow) {
+            isSynchronizingPager = true
+            pagerNavigationRequest++
+            selectTag(tagId)
+        }
     }
 
-    LaunchedEffect(categoryIds) {
+    LaunchedEffect(viewModel, categoryIds) {
         val removedIds = previousCategoryIds.filter { it !in categoryIds }
         removedIds.forEach { tagId ->
             pagingItemsByTag.remove(tagId)
@@ -108,35 +101,42 @@ fun NewsRouteScreen(
         }
         visitedTagIds = visitedTagIds.filter { it in categoryIds }
         previousCategoryIds = categoryIds
-        viewModel.selectTag(activeTagId)
         viewModel.updateCategories(categoryIds)
     }
-    LaunchedEffect(activeTagId) {
-        visitedTagIds = (visitedTagIds + activeTagId).distinct()
+    LaunchedEffect(viewModel, selectedTagId) {
+        visitedTagIds = (visitedTagIds + selectedTagId).distinct()
+        viewModel.loadBannersIfNeeded(selectedTagId)
     }
-    LaunchedEffect(categoryIds, activeTagId, pagerNavigationRequest) {
+    LaunchedEffect(categoryIds, selectedTagId, canSelectTag, pagerNavigationRequest) {
         val request = pagerNavigationRequest
         isSynchronizingPager = true
         try {
-            val page = categoryIds.indexOf(activeTagId)
-            if (pagerCategoryIds != categoryIds) {
-                pagerCategoryIds = categoryIds
-                pagerState.scrollToPage(page)
-            } else if (requestedTagId != null || pagerState.settledPage != page) {
+            val page = categoryIds.indexOf(selectedTagId)
+            if (pagerCategoryIds != categoryIds || !canSelectTag || !wasPagerInteractive) {
+                pagerState.requestScrollToPage(page)
+                snapshotFlow { !pagerState.isScrollInProgress && pagerState.settledPage == page }
+                    .first { it }
+            } else if (pagerState.isScrollInProgress || pagerState.settledPage != page) {
                 pagerState.animateScrollToPage(page)
             }
         } finally {
-            if (pagerNavigationRequest == request) {
-                requestedTagId = null
+            if (pagerNavigationRequest == request && currentTagId == selectedTagId &&
+                currentCategoryIds == categoryIds && canSelectTagNow == canSelectTag
+            ) {
+                // A gesture can interrupt a tab animation and report its own settled page.
+                pagerCategoryIds = categoryIds
+                pagerTagId = selectedTagId
+                wasPagerInteractive = canSelectTag
                 isSynchronizingPager = false
             }
         }
     }
-    LaunchedEffect(pagerState, viewModel) {
+    LaunchedEffect(pagerState) {
         snapshotFlow {
-            // Ignore intermediate pages while a tab selection is animating.
+            // A new shared selection must be applied before this pager can report another swipe.
             if (
-                isSynchronizingPager || requestedTagId != null ||
+                !canSelectTagNow || !wasPagerInteractive ||
+                isSynchronizingPager || pagerTagId != currentTagId ||
                 pagerState.isScrollInProgress || pagerCategoryIds != currentCategoryIds
             ) {
                 null
@@ -144,7 +144,7 @@ fun NewsRouteScreen(
                 currentCategoryIds.getOrNull(pagerState.settledPage)
             }
         }.filterNotNull().collect { tagId ->
-            if (viewModel.uiState.value.selectedTagId != tagId) viewModel.selectTag(tagId)
+            if (tagId != currentTagId) selectTag(tagId)
         }
     }
 
@@ -156,8 +156,8 @@ fun NewsRouteScreen(
                 .sorted()
         }
     }
-    val collectedIds = remember(visitedTagIds, activeTagId, collectionPageIndices, categoryIds) {
-        (visitedTagIds + activeTagId + collectionPageIndices.mapNotNull { categoryIds.getOrNull(it) })
+    val collectedIds = remember(visitedTagIds, selectedTagId, collectionPageIndices, categoryIds) {
+        (visitedTagIds + selectedTagId + collectionPageIndices.mapNotNull { categoryIds.getOrNull(it) })
             .distinct()
             .filter { it in categoryIds }
     }
@@ -170,8 +170,9 @@ fun NewsRouteScreen(
     NewsScreen(
         categories = categories,
         pagerState = pagerState,
+        userScrollEnabled = canSelectTag && wasPagerInteractive && pagerCategoryIds == categoryIds,
         onManageTags = tagEditor::open,
-        onSelectCategory = { category -> onSelectTag(category.id) },
+        onSelectCategory = { category -> onTabClick(category.id) },
         pageContent = { category ->
             NewsCategoryPage(
                 tagId = category.id,
@@ -194,7 +195,7 @@ fun NewsRouteScreen(
     if (presentation.interactive && presentation.listVisible) NewsTagEditorHost(
         tagEditor = tagEditor,
         onRefresh = viewModel::getTagInfos,
-        onSelectTag = onSelectTag,
+        onSelectTag = onTabClick,
     )
 }
 

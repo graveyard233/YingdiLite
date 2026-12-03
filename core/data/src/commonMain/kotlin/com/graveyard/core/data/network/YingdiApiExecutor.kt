@@ -25,7 +25,8 @@ internal class YingdiApiExecutor(
         expectedArrayField: String? = null,
         allowNullArray: Boolean = false,
         expectedUserId: Long? = null,
-    ): T = post(path, form, serializer<T>(), expectedArrayField, allowNullArray, expectedUserId)
+        nullBodyFallback: T? = null,
+    ): T = post(path, form, serializer<T>(), expectedArrayField, allowNullArray, expectedUserId, nullBodyFallback)
 
     suspend fun <T> post(
         path: String,
@@ -34,8 +35,9 @@ internal class YingdiApiExecutor(
         expectedArrayField: String? = null,
         allowNullArray: Boolean = false,
         expectedUserId: Long? = null,
+        nullBodyFallback: T? = null,
     ): T = withRefreshedToken(expectedUserId) { token ->
-        send(path, form, token, serializer, expectedArrayField, allowNullArray)
+        send(path, form, token, serializer, expectedArrayField, allowNullArray, nullBodyFallback)
     }
 
     /** token 过期（业务错误 200002）时刷新一次并重放；其余错误原样抛出，重放失败也不再刷新。 */
@@ -73,9 +75,10 @@ internal class YingdiApiExecutor(
         serializer: KSerializer<T>,
         expectedArrayField: String?,
         allowNullArray: Boolean,
+        nullBodyFallback: T?,
     ): T = client.post(YINGDI_API_BASE_URL + path) {
         setBody(form.withLoginToken(token))
-    }.decodeYingdiResponse(json, serializer, expectedArrayField, allowNullArray)
+    }.decodeYingdiResponse(json, serializer, expectedArrayField, allowNullArray, nullBodyFallback)
 
     /** 无响应体接口（例如收藏/取消收藏），成功时只校验状态。 */
     suspend fun postNoContent(path: String, form: YingdiSignedForm, expectedUserId: Long? = null): Unit =

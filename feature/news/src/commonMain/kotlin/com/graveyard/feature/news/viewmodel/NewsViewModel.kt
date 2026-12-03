@@ -9,7 +9,6 @@ import com.graveyard.core.data.local.preferences.UserSettings
 import com.graveyard.core.data.repository.NewsRepository
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.news.NewsArticle
-import com.graveyard.core.model.news.TagInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -34,14 +33,6 @@ class NewsViewModel(
     val uiState: StateFlow<NewsUiState> = mutableUiState.asStateFlow()
     internal val tagEditor = NewsTagEditor(userSettings, repository, viewModelScope)
 
-    // 直接展示用户订阅标签；设置层负责合法性校验和默认值回退，同步缓存避免首帧空白。
-    val categories: StateFlow<List<TagInfo>> = userSettings.userTagList
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = userSettings.getUserTagList(),
-        )
-
     val readPostIds: StateFlow<Set<String>> = userSettings.readPostIds.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -65,15 +56,10 @@ class NewsViewModel(
         mutableUiState.update { state ->
             state.copy(bannersByTag = state.bannersByTag.filterKeys { it in retainedIds })
         }
-        selectTag(mutableUiState.value.selectedTagId?.takeIf { it in retainedIds } ?: tagIds.first())
     }
 
     @MainThread
-    fun selectTag(tagId: Int) {
-        if (mutableUiState.value.selectedTagId != tagId) {
-            mutableUiState.update { it.copy(selectedTagId = tagId) }
-        }
-        newsFor(tagId)
+    fun loadBannersIfNeeded(tagId: Int) {
         if (tagId !in mutableUiState.value.bannersByTag) {
             reloadBanners(tagId)
         }

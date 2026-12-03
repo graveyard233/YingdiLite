@@ -33,6 +33,7 @@ internal suspend fun <T> HttpResponse.decodeYingdiResponse(
     serializer: KSerializer<T>,
     expectedArrayField: String? = null,
     allowNullArray: Boolean = false,
+    nullBodyFallback: T? = null,
 ): T {
     val body = bodyAsText()
     currentCoroutineContext().ensureActive()
@@ -52,6 +53,7 @@ internal suspend fun <T> HttpResponse.decodeYingdiResponse(
             )
         }
         if (!status.isSuccess()) throw DataException(DataError.Http(status.value))
+        currentCoroutineContext().ensureActive()
         when (payload) {
             is JsonObject -> if (expectedArrayField != null) {
                 val field = payload[expectedArrayField]
@@ -60,9 +62,9 @@ internal suspend fun <T> HttpResponse.decodeYingdiResponse(
                 }
             }
             is JsonArray -> if (expectedArrayField != null) throw DataException(DataError.Parsing)
+            JsonNull -> return@withContext nullBodyFallback ?: throw DataException(DataError.Parsing)
             else -> throw DataException(DataError.Parsing)
         }
-        currentCoroutineContext().ensureActive()
         json.decodeFromJsonElement(serializer, payload)
     }
 }

@@ -8,6 +8,8 @@ import com.graveyard.core.data.network.model.ArticleContentResponse
 import com.graveyard.core.data.network.model.CommentGroup
 import com.graveyard.core.data.network.model.CommentListResponse
 import com.graveyard.core.data.network.model.CommentReply
+import com.graveyard.core.data.network.model.CommunityPostListResponse
+import com.graveyard.core.data.network.model.CommunityTopPostListResponse
 import com.graveyard.core.data.network.model.HearthstoneCardResponse
 import com.graveyard.core.data.network.model.HearthstoneDeckResponse
 import com.graveyard.core.data.network.model.NewsListResponse
@@ -306,5 +308,40 @@ internal class YingdiNetData(
             throw DataException(DataError.Parsing)
         }
         return result
+    }
+
+    /** @param tagId 板块标签 id，例如炉石传说是 `17`。 */
+    override suspend fun getCommunityTopPostList(tagId: Int): CommunityTopPostListResponse {
+        return requests.post(
+            "/web/bbs/top-post-list",
+            YingdiSignedForm.of("tag_id" to tagId.toString()),
+            expectedArrayField = "posts",
+            allowNullArray = true,
+        )
+    }
+
+    /**
+     * 板块帖子列表（页码分页）：`POST /web/bbs/post-list`。
+     *
+     * @param order 排序方式，只接受 `hot`（按热度）或 `created`（按发布时间）。
+     */
+    override suspend fun getCommunityPostList(
+        page: Int,
+        size: Int,
+        tagId: Int,
+        order: String,
+    ): CommunityPostListResponse {
+        return requests.post(
+            "/web/bbs/post-list",
+            YingdiSignedForm.of(
+                "order" to order,
+                "page" to page.toString(),
+                "size" to size.toString(),
+                "tag_id" to tagId.toString(),
+            ),
+            expectedArrayField = "posts",
+            allowNullArray = true,
+            nullBodyFallback = CommunityPostListResponse(posts = emptyList()),
+        )
     }
 }

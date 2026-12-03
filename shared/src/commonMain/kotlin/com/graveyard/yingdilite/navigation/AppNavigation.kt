@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -59,8 +60,10 @@ import com.graveyard.core.designsystem.navigation.auth.AuthRequest
 import com.graveyard.core.designsystem.navigation.auth.AuthRequiredDialog
 import com.graveyard.core.designsystem.navigation.auth.rememberAuthFlowState
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.local.preferences.UserSettings
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.model.card.Game
+import com.graveyard.core.model.news.TagInfo
 import com.graveyard.feature.cards.navigation.CardDetailRoute
 import com.graveyard.feature.cards.navigation.CardsChildRoute
 import com.graveyard.feature.cards.navigation.CardsRoute
@@ -72,7 +75,7 @@ import com.graveyard.feature.cards.ui.deckDetail.screen.DeckDetailRouteScreen
 import com.graveyard.feature.community.navigation.CommunityChildRoute
 import com.graveyard.feature.community.navigation.CommunityRoute
 import com.graveyard.feature.community.ui.CommunityChildScreen
-import com.graveyard.feature.community.ui.CommunityScreen
+import com.graveyard.feature.community.ui.CommunityRouteScreen
 import com.graveyard.feature.mine.navigation.MineLoginRoute
 import com.graveyard.feature.mine.navigation.MineAgreementRoute
 import com.graveyard.feature.mine.navigation.MineRoute
@@ -199,6 +202,16 @@ fun AppNavigation(
     val adaptiveInfo = currentWindowAdaptiveInfo()
     val layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(adaptiveInfo)
     val navigator = remember(navigationState) { Navigator(navigationState) }
+    val userSettings = koinInject<UserSettings>()
+    var contentTags by remember(userSettings) { mutableStateOf(userSettings.getUserTagList()) }
+    var savedContentTagId by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(userSettings) {
+        userSettings.userTagList.collect { tags ->
+            contentTags = tags
+            // Validate restored IDs against the settings emission, which may arrive after the initial cache.
+            if (tags.none { it.id == savedContentTagId }) savedContentTagId = tags.first().id
+        }
+    }
     val authRepository = koinInject<AuthRepository>()
     val authState by authRepository.state.collectAsState()
     val stacks = navigationState.subStacks.mapValues { it.value.toList() }
@@ -266,6 +279,9 @@ fun AppNavigation(
                 // 按场景和条目集合共同判断，保留宽屏下多个 pane 同时交互的能力。
                 val interactive = LocalSceneInteractive.current && key in currentTargetPresentation.interactiveEntryKeys &&
                     authFlow.snapshot.prompt == null
+                val tags = contentTags
+                val selectedTagId = savedContentTagId?.takeIf { id -> tags.any { it.id == id } }
+                    ?: tags.first().id
                 AppNavEntry(
                     key = key,
                     darkTheme = darkTheme,
@@ -275,6 +291,17 @@ fun AppNavigation(
                     authState = authState,
                     authFlow = authFlow,
                     interactive = interactive,
+                    contentTags = tags,
+                    selectedContentTagId = selectedTagId,
+                    onSelectContentTag = { tagId ->
+                        if (interactive && navigationState.currentTopLevelKey == ownerTabKey &&
+                            key in navigationState.currentSubStack &&
+                            key in currentTargetPresentation.interactiveEntryKeys &&
+                            authFlow.snapshot.prompt == null && contentTags.any { it.id == tagId }
+                        ) {
+                            savedContentTagId = tagId
+                        }
+                    },
                     canInteractNow = {
                         key in navigationState.currentSubStack && key in currentTargetPresentation.interactiveEntryKeys &&
                             authFlow.snapshot.prompt == null
@@ -496,6 +523,9 @@ private fun AppNavEntry(
     authState: AuthState,
     authFlow: AuthFlowState,
     interactive: Boolean,
+    contentTags: List<TagInfo>,
+    selectedContentTagId: Int,
+    onSelectContentTag: (Int) -> Unit,
     canInteractNow: () -> Boolean,
     onRequireLogin: (AuthContinuation, String) -> Unit,
     onShowMessage: suspend (String) -> Unit,
@@ -507,6 +537,9 @@ private fun AppNavEntry(
             LocalNewsPresentation provides LocalNewsPresentation.current.copy(interactive = interactive),
         ) {
             NewsRouteScreen(
+                categories = contentTags,
+                selectedTagId = selectedContentTagId,
+                onSelectTag = onSelectContentTag,
                 onShowMessage = onShowMessage,
                 onArticleClick = { articleId, articleTitle, replyNum, likeNum ->
                     if (interactive) navigator.selectArticle(articleId, articleTitle, replyNum, likeNum)
@@ -590,9 +623,11 @@ private fun AppNavEntry(
             },
             resolveOriginalUrl = ::yingdiOriginalImageUrl,
         )
-        CommunityRoute -> CommunityScreen {
-            if (interactive) navigator.navigate(CommunityChildRoute)
-        }
+        CommunityRoute -> CommunityRouteScreen(
+            categories = contentTags,
+            selectedTagId = selectedContentTagId,
+            onOpenChild = { if (interactive) navigator.navigate(CommunityChildRoute) },
+        )
         // 单页返回还需核对当前路由，避免连续点击在重组前弹出其他页面；卡片子页同理。
         CommunityChildRoute -> CommunityChildScreen(
             onBack = { if (interactive && navigator.state.currentKey == key) navigator.goBack() },

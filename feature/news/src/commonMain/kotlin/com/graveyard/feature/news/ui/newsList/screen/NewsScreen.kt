@@ -69,6 +69,7 @@ fun NewsScreen(
     onSelectCategory: (TagInfo) -> Unit,
     pageContent: @Composable (TagInfo) -> Unit,
     modifier: Modifier = Modifier,
+    userScrollEnabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val selectedTabIndex = if (categories.isEmpty()) {
@@ -129,6 +130,7 @@ fun NewsScreen(
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = userScrollEnabled,
                 // A previous layout/prefetch may briefly retain an index after tags change.
                 // String keys cannot collide with the valid tags' Int IDs.
                 key = { page -> categories.getOrNull(page)?.id ?: "news-page-$page" },

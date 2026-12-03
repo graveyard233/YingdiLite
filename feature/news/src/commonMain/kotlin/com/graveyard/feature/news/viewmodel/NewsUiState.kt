@@ -4,7 +4,6 @@ import com.graveyard.core.data.result.DataError
 import com.graveyard.core.model.news.NewsBanner
 
 data class NewsUiState(
-    val selectedTagId: Int? = null,
     val bannersByTag: Map<Int, BannerUiState> = emptyMap(),
 )
 
