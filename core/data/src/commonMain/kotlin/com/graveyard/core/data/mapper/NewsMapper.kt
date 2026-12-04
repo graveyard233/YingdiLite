@@ -6,10 +6,15 @@ import com.graveyard.core.data.network.model.NewsListItem
 import com.graveyard.core.model.news.NewsArticle
 import com.graveyard.core.model.news.NewsAuthor
 import com.graveyard.core.model.news.NewsBanner
+import io.ktor.http.URLBuilder
+import io.ktor.http.URLProtocol
+import io.ktor.http.takeFrom
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
 private val embeddedJson = Json { ignoreUnknownKeys = true }
+
+private const val IYINGDI_BANNER_HOST = "www.iyingdi.com"
 
 /** Parses the API's embedded `tag_json`; malformed payloads degrade to an empty list. */
 private fun parseTagLabels(raw: String): List<String> {
@@ -55,3 +60,16 @@ internal fun BannerItem.toNewsBanner(): NewsBanner = NewsBanner(
     url = url,
     title = title,
 )
+
+/**
+ * banner 只有跳转到官网（https + `www.iyingdi.com`）时才展示；
+ * `wanxiu://` 之类的 App 内 scheme、第三方外链和脏数据一律丢弃。
+ */
+internal fun BannerItem.toNewsBannerOrNull(): NewsBanner? =
+    takeIf { it.url.isIyingdiBannerUrl() }?.toNewsBanner()
+
+private fun String.isIyingdiBannerUrl(): Boolean = runCatching {
+    val url = URLBuilder().takeFrom(trim()).build()
+    url.protocolOrNull == URLProtocol.HTTPS &&
+        url.host.equals(IYINGDI_BANNER_HOST, ignoreCase = true)
+}.getOrDefault(false)

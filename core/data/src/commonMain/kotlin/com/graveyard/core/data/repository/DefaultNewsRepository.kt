@@ -5,7 +5,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import com.graveyard.core.data.local.preferences.requireValidTagInfos
 import com.graveyard.core.data.mapper.toArticleComment
-import com.graveyard.core.data.mapper.toNewsBanner
+import com.graveyard.core.data.mapper.toNewsBannerOrNull
 import com.graveyard.core.data.mapper.toTagInfo
 import com.graveyard.core.data.network.YingdiData
 import com.graveyard.core.data.network.networkData.YingdiCommentImageRemoteData
@@ -44,7 +44,7 @@ internal class DefaultNewsRepository(
     override suspend fun getBanners(tagId: Int): DataResult<List<NewsBanner>> {
         return try {
             val response = remoteDataSource.getBannerList(tagId)
-            DataResult.Success(response.topContent.map { it.toNewsBanner() })
+            DataResult.Success(response.topContent.mapNotNull { it.toNewsBannerOrNull() })
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {

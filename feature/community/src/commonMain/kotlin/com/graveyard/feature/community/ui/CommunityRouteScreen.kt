@@ -2,7 +2,19 @@ package com.graveyard.feature.community.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import com.graveyard.core.designsystem.component.rememberCategoryPager
+import com.graveyard.core.model.community.CommunityPost
+import com.graveyard.core.model.community.CommunityPostOrder
 import com.graveyard.core.model.news.TagInfo
 import com.graveyard.feature.community.viewmodel.CommunityViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -11,13 +23,65 @@ import org.koin.compose.viewmodel.koinViewModel
 fun CommunityRouteScreen(
     categories: List<TagInfo>,
     selectedTagId: Int,
-    onOpenChild: () -> Unit,
+    onSelectTag: (Int) -> Unit,
+    interactive: Boolean,
 ) {
     val viewModel = koinViewModel<CommunityViewModel>()
+    val uiState by viewModel.uiState.collectAsState()
     val tagIds = remember(categories) { categories.map { it.id } }
+    val pager = rememberCategoryPager(tagIds, selectedTagId, interactive, onSelectTag)
+    val stateHolder = rememberSaveableStateHolder()
+    var visited by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+
     LaunchedEffect(viewModel, tagIds, selectedTagId) {
         viewModel.updateCategories(tagIds, selectedTagId)
+        for (removed in visited - tagIds.toSet()) {
+            CommunityPostOrder.entries.forEach { stateHolder.removeState(listKey(removed, it)) }
+        }
+        visited = (visited + selectedTagId).distinct().filter { it in tagIds }
     }
 
-    CommunityScreen(onOpenChild = onOpenChild)
+    // Keep an active presenter for visited pages, including while another tab is visible.
+    val presenters = mutableMapOf<Int, CommunityPostPresenter>()
+    for (tagId in (visited + selectedTagId).distinct()) {
+        val tag = uiState.tags[tagId] ?: continue
+        if (tagId !in tagIds) continue
+        presenters[tagId] = key(tagId, tag.order) {
+            val flow = remember(viewModel) { viewModel.postsFor(tagId) }
+            val items = flow.collectAsLazyPagingItems()
+            remember(items) { CommunityPostPresenter(items) }
+        }
+    }
+
+    CommunityScreen(categories, pager) { tagId ->
+        LaunchedEffect(tagId) {
+            if (tagId !in visited) visited = visited + tagId
+        }
+        val tag = uiState.tags[tagId]
+        val presenter = presenters[tagId]
+        if (tag == null || presenter == null) {
+            CommunityLoading()
+        } else {
+            stateHolder.SaveableStateProvider(listKey(tagId, tag.order)) {
+                CommunityCategoryPage(
+                    tag = tag,
+                    presenter = presenter,
+                    isCurrentPage = { pager.isCurrentPage(tagId) },
+                    onRefreshTopPosts = { viewModel.refreshTopPosts(tagId) },
+                    onSelectOrder = { order ->
+                        if (pager.isCurrentPage(tagId) && order != tag.order) {
+                            stateHolder.removeState(listKey(tagId, tag.order))
+                            viewModel.selectOrder(tagId, order)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun listKey(tagId: Int, order: CommunityPostOrder) = "$tagId/${order.name}"
+
+internal class CommunityPostPresenter(val items: LazyPagingItems<CommunityPost>) {
+    var hasPresentedContent by mutableStateOf(false)
 }

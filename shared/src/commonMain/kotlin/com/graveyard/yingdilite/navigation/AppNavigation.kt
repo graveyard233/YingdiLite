@@ -626,7 +626,8 @@ private fun AppNavEntry(
         CommunityRoute -> CommunityRouteScreen(
             categories = contentTags,
             selectedTagId = selectedContentTagId,
-            onOpenChild = { if (interactive) navigator.navigate(CommunityChildRoute) },
+            onSelectTag = onSelectContentTag,
+            interactive = interactive,
         )
         // 单页返回还需核对当前路由，避免连续点击在重组前弹出其他页面；卡片子页同理。
         CommunityChildRoute -> CommunityChildScreen(

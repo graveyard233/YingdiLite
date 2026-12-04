@@ -1,0 +1,11 @@
+<resources>
+    <string name="community_pinned">Pinned posts</string>
+    <string name="community_latest">Latest</string>
+    <string name="community_hot">Hot</string>
+    <string name="community_empty">No posts yet</string>
+    <string name="community_list_error">Could not load posts</string>
+    <string name="community_refresh_error">Could not refresh posts</string>
+    <string name="community_top_error">Could not load pinned posts</string>
+    <string name="community_append_error">Could not load more posts</string>
+    <string name="community_retry">Retry</string>
+</resources>

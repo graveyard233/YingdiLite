@@ -10,7 +10,6 @@ import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostOrder
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -19,9 +18,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -56,15 +53,31 @@ internal class CommunityViewModel(
         removedSessions.forEach { it.scope.cancel() }
     }
 
-    /** The page obtains a paging flow for each tag registered by [updateCategories]. */
+    /** The presenter obtains a fresh flow when the tag's order changes. */
     @MainThread
     fun postsFor(tagId: Int): Flow<PagingData<CommunityPost>> {
-        require(tagId in uiState.value.tags) { "Unknown community tag ID: $tagId" }
-        return sessionFor(tagId).posts
+        val tag = requireNotNull(uiState.value.tags[tagId]) { "Unknown community tag ID: $tagId" }
+        val session = sessionFor(tagId)
+        session.paging?.let { return it.posts }
+        val scope = session.scope.childScope()
+        val posts = repository.getPosts(tagId, tag.order)
+            .onStart {
+                if (uiState.value.tags[tagId]?.topPosts == null) refreshTopPosts(tagId)
+            }
+            .cachedIn(scope)
+        session.paging = CommunityPostPaging(scope, posts)
+        return posts
     }
 
     @MainThread
     fun selectOrder(tagId: Int, order: CommunityPostOrder) {
+        val tag = uiState.value.tags[tagId] ?: return
+        if (tag.order == order) return
+        // Drop the previous PagingData replay before publishing the new sort order.
+        sessions[tagId]?.let { session ->
+            session.paging?.scope?.cancel()
+            session.paging = null
+        }
         updateTag(tagId) { it.copy(order = order) }
     }
 
@@ -101,16 +114,8 @@ internal class CommunityViewModel(
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     private fun sessionFor(tagId: Int): CommunityTagSession = sessions.getOrPut(tagId) {
-        val parent = viewModelScope.coroutineContext
-        val scope = CoroutineScope(parent + SupervisorJob(parent[Job]))
-        val posts = uiState
-            .mapNotNull { it.tags[tagId]?.order }
-            .distinctUntilChanged()
-            .flatMapLatest { order -> repository.getPosts(tagId = tagId, order = order) }
-            .cachedIn(scope)
-        CommunityTagSession(scope, posts)
+        CommunityTagSession(viewModelScope.childScope())
     }
 
     private fun updateTag(tagId: Int, transform: (CommunityTagUiState) -> CommunityTagUiState) {
@@ -129,5 +134,13 @@ internal class CommunityViewModel(
 
 private class CommunityTagSession(
     val scope: CoroutineScope,
+    var paging: CommunityPostPaging? = null,
+)
+
+private class CommunityPostPaging(
+    val scope: CoroutineScope,
     val posts: Flow<PagingData<CommunityPost>>,
 )
+
+private fun CoroutineScope.childScope() =
+    CoroutineScope(coroutineContext + SupervisorJob(coroutineContext[Job]))

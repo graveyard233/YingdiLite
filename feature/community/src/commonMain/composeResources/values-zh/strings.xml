@@ -1,0 +1,11 @@
+<resources>
+    <string name="community_pinned">置顶帖</string>
+    <string name="community_latest">最新</string>
+    <string name="community_hot">热门</string>
+    <string name="community_empty">暂无帖子</string>
+    <string name="community_list_error">帖子加载失败</string>
+    <string name="community_refresh_error">帖子刷新失败</string>
+    <string name="community_top_error">置顶帖加载失败</string>
+    <string name="community_append_error">更多帖子加载失败</string>
+    <string name="community_retry">重试</string>
+</resources>

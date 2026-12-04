@@ -1,30 +1,53 @@
 package com.graveyard.feature.community.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.graveyard.core.designsystem.component.CategoryPager
+import com.graveyard.core.model.news.TagInfo
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CommunityScreen(onOpenChild: () -> Unit) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text("Community")
-            Button(onClick = onOpenChild) {
-                Text("打开 Community 子页面")
-            }
+internal fun CommunityScreen(
+    categories: List<TagInfo>,
+    pager: CategoryPager,
+    pageContent: @Composable (Int) -> Unit,
+) {
+    val selectedIndex = pager.state.currentPage.coerceIn(categories.indices)
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        topBar = {
+            TopAppBar(title = {
+                PrimaryScrollableTabRow(selectedTabIndex = selectedIndex, edgePadding = 16.dp, divider = {}) {
+                    categories.forEachIndexed { index, tag ->
+                        Tab(
+                            selected = index == selectedIndex,
+                            onClick = { pager.selectTag(tag.id) },
+                            text = { Text(tag.title) },
+                        )
+                    }
+                }
+            })
+        },
+    ) { padding ->
+        HorizontalPager(
+            state = pager.state,
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            userScrollEnabled = pager.userScrollEnabled,
+            key = { index -> categories.getOrNull(index)?.id ?: "community-page-$index" },
+        ) { index ->
+            categories.getOrNull(index)?.let { pageContent(it.id) }
         }
     }
 }
