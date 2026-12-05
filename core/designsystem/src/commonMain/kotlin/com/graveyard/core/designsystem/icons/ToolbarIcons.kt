@@ -107,6 +107,21 @@ internal val logoutIcon = toolbarIcon(
     "M10 17l5-5-5-5v3H3v4h7v3z M19 3H5c-1.1 0-2 .9-2 2v3h2V5h14v14H5v-3H3v3c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z",
 )
 
+internal val playArrowIcon = toolbarIcon(
+    "PlayArrow",
+    "M8 5v14l11-7z",
+)
+
+internal val swapVertIcon = toolbarIcon(
+    "SwapVert",
+    "M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3 5 6.99h3V14h2V6.99h3L9 3z",
+)
+
+internal val arcaneDustIcon = toolbarIcon(
+    "ArcaneDust",
+    "M12 2 6.5 11 12 22l5.5-11L12 2zm0 3.84L15.08 11 12 17.16 8.92 11 12 5.84z",
+)
+
 private fun toolbarIcon(name: String, path: String): ImageVector =
     ImageVector.Builder(
         name = name,

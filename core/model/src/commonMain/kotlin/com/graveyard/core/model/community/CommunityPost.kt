@@ -23,6 +23,8 @@ data class CommunityPost(
     val likeNum: Int,
     /** `deck_info_json` 解析出的卡组摘要；无卡组或解析失败时为 null。 */
     val deck: CommunityDeckSummary?,
+    /** `vote_option_json` 解析出的 PK 投票双选项；仅 `type = 15` 且解析成功时非空。 */
+    val voteOptions: List<CommunityVoteOption> = emptyList(),
     /** App 内跳转地址，如 `wanxiu://innerlink?type=bbspost_link&id=5835893`。 */
     val url: String,
     /** 展示时间，Unix 秒。 */
@@ -60,6 +62,25 @@ enum class CommunityPostOrder(val apiValue: String) {
     Created("created"),
 }
 
+/** 话题 PK / 投票帖（`type = 15`）中的单个阵营选项。 */
+data class CommunityVoteOption(
+    val id: Long,
+    val faction: Int,
+    val content: String,
+    val voteCount: Int,
+)
+
+/** 卡组稀有度张数统计，由 `deck_info_json.rarityInfo` 二次解析而来。 */
+data class CommunityDeckRarityCounts(
+    val legendary: Int = 0,
+    val epic: Int = 0,
+    val rare: Int = 0,
+    val common: Int = 0,
+) {
+    val hasAny: Boolean
+        get() = legendary > 0 || epic > 0 || rare > 0 || common > 0
+}
+
 /** 从帖子 `deck_info_json` 解析出的卡组摘要，供列表卡片展示和跳转卡组详情。 */
 data class CommunityDeckSummary(
     val id: Long,
@@ -75,6 +96,8 @@ data class CommunityDeckSummary(
     val price: Int?,
     /** 金币造价；缺失或非法时为 null。 */
     val goldPrice: Int?,
+    /** 传说/史诗/稀有/普通张数分布；缺失或解析失败时全为 0。 */
+    val rarityCounts: CommunityDeckRarityCounts = CommunityDeckRarityCounts(),
     /** 卡组整图。 */
     val deckImg: String,
     /** 代表卡缩略图。 */

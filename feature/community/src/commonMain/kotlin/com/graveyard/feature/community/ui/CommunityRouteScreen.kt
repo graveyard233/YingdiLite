@@ -1,5 +1,6 @@
 package com.graveyard.feature.community.ui
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -7,17 +8,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.designsystem.component.rememberCategoryPager
+import com.graveyard.core.designsystem.platform.plainTextClipEntry
 import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostOrder
 import com.graveyard.core.model.news.TagInfo
 import com.graveyard.feature.community.viewmodel.CommunityViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import yingdilite.feature.community.generated.resources.Res
+import yingdilite.feature.community.generated.resources.community_deck_copied
+import yingdilite.feature.community.generated.resources.community_deck_copy_failed
 
 @Composable
 fun CommunityRouteScreen(
@@ -32,6 +42,28 @@ fun CommunityRouteScreen(
     val pager = rememberCategoryPager(tagIds, selectedTagId, interactive, onSelectTag)
     val stateHolder = rememberSaveableStateHolder()
     var visited by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+
+    val clipboard = LocalClipboard.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val deckCopiedMessage = stringResource(Res.string.community_deck_copied)
+    val deckCopyFailedMessage = stringResource(Res.string.community_deck_copy_failed)
+
+    fun copyDeckCode(code: String) {
+        if (!interactive || code.isBlank()) return
+        coroutineScope.launch {
+            val message = try {
+                clipboard.setClipEntry(plainTextClipEntry(code))
+                deckCopiedMessage
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                deckCopyFailedMessage
+            }
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 
     LaunchedEffect(viewModel, tagIds, selectedTagId) {
         viewModel.updateCategories(tagIds, selectedTagId)
@@ -53,7 +85,11 @@ fun CommunityRouteScreen(
         }
     }
 
-    CommunityScreen(categories, pager) { tagId ->
+    CommunityScreen(
+        categories = categories,
+        pager = pager,
+        snackbarHostState = snackbarHostState,
+    ) { tagId ->
         LaunchedEffect(tagId) {
             if (tagId !in visited) visited = visited + tagId
         }
@@ -74,6 +110,7 @@ fun CommunityRouteScreen(
                             viewModel.selectOrder(tagId, order)
                         }
                     },
+                    onCopyDeckCode = ::copyDeckCode,
                 )
             }
         }

@@ -2,44 +2,44 @@ package com.graveyard.feature.community.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.itemKey
 import com.graveyard.core.designsystem.component.CommonList
+import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostOrder
+import com.graveyard.core.model.community.CommunityTopPost
+import com.graveyard.feature.community.ui.component.CommunityEmptyState
+import com.graveyard.feature.community.ui.component.CommunityErrorState
+import com.graveyard.feature.community.ui.component.CommunityOrderBar
+import com.graveyard.feature.community.ui.component.CommunityPagingFooter
+import com.graveyard.feature.community.ui.component.CommunityPinnedErrorCard
+import com.graveyard.feature.community.ui.component.CommunityPinnedSection
+import com.graveyard.feature.community.ui.component.CommunityPostCard
+import com.graveyard.feature.community.ui.component.CommunityRefreshFailureBar
+import com.graveyard.feature.community.ui.component.CommunitySkeletonScreen
+import com.graveyard.feature.community.ui.component.communityErrorMessage
 import com.graveyard.feature.community.viewmodel.CommunityContentState
 import com.graveyard.feature.community.viewmodel.CommunityTagUiState
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
-import yingdilite.feature.community.generated.resources.community_append_error
-import yingdilite.feature.community.generated.resources.community_empty
-import yingdilite.feature.community.generated.resources.community_hot
-import yingdilite.feature.community.generated.resources.community_latest
 import yingdilite.feature.community.generated.resources.community_list_error
-import yingdilite.feature.community.generated.resources.community_pinned
 import yingdilite.feature.community.generated.resources.community_refresh_error
-import yingdilite.feature.community.generated.resources.community_retry
-import yingdilite.feature.community.generated.resources.community_top_error
+import kotlin.time.Clock
 
 @Composable
 internal fun CommunityCategoryPage(
@@ -48,122 +48,145 @@ internal fun CommunityCategoryPage(
     isCurrentPage: () -> Boolean,
     onRefreshTopPosts: () -> Unit,
     onSelectOrder: (CommunityPostOrder) -> Unit,
+    onCopyDeckCode: (String) -> Unit,
+    onPostClick: (CommunityPost) -> Unit = {},
+    onTopPostClick: (CommunityTopPost) -> Unit = {},
 ) {
     val posts = presenter.items
     val refresh = posts.loadState.refresh
     val listState = rememberLazyListState()
     val retryPosts: () -> Unit = { if (isCurrentPage()) posts.retry() }
+
     when (tag.contentState(refresh, presenter.hasPresentedContent)) {
         CommunityContentState.Loading -> {
             CommunityLoading()
             return
         }
         CommunityContentState.ListError -> {
+            val errorMessage = (refresh as? LoadState.Error)?.error?.communityErrorMessage()
+                ?: stringResource(Res.string.community_list_error)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                RetryNotice(Res.string.community_list_error, retryPosts)
+                CommunityErrorState(
+                    title = stringResource(Res.string.community_list_error),
+                    message = errorMessage,
+                    onRetry = {
+                        if (isCurrentPage()) {
+                            if (tag.topPosts?.error != null) onRefreshTopPosts()
+                            posts.retry()
+                        }
+                    },
+                )
             }
             return
         }
         CommunityContentState.Content -> SideEffect { presenter.hasPresentedContent = true }
     }
 
+    val nowEpochSeconds = Clock.System.now().epochSeconds
     val top = tag.topPosts
-    CommonList(
-        state = listState,
-        isRefreshing = refresh is LoadState.Loading || top?.isLoading == true,
-        onRefresh = {
-            if (isCurrentPage() && posts.loadState.refresh !is LoadState.Loading) {
-                onRefreshTopPosts()
-                posts.refresh()
-            }
-        },
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        header = {
-            if (!top?.items.isNullOrEmpty()) {
-                item(key = "pinned-heading") {
-                    Text(stringResource(Res.string.community_pinned), style = MaterialTheme.typography.labelLarge)
+    val refreshError = (refresh as? LoadState.Error)?.error
+    var refreshErrorDismissed by remember(refreshError) { mutableStateOf(false) }
+    var pinnedExpanded by rememberSaveable { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (refreshError != null && !refreshErrorDismissed) {
+            CommunityRefreshFailureBar(
+                message = stringResource(Res.string.community_refresh_error),
+                onRetry = retryPosts,
+                onDismiss = { refreshErrorDismissed = true },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+            )
+        }
+
+        CommonList(
+            state = listState,
+            isRefreshing = refresh is LoadState.Loading || top?.isLoading == true,
+            onRefresh = {
+                if (isCurrentPage() && posts.loadState.refresh !is LoadState.Loading) {
+                    onRefreshTopPosts()
+                    posts.refresh()
                 }
-            }
-            items(top?.items.orEmpty(), key = { "pinned-${it.id}" }) { post ->
-                CommunityPostTitleRow(post.title)
-            }
-            if (top?.error != null) {
-                item(key = "pinned-error") {
-                    RetryNotice(Res.string.community_top_error) {
-                        if (isCurrentPage()) onRefreshTopPosts()
+            },
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            header = {
+                val pinnedItems = top?.items.orEmpty()
+                if (pinnedItems.isNotEmpty()) {
+                    item(key = "pinned-section", contentType = "pinned") {
+                        CommunityPinnedSection(
+                            posts = pinnedItems,
+                            expanded = pinnedExpanded,
+                            onToggleExpand = {
+                                if (isCurrentPage()) pinnedExpanded = !pinnedExpanded
+                            },
+                            onPostClick = { topPost ->
+                                if (isCurrentPage()) onTopPostClick(topPost)
+                            },
+                        )
                     }
                 }
-            }
-            item(key = "order") { OrderSelector(tag.order, onSelectOrder) }
-            if (refresh is LoadState.Error) {
-                item(key = "refresh-error") { RetryNotice(Res.string.community_refresh_error, retryPosts) }
-            }
-        },
-        content = {
-            if (posts.itemCount == 0 && refresh is LoadState.NotLoading) {
-                item(key = "empty") { Text(stringResource(Res.string.community_empty)) }
-            }
-            items(count = posts.itemCount, key = posts.itemKey { "post-${it.id}" }) { index ->
-                posts[index]?.let { CommunityPostTitleRow(it.title) }
-            }
-        },
-        footer = {
-            if (refresh is LoadState.NotLoading) {
-                when (posts.loadState.append) {
-                    LoadState.Loading -> item(key = "append") {
-                        Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
+                if (top?.error != null) {
+                    item(key = "pinned-error", contentType = "pinned-error") {
+                        CommunityPinnedErrorCard(
+                            onRetry = { if (isCurrentPage()) onRefreshTopPosts() },
+                        )
+                    }
+                }
+                item(key = "order", contentType = "order") {
+                    CommunityOrderBar(
+                        order = tag.order,
+                        onSelectOrder = onSelectOrder,
+                    )
+                }
+            },
+            content = {
+                if (posts.itemCount == 0 && refresh is LoadState.NotLoading) {
+                    item(key = "empty", contentType = "status") {
+                        CommunityEmptyState()
+                    }
+                }
+                items(
+                    count = posts.itemCount,
+                    key = posts.itemKey { "post-${it.id}" },
+                    contentType = { index ->
+                        val item = posts.peek(index)
+                        when {
+                            item == null -> "post-placeholder"
+                            item.rawType == 12 || item.rawType == 13 -> "post-article-banner"
+                            item.deck != null -> "post-deck"
+                            else -> "post-standard"
                         }
+                    },
+                ) { index ->
+                    posts[index]?.let { post ->
+                        CommunityPostCard(
+                            post = post,
+                            nowEpochSeconds = nowEpochSeconds,
+                            onClick = { if (isCurrentPage()) onPostClick(post) },
+                            onCopyDeckCode = { code ->
+                                if (isCurrentPage()) onCopyDeckCode(code)
+                            },
+                            modifier = Modifier.animateItem(),
+                        )
                     }
-                    is LoadState.Error -> item(key = "append") {
-                        RetryNotice(Res.string.community_append_error, retryPosts)
-                    }
-                    is LoadState.NotLoading -> Unit
                 }
-            }
-        },
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun OrderSelector(order: CommunityPostOrder, onSelect: (CommunityPostOrder) -> Unit) {
-    SingleChoiceSegmentedButtonRow {
-        SegmentedButton(
-            selected = order == CommunityPostOrder.Created,
-            onClick = { onSelect(CommunityPostOrder.Created) },
-            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-        ) { Text(stringResource(Res.string.community_latest)) }
-        SegmentedButton(
-            selected = order == CommunityPostOrder.Hot,
-            onClick = { onSelect(CommunityPostOrder.Hot) },
-            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-        ) { Text(stringResource(Res.string.community_hot)) }
-    }
-}
-
-@Composable
-private fun CommunityPostTitleRow(title: String) {
-    Text(
-        text = title,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        style = MaterialTheme.typography.bodyLarge,
-    )
-}
-
-@Composable
-private fun RetryNotice(message: StringResource, onRetry: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(message), modifier = Modifier.weight(1f))
-        TextButton(onClick = onRetry) { Text(stringResource(Res.string.community_retry)) }
+            },
+            footer = {
+                if (posts.itemCount > 0 && refresh is LoadState.NotLoading) {
+                    item(key = "append-footer", contentType = "status") {
+                        CommunityPagingFooter(
+                            state = posts.loadState.append,
+                            onRetry = retryPosts,
+                        )
+                    }
+                }
+            },
+        )
     }
 }
 
 @Composable
 internal fun CommunityLoading() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    CommunitySkeletonScreen()
 }

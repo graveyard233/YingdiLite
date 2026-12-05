@@ -1,0 +1,1103 @@
+package com.graveyard.feature.community.ui.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import com.graveyard.core.designsystem.icons.AppIcon
+import com.graveyard.core.designsystem.theme.AppTheme
+import com.graveyard.core.model.community.CommunityDeckRarityCounts
+import com.graveyard.core.model.community.CommunityDeckSummary
+import com.graveyard.core.model.community.CommunityPost
+import com.graveyard.core.model.community.CommunityPostKind
+import com.graveyard.core.model.community.CommunityPostVote
+import com.graveyard.core.model.community.CommunityVoteOption
+import com.graveyard.core.model.news.NewsAuthor
+import org.jetbrains.compose.resources.stringResource
+import yingdilite.feature.community.generated.resources.Res
+import yingdilite.feature.community.generated.resources.community_article_badge
+import yingdilite.feature.community.generated.resources.community_author_fallback
+import yingdilite.feature.community.generated.resources.community_author_level
+import yingdilite.feature.community.generated.resources.community_deck_copy
+import yingdilite.feature.community.generated.resources.community_deck_dust
+import yingdilite.feature.community.generated.resources.community_deck_fallback_name
+import yingdilite.feature.community.generated.resources.community_more_images
+import yingdilite.feature.community.generated.resources.community_pk_option_percent
+import yingdilite.feature.community.generated.resources.community_pk_option_percent_right
+import yingdilite.feature.community.generated.resources.community_pk_total_votes
+import yingdilite.feature.community.generated.resources.community_pk_votes
+import yingdilite.feature.community.generated.resources.community_pk_vs
+import yingdilite.feature.community.generated.resources.community_qa_badge
+import yingdilite.feature.community.generated.resources.community_rarity_common
+import yingdilite.feature.community.generated.resources.community_rarity_epic
+import yingdilite.feature.community.generated.resources.community_rarity_legendary
+import yingdilite.feature.community.generated.resources.community_rarity_rare
+import yingdilite.feature.community.generated.resources.community_tag_prefix
+import yingdilite.feature.community.generated.resources.community_video_badge
+
+private const val PostTypeArticleLegacy = 12
+private const val PostTypeRichArticle = 13
+private const val PostTypeVideo = 14
+private const val PostTypePkVote = 15
+private const val PostTypeQa = 16
+
+private const val InlineQaBadgeId = "qa_badge"
+private const val MaxVisibleTags = 3
+
+private val LegendaryLight = Color(0xFFF5A623)
+private val EpicLight = Color(0xFFA855F7)
+private val RareLight = Color(0xFF2575D8)
+private val CommonLight = Color(0xFF7A828E)
+
+private val LegendaryDark = Color(0xFFF5A623)
+private val EpicDark = Color(0xFFE3B4FF)
+private val RareDark = Color(0xFF9CC8FF)
+private val CommonDark = Color(0xFF9AA1AC)
+
+private val BannerTitleLight = Color(0xFFF7F9FF)
+private val ScrimBase = Color(0xFF181C20)
+
+@Composable
+internal fun CommunityPostCard(
+    post: CommunityPost,
+    nowEpochSeconds: Long,
+    onClick: () -> Unit,
+    onCopyDeckCode: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val largeText = density.fontScale > 1.3f
+    val isArticleBanner = post.kind == CommunityPostKind.RichText ||
+        post.rawType == PostTypeArticleLegacy ||
+        post.rawType == PostTypeRichArticle
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val wideLayout = maxWidth >= 520.dp
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .clickable(onClick = onClick),
+            color = colors.surfaceContainerLow,
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CommunityAuthorHeader(
+                    author = post.author,
+                    showTime = post.showTime,
+                    nowEpochSeconds = nowEpochSeconds,
+                )
+
+                if (isArticleBanner) {
+                    CommunityArticleBanner(
+                        title = post.title,
+                        coverUrl = post.cover.ifBlank { post.imageUrls.firstOrNull().orEmpty() },
+                        wideLayout = wideLayout,
+                        largeText = largeText,
+                    )
+                } else {
+                    CommunityStandardPostBody(
+                        post = post,
+                        wideLayout = wideLayout,
+                        largeText = largeText,
+                        onCopyDeckCode = onCopyDeckCode,
+                    )
+                }
+
+                CommunityPostFooter(
+                    tags = post.tags,
+                    likeNum = post.likeNum,
+                    replyNum = post.replyNum,
+                )
+            }
+        }
+    }
+}
+
+/** 作者头部：`32dp` 头像 + 昵称 + `Lv.` 等级 + 相对发布时间（不展示 IP 属地）。 */
+@Composable
+private fun CommunityAuthorHeader(
+    author: NewsAuthor,
+    showTime: Long,
+    nowEpochSeconds: Long,
+) {
+    val colors = MaterialTheme.colorScheme
+    val displayName = author.username.trim().ifBlank {
+        stringResource(Res.string.community_author_fallback)
+    }
+    val timeText = relativeCommunityTime(showTime, nowEpochSeconds)
+
+    Row(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CommunityAvatar(
+            url = author.head,
+            username = displayName,
+            size = 32.dp,
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = displayName,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (author.level > 0) {
+                    Text(
+                        text = stringResource(Res.string.community_author_level, author.level),
+                        modifier = Modifier
+                            .background(colors.surfaceContainerHigh, MaterialTheme.shapes.extraSmall)
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (timeText != null) {
+                Text(
+                    text = timeText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * `type = 12 / 13` 社区文章纯 Banner 卡片：
+ * 封面图 + 底部暗角遮罩 + 标题 + 右下角「社区文章」胶囊标签（不展示正文摘要）。
+ */
+@Composable
+private fun CommunityArticleBanner(
+    title: String,
+    coverUrl: String,
+    wideLayout: Boolean,
+    largeText: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    val darkTheme = isSystemInDarkTheme()
+    val density = LocalDensity.current
+    val aspect = if (wideLayout) 2.1f else (16f / 9f)
+    val minBannerHeight = (156f * density.fontScale).dp
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium),
+    ) {
+        val calculatedHeight = maxOf(maxWidth / aspect, minBannerHeight)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(calculatedHeight),
+        ) {
+            CommunityImage(
+                url = coverUrl,
+                modifier = Modifier.fillMaxSize(),
+                placeholderIconSize = 28.dp,
+                iconAlignment = Alignment.TopCenter,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to ScrimBase.copy(alpha = 0.04f),
+                            0.48f to ScrimBase.copy(alpha = 0.48f),
+                            1.0f to ScrimBase.copy(alpha = 0.92f),
+                        ),
+                    )
+                    .padding(14.dp),
+                contentAlignment = Alignment.BottomStart,
+            ) {
+                val badgeBg = if (darkTheme) colors.primaryFixed else colors.primaryContainer
+                val badgeFg = if (darkTheme) colors.onPrimaryFixed else Color.White
+
+                if (largeText && !wideLayout) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ArticleTypeBadge(backgroundColor = badgeBg, contentColor = badgeFg)
+                        BannerHeadlineText(title = title, maxLines = 3)
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            BannerHeadlineText(title = title, maxLines = if (largeText) 3 else 2)
+                        }
+                        ArticleTypeBadge(backgroundColor = badgeBg, contentColor = badgeFg)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BannerHeadlineText(
+    title: String,
+    maxLines: Int,
+) {
+    if (title.isBlank()) return
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium.copy(
+            shadow = Shadow(
+                color = Color.Black.copy(alpha = 0.45f),
+                offset = Offset(0f, 1f),
+                blurRadius = 3f,
+            ),
+        ),
+        color = BannerTitleLight,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun ArticleTypeBadge(
+    backgroundColor: Color,
+    contentColor: Color,
+) {
+    Row(
+        modifier = Modifier
+            .background(backgroundColor, CircleShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = AppIcon.News.imageVector,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = contentColor,
+        )
+        Text(
+            text = stringResource(Res.string.community_article_badge),
+            style = MaterialTheme.typography.labelSmall,
+            color = contentColor,
+            maxLines = 1,
+        )
+    }
+}
+
+/** `type = 11 / 14 / 15 / 16 / 17` 卡片内容区。 */
+@Composable
+private fun CommunityStandardPostBody(
+    post: CommunityPost,
+    wideLayout: Boolean,
+    largeText: Boolean,
+    onCopyDeckCode: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val titleMaxLines = if (largeText) 3 else 2
+    val isQa = post.rawType == PostTypeQa
+    val isVideo = post.rawType == PostTypeVideo || post.videoUrl.isNotBlank()
+
+    if (post.title.isNotBlank()) {
+        if (isQa) {
+            CommunityQaTitle(
+                title = post.title,
+                maxLines = titleMaxLines,
+            )
+        } else {
+            Text(
+                text = post.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.onSurface,
+                maxLines = titleMaxLines,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+
+    if (post.summary.isNotBlank()) {
+        Text(
+            text = post.summary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+
+    when {
+        isVideo -> CommunityVideoCover(
+            coverUrl = post.cover.ifBlank { post.imageUrls.firstOrNull().orEmpty() },
+            wideLayout = wideLayout,
+        )
+        post.imageUrls.isNotEmpty() -> CommunityPostImageGrid(
+            urls = post.imageUrls,
+            wideLayout = wideLayout,
+        )
+    }
+
+    if (post.rawType == PostTypePkVote && post.voteOptions.size >= 2) {
+        CommunityPkVoteBox(
+            first = post.voteOptions[0],
+            second = post.voteOptions[1],
+        )
+    }
+
+    post.deck?.let { deck ->
+        CommunityDeckPanel(
+            deck = deck,
+            largeText = largeText,
+            onCopyCode = onCopyDeckCode,
+        )
+    }
+}
+
+@Composable
+private fun CommunityQaTitle(
+    title: String,
+    maxLines: Int,
+) {
+    val colors = MaterialTheme.colorScheme
+    val qaLabel = stringResource(Res.string.community_qa_badge)
+    val annotated = buildAnnotatedString {
+        appendInlineContent(InlineQaBadgeId, "[$qaLabel]")
+        append(" ")
+        append(title)
+    }
+    val badgeWidthEm = (qaLabel.length * 1.15f + 1.2f).em
+    val inlineContent = mapOf(
+        InlineQaBadgeId to InlineTextContent(
+            Placeholder(
+                width = badgeWidthEm,
+                height = 1.35.em,
+                placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
+            ),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(end = 2.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = qaLabel,
+                    modifier = Modifier
+                        .background(colors.tertiaryFixed, MaterialTheme.shapes.extraSmall)
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onTertiaryFixedVariant,
+                    maxLines = 1,
+                )
+            }
+        },
+    )
+    Text(
+        text = annotated,
+        inlineContent = inlineContent,
+        style = MaterialTheme.typography.titleMedium,
+        color = colors.onSurface,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** `type = 11 / 15 / 16 / 17` 配图：单张 16:9（宽屏限宽 420dp），多张取前 3 张网格并在第 3 张叠加 `+N` 遮罩。 */
+@Composable
+private fun CommunityPostImageGrid(
+    urls: List<String>,
+    wideLayout: Boolean,
+) {
+    if (urls.size == 1) {
+        CommunityImage(
+            url = urls[0],
+            modifier = Modifier
+                .then(if (wideLayout) Modifier.widthIn(max = 420.dp) else Modifier)
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(MaterialTheme.shapes.medium),
+            placeholderIconSize = 24.dp,
+        )
+    } else {
+        val visible = urls.take(3)
+        val extraCount = (urls.size - 3).coerceAtLeast(0)
+        val cellAspect = if (wideLayout) (4f / 3f) else 1f
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            visible.forEachIndexed { index, url ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(cellAspect)
+                        .clip(MaterialTheme.shapes.small),
+                ) {
+                    CommunityImage(
+                        url = url,
+                        modifier = Modifier.fillMaxSize(),
+                        placeholderIconSize = 20.dp,
+                    )
+                    if (index == 2 && extraCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.54f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.community_more_images, extraCount),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+            repeat((3 - visible.size).coerceAtLeast(0)) {
+                Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** `type = 14` 视频帖：16:9 裁切封面（宽屏限宽 460dp）+ 居中播放图标 + 右下角视频角标。 */
+@Composable
+private fun CommunityVideoCover(
+    coverUrl: String,
+    wideLayout: Boolean,
+) {
+    Box(
+        modifier = Modifier
+            .then(if (wideLayout) Modifier.widthIn(max = 460.dp) else Modifier)
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .clip(MaterialTheme.shapes.medium),
+        contentAlignment = Alignment.Center,
+    ) {
+        CommunityImage(
+            url = coverUrl,
+            modifier = Modifier.fillMaxSize(),
+            placeholderIconSize = 28.dp,
+        )
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(ScrimBase.copy(alpha = 0.70f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = AppIcon.PlayArrow.imageVector,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = Color.White,
+            )
+        }
+        Text(
+            text = stringResource(Res.string.community_video_badge),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(10.dp)
+                .background(ScrimBase.copy(alpha = 0.74f), MaterialTheme.shapes.extraSmall)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            maxLines = 1,
+        )
+    }
+}
+
+/** `type = 15` PK 投票模块：只读双色占比条 + 取整百分比 + 票数对比。 */
+@Composable
+private fun CommunityPkVoteBox(
+    first: CommunityVoteOption,
+    second: CommunityVoteOption,
+) {
+    val colors = MaterialTheme.colorScheme
+    val (firstPct, secondPct) = calculatePkPercentages(first.voteCount, second.voteCount)
+    val totalVotes = first.voteCount.coerceAtLeast(0) + second.voteCount.coerceAtLeast(0)
+    // 保底最小权重，避免极端票比（如 2 vs 78）下窄侧色条完全消失。
+    val firstWeight = firstPct.coerceAtLeast(4).toFloat()
+    val secondWeight = secondPct.coerceAtLeast(4).toFloat()
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = colors.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(
+                        Res.string.community_pk_option_percent,
+                        first.content,
+                        firstPct,
+                    ),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(Res.string.community_pk_vs),
+                    modifier = Modifier
+                        .background(colors.surfaceContainerLowest, CircleShape)
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Text(
+                        text = stringResource(
+                            Res.string.community_pk_option_percent_right,
+                            secondPct,
+                            second.content,
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.tertiary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceContainerLowest),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Box(
+                    Modifier
+                        .weight(firstWeight)
+                        .fillMaxHeight()
+                        .background(colors.primaryContainer),
+                )
+                Box(
+                    Modifier
+                        .weight(secondWeight)
+                        .fillMaxHeight()
+                        .background(colors.tertiaryContainer),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(
+                        Res.string.community_pk_votes,
+                        formatCommunityCount(first.voteCount),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(
+                        Res.string.community_pk_total_votes,
+                        formatCommunityCount(totalVotes),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(
+                        Res.string.community_pk_votes,
+                        formatCommunityCount(second.voteCount),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * `type = 17` 卡组子面板（方案 S-3A）：
+ * - 顶部：代表卡缩略图 + 卡组名 + 职业/模式/奥术之尘造价 + 右上「复制卡组」胶囊按钮（1.5x 字号下自动折行铺满）；
+ * - 底部：传说 / 史诗 / 稀有 / 普通 四色圆点张数胶囊（FlowRow 自适应换行）。
+ */
+@Composable
+private fun CommunityDeckPanel(
+    deck: CommunityDeckSummary,
+    largeText: Boolean,
+    onCopyCode: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val darkTheme = isSystemInDarkTheme()
+    val deckName = deck.name.ifBlank {
+        stringResource(Res.string.community_deck_fallback_name, deck.id)
+    }
+    val factionText = communityFactionLabel(deck.faction)
+    val copyableCode = deck.code.trim()
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = colors.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (largeText) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DeckHeaderInfoRow(
+                        deck = deck,
+                        deckName = deckName,
+                        factionText = factionText,
+                    )
+                    if (copyableCode.isNotEmpty()) {
+                        DeckCopyPillButton(
+                            onClick = { onCopyCode(copyableCode) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        DeckHeaderInfoRow(
+                            deck = deck,
+                            deckName = deckName,
+                            factionText = factionText,
+                        )
+                    }
+                    if (copyableCode.isNotEmpty()) {
+                        DeckCopyPillButton(onClick = { onCopyCode(copyableCode) })
+                    }
+                }
+            }
+
+            if (deck.rarityCounts.hasAny) {
+                HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.45f))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    RarityCountChip(
+                        dotColor = if (darkTheme) LegendaryDark else LegendaryLight,
+                        label = stringResource(
+                            Res.string.community_rarity_legendary,
+                            deck.rarityCounts.legendary,
+                        ),
+                    )
+                    RarityCountChip(
+                        dotColor = if (darkTheme) EpicDark else EpicLight,
+                        label = stringResource(
+                            Res.string.community_rarity_epic,
+                            deck.rarityCounts.epic,
+                        ),
+                    )
+                    RarityCountChip(
+                        dotColor = if (darkTheme) RareDark else RareLight,
+                        label = stringResource(
+                            Res.string.community_rarity_rare,
+                            deck.rarityCounts.rare,
+                        ),
+                    )
+                    RarityCountChip(
+                        dotColor = if (darkTheme) CommonDark else CommonLight,
+                        label = stringResource(
+                            Res.string.community_rarity_common,
+                            deck.rarityCounts.common,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeckHeaderInfoRow(
+    deck: CommunityDeckSummary,
+    deckName: String,
+    factionText: String,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CommunityImage(
+            url = deck.img,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(MaterialTheme.shapes.small),
+            placeholderIconSize = 20.dp,
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = deckName,
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (factionText.isNotBlank()) {
+                    DeckMetaBadge(text = factionText)
+                }
+                if (deck.format.isNotBlank()) {
+                    DeckMetaBadge(text = deck.format)
+                }
+                deck.price?.let { dust ->
+                    Row(
+                        modifier = Modifier
+                            .background(colors.tertiaryFixed, MaterialTheme.shapes.extraSmall)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = AppIcon.ArcaneDust.imageVector,
+                            contentDescription = null,
+                            modifier = Modifier.size(12.dp),
+                            tint = colors.onTertiaryFixedVariant,
+                        )
+                        Text(
+                            text = stringResource(
+                                Res.string.community_deck_dust,
+                                formatCommunityDust(dust),
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onTertiaryFixedVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeckMetaBadge(text: String) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = text,
+        modifier = Modifier
+            .background(colors.surfaceContainerLowest, MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = colors.onSurfaceVariant,
+        maxLines = 1,
+    )
+}
+
+@Composable
+private fun DeckCopyPillButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 34.dp),
+        shape = CircleShape,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+    ) {
+        Icon(
+            imageVector = AppIcon.ContentCopy.imageVector,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = stringResource(Res.string.community_deck_copy),
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun RarityCountChip(
+    dotColor: Color,
+    label: String,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .background(colors.surfaceContainerLowest, CircleShape)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .background(dotColor, CircleShape),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 卡片底栏：左侧 `#标签` 胶囊组（最多 3 个），右侧点火数与评论数。 */
+@Composable
+private fun CommunityPostFooter(
+    tags: List<String>,
+    likeNum: Int,
+    replyNum: Int,
+) {
+    val colors = MaterialTheme.colorScheme
+    val visibleTags = tags.take(MaxVisibleTags)
+
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (visibleTags.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                visibleTags.forEachIndexed { index, tag ->
+                    Text(
+                        text = stringResource(Res.string.community_tag_prefix, tag),
+                        modifier = Modifier
+                            .widthIn(max = 148.dp)
+                            .background(colors.surfaceContainerHigh, CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (index == 0) colors.primary else colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else {
+            Spacer(Modifier.width(1.dp))
+        }
+
+        Row(
+            modifier = Modifier.align(Alignment.CenterVertically),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MetricCounter(
+                icon = AppIcon.Fire,
+                countText = formatCommunityCount(likeNum),
+            )
+            MetricCounter(
+                icon = AppIcon.Comment,
+                countText = formatCommunityCount(replyNum),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetricCounter(
+    icon: AppIcon,
+    countText: String,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon.imageVector,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = colors.onSurfaceVariant,
+        )
+        Text(
+            text = countText,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Preview(name = "Compact 360dp", widthDp = 360, showBackground = true, locale = "zh")
+@Preview(name = "Wide 600dp", widthDp = 600, showBackground = true, locale = "zh")
+@Preview(name = "Large Font 1.5x", widthDp = 360, fontScale = 1.5f, showBackground = true, locale = "zh")
+@Composable
+private fun CommunityPostCardPreview() {
+    val now = 1_796_040_000L
+    val articlePost = CommunityPost(
+        id = 5834929L,
+        author = NewsAuthor(id = 1L, username = "营地编辑部", credits = 12_000L),
+        title = "《暗喻幻想：ReFantazio》NS2版测评 聚集人心的力量迈向王者之路",
+        summary = "由世嘉旗下ATLUS公司制作的角色扮演游戏...",
+        kind = CommunityPostKind.RichText,
+        rawType = 13,
+        imageUrls = emptyList(),
+        cover = "",
+        videoUrl = "",
+        tags = listOf("电子游戏"),
+        replyNum = 64,
+        likeNum = 215,
+        deck = null,
+        url = "wanxiu://innerlink?type=bbspost_richtext&id=5834929",
+        showTime = now - 7_200L,
+        ipHome = "浙江",
+        vote = CommunityPostVote.None,
+    )
+    val deckPost = CommunityPost(
+        id = 5812313L,
+        author = NewsAuthor(id = 2L, username = "白银之手教官", credits = 5_600L),
+        title = "研发了一套报告骑，略有强度",
+        summary = "你的解场是有限的，而我的报告源源不绝()",
+        kind = CommunityPostKind.Deck,
+        rawType = 17,
+        imageUrls = emptyList(),
+        cover = "",
+        videoUrl = "",
+        tags = listOf("套牌介绍区"),
+        replyNum = 36,
+        likeNum = 12_400,
+        deck = CommunityDeckSummary(
+            id = 100L,
+            name = "报告骑",
+            player = "白银之手教官",
+            faction = "paladin",
+            format = "狂野",
+            deckType = "hearthstone",
+            price = 10_660,
+            goldPrice = null,
+            rarityCounts = CommunityDeckRarityCounts(
+                legendary = 5,
+                epic = 6,
+                rare = 15,
+                common = 14,
+            ),
+            deckImg = "",
+            img = "",
+            imgCard = "",
+            code = "AAEBAZ8FDu0Pg8cC",
+            remark = "",
+        ),
+        url = "wanxiu://innerlink?type=bbspost_link&id=5812313",
+        showTime = now - 10_800L,
+        ipHome = "上海",
+        vote = CommunityPostVote.None,
+    )
+    AppTheme {
+        Column(
+            modifier = Modifier
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CommunityPostCard(
+                post = articlePost,
+                nowEpochSeconds = now,
+                onClick = {},
+                onCopyDeckCode = {},
+            )
+            CommunityPostCard(
+                post = deckPost,
+                nowEpochSeconds = now,
+                onClick = {},
+                onCopyDeckCode = {},
+            )
+        }
+    }
+}
