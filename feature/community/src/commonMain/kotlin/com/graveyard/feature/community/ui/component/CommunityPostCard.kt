@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import com.graveyard.core.designsystem.component.AuthorLevelBadge
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.designsystem.theme.AppTheme
 import com.graveyard.core.model.community.CommunityDeckRarityCounts
@@ -62,7 +63,6 @@ import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_article_badge
 import yingdilite.feature.community.generated.resources.community_author_fallback
-import yingdilite.feature.community.generated.resources.community_author_level
 import yingdilite.feature.community.generated.resources.community_deck_copy
 import yingdilite.feature.community.generated.resources.community_deck_dust
 import yingdilite.feature.community.generated.resources.community_deck_fallback_name
@@ -202,17 +202,7 @@ private fun CommunityAuthorHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (author.level > 0) {
-                    Text(
-                        text = stringResource(Res.string.community_author_level, author.level),
-                        modifier = Modifier
-                            .background(colors.surfaceContainerHigh, MaterialTheme.shapes.extraSmall)
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
+                AuthorLevelBadge(level = author.level)
             }
             if (timeText != null) {
                 Text(
@@ -335,12 +325,12 @@ private fun ArticleTypeBadge(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = AppIcon.News.imageVector,
-            contentDescription = null,
-            modifier = Modifier.size(14.dp),
-            tint = contentColor,
-        )
+//        Icon(
+//            imageVector = AppIcon.News.imageVector,
+//            contentDescription = null,
+//            modifier = Modifier.size(14.dp),
+//            tint = contentColor,
+//        )
         Text(
             text = stringResource(Res.string.community_article_badge),
             style = MaterialTheme.typography.labelSmall,

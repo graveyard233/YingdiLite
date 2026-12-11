@@ -9,7 +9,6 @@
     <string name="community_article_badge">社区文章</string>
     <string name="community_video_badge">视频</string>
     <string name="community_qa_badge">问答</string>
-    <string name="community_author_level">Lv.%1$d</string>
     <string name="community_author_fallback">营地用户</string>
     <string name="community_time_just_now">刚刚</string>
     <string name="community_time_minutes_ago">%1$d分钟前</string>

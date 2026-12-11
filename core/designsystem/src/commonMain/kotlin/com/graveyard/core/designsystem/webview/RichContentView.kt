@@ -24,6 +24,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.graveyard.core.designsystem.component.LevelBadgeDarkTones
+import com.graveyard.core.designsystem.component.LevelBadgeLightTones
 import com.graveyard.core.designsystem.webview.platform.NativeWebView
 import com.graveyard.core.designsystem.webview.platform.WebNavigationDecision
 import com.graveyard.core.designsystem.webview.platform.WebNavigationRequest
@@ -49,12 +51,13 @@ fun RichContentView(
     readingState: RichContentReadingState,
     modifier: Modifier = Modifier,
     theme: RichContentTheme = MaterialTheme.colorScheme.let {
+        val dark = it.surface.luminance() < 0.5f
         RichContentTheme(
             background = it.surface.css(),
             foreground = it.onSurface.css(),
             link = it.primary.css(),
-            dark = it.surface.luminance() < 0.5f,
-            roles = it.toRoleColors(),
+            dark = dark,
+            roles = it.toRoleColors() + levelBadgeRoles(dark),
         )
     },
     interaction: WebViewInteraction = WebViewInteraction.Native,
@@ -182,4 +185,16 @@ private fun ColorScheme.toRoleColors(): Map<String, String> = buildMap(48) {
     role("tertiaryFixedDim", tertiaryFixedDim)
     role("onTertiaryFixed", onTertiaryFixed)
     role("onTertiaryFixedVariant", onTertiaryFixedVariant)
+}
+
+/**
+ * 等级徽章的 7 档容器色，与原生 `AuthorLevelBadge` 共用同一份色板。
+ * 模板侧按 `--md-sys-color-level{1..7}-container` 与 `--md-sys-color-level{1..7}-on-container` 取用。
+ */
+private fun levelBadgeRoles(dark: Boolean): Map<String, String> = buildMap(14) {
+    val tones = if (dark) LevelBadgeDarkTones else LevelBadgeLightTones
+    tones.forEachIndexed { index, (container, onContainer) ->
+        put("level${index + 1}Container", container.css())
+        put("level${index + 1}OnContainer", onContainer.css())
+    }
 }

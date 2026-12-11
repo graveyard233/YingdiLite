@@ -12,6 +12,10 @@
     <string name="auth_go_to_login">Sign in</string>
     <string name="auth_cancel">Cancel</string>
 
+    <!-- Author level badge -->
+    <string name="author_level_value">Lv.%1$d</string>
+    <string name="author_level_label">Level %1$d</string>
+
     <!-- Reply editor -->
     <string name="reply_editor_to_author">Reply to %1$s</string>
     <string name="reply_editor_input_hint">Write your reply…</string>

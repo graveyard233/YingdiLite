@@ -14,7 +14,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -36,14 +35,9 @@ internal fun CommunityScreen(
         topBar = {
             Column {
                 TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = colors.surfaceContainerLowest,
-                        scrolledContainerColor = colors.surfaceContainerLowest,
-                    ),
                     title = {
                         PrimaryScrollableTabRow(
                             selectedTabIndex = selectedIndex,
-                            containerColor = colors.surfaceContainerLowest,
                             edgePadding = 16.dp,
                             divider = {},
                         ) {
@@ -57,7 +51,6 @@ internal fun CommunityScreen(
                         }
                     },
                 )
-                HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.45f))
             }
         },
     ) { padding ->

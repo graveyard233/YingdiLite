@@ -12,6 +12,10 @@
     <string name="auth_go_to_login">去登录</string>
     <string name="auth_cancel">取消</string>
 
+    <!-- 作者等级徽章 -->
+    <string name="author_level_value">Lv.%1$d</string>
+    <string name="author_level_label">等级 %1$d</string>
+
     <!-- 回复编辑器 -->
     <string name="reply_editor_to_author">回复 %1$s</string>
     <string name="reply_editor_input_hint">写下你的回复…</string>

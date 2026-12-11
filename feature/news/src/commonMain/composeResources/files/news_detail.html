@@ -146,8 +146,8 @@
       height: 24px;
       padding: 0 8px;
       border-radius: 6px;
-      background: var(--avatar-background);
-      color: var(--avatar-foreground);
+      background: var(--level-container, var(--secondary-container));
+      color: var(--level-on-container, var(--on-secondary-container));
       font-size: 12px;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
@@ -157,6 +157,42 @@
 
     #author-level[hidden] {
       display: none;
+    }
+
+    /* 等级档位色与原生 AuthorLevelBadge 共用同一份色板，由宿主注入 --md-sys-color-levelN-*。 */
+    #author-level[data-tier="1"] {
+      --level-container: var(--md-sys-color-level1-container, var(--secondary-container));
+      --level-on-container: var(--md-sys-color-level1-on-container, var(--on-secondary-container));
+    }
+
+    #author-level[data-tier="2"] {
+      --level-container: var(--md-sys-color-level2-container, var(--secondary-container));
+      --level-on-container: var(--md-sys-color-level2-on-container, var(--on-secondary-container));
+    }
+
+    #author-level[data-tier="3"] {
+      --level-container: var(--md-sys-color-level3-container, var(--secondary-container));
+      --level-on-container: var(--md-sys-color-level3-on-container, var(--on-secondary-container));
+    }
+
+    #author-level[data-tier="4"] {
+      --level-container: var(--md-sys-color-level4-container, var(--secondary-container));
+      --level-on-container: var(--md-sys-color-level4-on-container, var(--on-secondary-container));
+    }
+
+    #author-level[data-tier="5"] {
+      --level-container: var(--md-sys-color-level5-container, var(--secondary-container));
+      --level-on-container: var(--md-sys-color-level5-on-container, var(--on-secondary-container));
+    }
+
+    #author-level[data-tier="6"] {
+      --level-container: var(--md-sys-color-level6-container, var(--secondary-container));
+      --level-on-container: var(--md-sys-color-level6-on-container, var(--on-secondary-container));
+    }
+
+    #author-level[data-tier="7"] {
+      --level-container: var(--md-sys-color-level7-container, var(--secondary-container));
+      --level-on-container: var(--md-sys-color-level7-on-container, var(--on-secondary-container));
     }
 
     #content {
@@ -1844,6 +1880,17 @@
         return true;
       };
 
+      // 与原生 getLevelImg 同边界：1-5 / 6-10 / 11-15 / 16-20 / 21-30 / 31-40 / 41+。
+      const levelTier = (level) => {
+        if (level <= 5) return 1;
+        if (level <= 10) return 2;
+        if (level <= 15) return 3;
+        if (level <= 20) return 4;
+        if (level <= 30) return 5;
+        if (level <= 40) return 6;
+        return 7;
+      };
+
       const clearAuthor = () => {
         authorGeneration++;
         authorBar.hidden = true;
@@ -1858,6 +1905,7 @@
         authorName.textContent = '';
         authorLevel.textContent = '';
         authorLevel.removeAttribute('aria-label');
+        delete authorLevel.dataset.tier;
         authorLevel.hidden = true;
       };
 
@@ -1876,6 +1924,7 @@
         if (Number.isInteger(author.level) && author.level >= 1 && author.level <= 100) {
           authorLevel.textContent = `Lv. ${author.level}`;
           authorLevel.setAttribute('aria-label', `等级 ${author.level}`);
+          authorLevel.dataset.tier = String(levelTier(author.level));
           authorLevel.hidden = false;
         }
 

@@ -84,7 +84,6 @@
     <string name="article_comments_empty_message">稍后刷新再看看</string>
     <string name="article_comments_write_short">写评论</string>
     <string name="article_comment_manager">版主</string>
-    <string name="article_comment_level">Lv.%1$d</string>
     <string name="article_comment_deleted">该评论已删除或不可见</string>
     <string name="article_comment_reply_to">回复 @%1$s</string>
     <string name="article_comment_more_replies">还有%1$d条回复</string>

@@ -70,6 +70,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.graveyard.core.designsystem.component.AuthorLevelBadge
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentThread
@@ -86,7 +87,6 @@ import yingdilite.feature.news.generated.resources.article_comment_deleted
 import yingdilite.feature.news.generated.resources.article_comment_dislike
 import yingdilite.feature.news.generated.resources.article_comment_dislike_count
 import yingdilite.feature.news.generated.resources.article_comment_expand
-import yingdilite.feature.news.generated.resources.article_comment_level
 import yingdilite.feature.news.generated.resources.article_comment_like
 import yingdilite.feature.news.generated.resources.article_comment_like_count
 import yingdilite.feature.news.generated.resources.article_comment_manager
@@ -277,13 +277,8 @@ private fun CommentAuthorHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (showLevel && author.level > 0) {
-                    Text(
-                        text = stringResource(Res.string.article_comment_level, author.level),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
+                if (showLevel) {
+                    AuthorLevelBadge(level = author.level)
                 }
                 if (isManager) {
                     Text(

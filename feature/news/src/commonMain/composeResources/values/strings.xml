@@ -84,7 +84,6 @@
     <string name="article_comments_empty_message">Refresh again later</string>
     <string name="article_comments_write_short">Comment</string>
     <string name="article_comment_manager">Moderator</string>
-    <string name="article_comment_level">Lv.%1$d</string>
     <string name="article_comment_deleted">This comment was deleted or is unavailable</string>
     <string name="article_comment_reply_to">Replying to @%1$s</string>
     <string name="article_comment_more_replies">%1$d more replies</string>

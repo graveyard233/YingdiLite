@@ -9,7 +9,6 @@
     <string name="community_article_badge">Article</string>
     <string name="community_video_badge">Video</string>
     <string name="community_qa_badge">Q&amp;A</string>
-    <string name="community_author_level">Lv.%1$d</string>
     <string name="community_author_fallback">Member</string>
     <string name="community_time_just_now">Just now</string>
     <string name="community_time_minutes_ago">%1$d min ago</string>
