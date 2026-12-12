@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,11 +26,13 @@ import com.graveyard.core.model.community.CommunityPostOrder
 import com.graveyard.core.model.community.CommunityTopPost
 import com.graveyard.feature.community.ui.component.CommunityEmptyState
 import com.graveyard.feature.community.ui.component.CommunityErrorState
+import com.graveyard.feature.community.ui.component.CommunityListHorizontalPadding
 import com.graveyard.feature.community.ui.component.CommunityOrderBar
 import com.graveyard.feature.community.ui.component.CommunityPagingFooter
 import com.graveyard.feature.community.ui.component.CommunityPinnedErrorCard
 import com.graveyard.feature.community.ui.component.CommunityPinnedSection
 import com.graveyard.feature.community.ui.component.CommunityPostCard
+import com.graveyard.feature.community.ui.component.CommunityPostCardSkeleton
 import com.graveyard.feature.community.ui.component.CommunityRefreshFailureBar
 import com.graveyard.feature.community.ui.component.CommunitySkeletonScreen
 import com.graveyard.feature.community.ui.component.communityErrorMessage
@@ -57,18 +60,22 @@ internal fun CommunityCategoryPage(
     val listState = rememberLazyListState()
     val retryPosts: () -> Unit = { if (isCurrentPage()) posts.retry() }
 
-    when (tag.contentState(refresh, presenter.hasPresentedContent)) {
-        CommunityContentState.Loading -> {
-            CommunityLoading()
-            return
+    val contentState = tag.contentState(refresh, presenter.hasPresentedContent)
+    var hasShownHeader by rememberSaveable { mutableStateOf(false) }
+    val refreshError = refresh as? LoadState.Error
+    if (contentState == CommunityContentState.Content) {
+        SideEffect {
+            presenter.hasPresentedContent = true
+            hasShownHeader = true
         }
-        CommunityContentState.ListError -> {
-            val errorMessage = (refresh as? LoadState.Error)?.error?.communityErrorMessage()
-                ?: stringResource(Res.string.community_list_error)
+    } else if (!hasShownHeader) {
+        if (refreshError == null) {
+            CommunityLoading()
+        } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CommunityErrorState(
                     title = stringResource(Res.string.community_list_error),
-                    message = errorMessage,
+                    message = refreshError.error.communityErrorMessage(),
                     onRetry = {
                         if (isCurrentPage()) {
                             if (tag.topPosts?.error != null) onRefreshTopPosts()
@@ -77,30 +84,30 @@ internal fun CommunityCategoryPage(
                     },
                 )
             }
-            return
         }
-        CommunityContentState.Content -> SideEffect { presenter.hasPresentedContent = true }
+        return
     }
 
     val nowEpochSeconds = Clock.System.now().epochSeconds
     val top = tag.topPosts
-    val refreshError = (refresh as? LoadState.Error)?.error
-    var refreshErrorDismissed by remember(refreshError) { mutableStateOf(false) }
+    // 排序栏背景和底线占满列表宽度，只有内容项保留水平边距。
+    val itemModifier = Modifier.padding(horizontal = CommunityListHorizontalPadding)
+    var refreshErrorDismissed by remember(presenter, refreshError) { mutableStateOf(false) }
     var pinnedExpanded by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        if (refreshError != null && !refreshErrorDismissed) {
+        if (contentState == CommunityContentState.Content && refreshError != null && !refreshErrorDismissed) {
             CommunityRefreshFailureBar(
                 message = stringResource(Res.string.community_refresh_error),
                 onRetry = retryPosts,
                 onDismiss = { refreshErrorDismissed = true },
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+                modifier = itemModifier.padding(top = 8.dp, bottom = 2.dp),
             )
         }
 
         CommonList(
             state = listState,
-            isRefreshing = refresh is LoadState.Loading || top?.isLoading == true,
+            isRefreshing = (presenter.hasPresentedContent && refresh is LoadState.Loading) || top?.isLoading == true,
             onRefresh = {
                 if (isCurrentPage() && posts.loadState.refresh !is LoadState.Loading) {
                     onRefreshTopPosts()
@@ -108,7 +115,7 @@ internal fun CommunityCategoryPage(
                 }
             },
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             header = {
                 val pinnedItems = top?.items.orEmpty()
@@ -123,6 +130,7 @@ internal fun CommunityCategoryPage(
                             onPostClick = { topPost ->
                                 if (isCurrentPage()) onTopPostClick(topPost)
                             },
+                            modifier = itemModifier,
                         )
                     }
                 }
@@ -130,22 +138,57 @@ internal fun CommunityCategoryPage(
                     item(key = "pinned-error", contentType = "pinned-error") {
                         CommunityPinnedErrorCard(
                             onRetry = { if (isCurrentPage()) onRefreshTopPosts() },
+                            modifier = itemModifier,
                         )
                     }
                 }
-                item(key = "order", contentType = "order") {
+                stickyHeader(key = "order", contentType = "order") { orderIndex ->
+                    val isPinned by remember(listState, orderIndex) {
+                        derivedStateOf {
+                            val layout = listState.layoutInfo
+                            val header = layout.visibleItemsInfo.firstOrNull { it.index == orderIndex }
+                            header != null && header.offset <= layout.viewportStartOffset
+                        }
+                    }
                     CommunityOrderBar(
                         order = tag.order,
-                        onSelectOrder = onSelectOrder,
+                        isPinned = isPinned,
+                        onSelectOrder = { order ->
+                            if (isCurrentPage() && order != tag.order) {
+                                // 吸顶后只回到普通帖起点，顶部仍可见时保持原位。
+                                if (isPinned) {
+                                    listState.requestScrollToItem(
+                                        index = orderIndex,
+                                        scrollOffset = listState.layoutInfo.beforeContentPadding,
+                                    )
+                                }
+                                onSelectOrder(order)
+                            }
+                        },
                     )
                 }
             },
-            content = {
-                if (posts.itemCount == 0 && refresh is LoadState.NotLoading) {
+            content = contentItems@{
+                // 排序切换只替换普通帖，保持置顶区、排序控件和指示器动画连续。
+                if (contentState == CommunityContentState.Loading) {
+                    items(count = 3, contentType = { "order-loading" }) { index ->
+                        CommunityPostCardSkeleton(includeMedia = index != 1, modifier = itemModifier)
+                    }
+                } else if (contentState == CommunityContentState.ListError && refreshError != null) {
+                    item(key = "order-error", contentType = "status") {
+                        CommunityErrorState(
+                            title = stringResource(Res.string.community_list_error),
+                            message = refreshError.error.communityErrorMessage(),
+                            onRetry = retryPosts,
+                            modifier = itemModifier.fillParentMaxHeight(),
+                        )
+                    }
+                } else if (posts.itemCount == 0 && refresh is LoadState.NotLoading) {
                     item(key = "empty", contentType = "status") {
-                        CommunityEmptyState()
+                        CommunityEmptyState(modifier = itemModifier.fillParentMaxHeight())
                     }
                 }
+                if (contentState != CommunityContentState.Content) return@contentItems
                 items(
                     count = posts.itemCount,
                     key = posts.itemKey { "post-${it.id}" },
@@ -167,7 +210,7 @@ internal fun CommunityCategoryPage(
                             onCopyDeckCode = { code ->
                                 if (isCurrentPage()) onCopyDeckCode(code)
                             },
-                            modifier = Modifier.animateItem(),
+                            modifier = Modifier.animateItem().then(itemModifier),
                         )
                     }
                 }
@@ -178,6 +221,7 @@ internal fun CommunityCategoryPage(
                         CommunityPagingFooter(
                             state = posts.loadState.append,
                             onRetry = retryPosts,
+                            modifier = itemModifier,
                         )
                     }
                 }

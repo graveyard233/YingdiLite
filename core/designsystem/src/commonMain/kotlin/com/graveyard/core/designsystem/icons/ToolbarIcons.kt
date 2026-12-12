@@ -112,6 +112,12 @@ internal val playArrowIcon = toolbarIcon(
     "M8 5v14l11-7z",
 )
 
+internal val clockIcon = toolbarIcon(
+    "Clock",
+    "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20zM12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16z" +
+        "M11 6h2v5.5l3.7 2.2-1 1.7L11 12.6z",
+)
+
 internal val swapVertIcon = toolbarIcon(
     "SwapVert",
     "M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3 5 6.99h3V14h2V6.99h3L9 3z",

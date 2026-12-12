@@ -61,6 +61,7 @@ enum class AppIcon(val imageVector: ImageVector) {
     VisibilityOff(visibilityOff),
     Delete(deleteIcon),
     PlayArrow(playArrowIcon),
+    Clock(clockIcon),
     SwapVert(swapVertIcon),
     ArcaneDust(arcaneDustIcon),
 }

@@ -47,7 +47,7 @@ internal fun CommunitySkeletonScreen(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(PaddingValues(horizontal = 16.dp, vertical = 12.dp))
+            .padding(PaddingValues(horizontal = CommunityListHorizontalPadding, vertical = 12.dp))
             .clearAndSetSemantics {},
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -65,21 +65,12 @@ internal fun CommunitySkeletonScreen(modifier: Modifier = Modifier) {
                 SkeletonBar(widthFraction = 0.66f, heightDp = 14)
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Box(
-                Modifier
-                    .size(width = 64.dp, height = 16.dp)
-                    .background(colors.surfaceContainerHigh, MaterialTheme.shapes.extraSmall),
-            )
-            Box(
-                Modifier
-                    .size(width = 64.dp, height = 16.dp)
-                    .background(colors.surfaceContainerHigh, MaterialTheme.shapes.extraSmall),
-            )
-        }
+        Box(
+            Modifier.align(Alignment.End)
+                .size(width = 154.dp, height = 48.dp)
+                .padding(vertical = 5.dp)
+                .background(colors.surfaceContainer, CircleShape),
+        )
         CommunityPostCardSkeleton(includeMedia = true)
         CommunityPostCardSkeleton(includeMedia = false)
         CommunityPostCardSkeleton(includeMedia = true)
@@ -87,10 +78,13 @@ internal fun CommunitySkeletonScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CommunityPostCardSkeleton(includeMedia: Boolean) {
+internal fun CommunityPostCardSkeleton(
+    includeMedia: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         color = colors.surfaceContainerLow,
         shape = MaterialTheme.shapes.large,
     ) {

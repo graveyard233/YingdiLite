@@ -3,9 +3,7 @@
     <string name="community_pinned_expand">Show %1$d more pinned</string>
     <string name="community_pinned_collapse">Show fewer pinned</string>
     <string name="community_latest">Latest</string>
-    <string name="community_hot">Trending</string>
-    <string name="community_sort_hint_created">By time</string>
-    <string name="community_sort_hint_hot">By activity</string>
+    <string name="community_hot">Hot</string>
     <string name="community_article_badge">Article</string>
     <string name="community_video_badge">Video</string>
     <string name="community_qa_badge">Q&amp;A</string>

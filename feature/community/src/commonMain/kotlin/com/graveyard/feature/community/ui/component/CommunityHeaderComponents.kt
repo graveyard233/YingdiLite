@@ -1,5 +1,7 @@
 package com.graveyard.feature.community.ui.component
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,32 +9,34 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.graveyard.core.designsystem.component.SwitcherOption
+import com.graveyard.core.designsystem.component.TwoOptionSwitcher
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.community.CommunityPostOrder
 import com.graveyard.core.model.community.CommunityTopPost
@@ -44,10 +48,9 @@ import yingdilite.feature.community.generated.resources.community_pinned
 import yingdilite.feature.community.generated.resources.community_pinned_collapse
 import yingdilite.feature.community.generated.resources.community_pinned_expand
 import yingdilite.feature.community.generated.resources.community_retry
-import yingdilite.feature.community.generated.resources.community_sort_hint_created
-import yingdilite.feature.community.generated.resources.community_sort_hint_hot
 import yingdilite.feature.community.generated.resources.community_top_error
 
+internal val CommunityListHorizontalPadding = 16.dp
 internal const val PinnedDefaultVisibleCount = 3
 
 /**
@@ -194,101 +197,118 @@ internal fun CommunityPinnedErrorCard(
     }
 }
 
-/**
- * 方案 S-A 轻底线排序指示器栏：左侧「最新发布 / 热门讨论」圆角短底线 Tab，右侧排序状态提示。
- */
 @Composable
 internal fun CommunityOrderBar(
     order: CommunityPostOrder,
+    isPinned: Boolean,
     onSelectOrder: (CommunityPostOrder) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(modifier = modifier.fillMaxWidth()) {
+    Box(modifier = modifier.fillMaxWidth().background(colors.surface)) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = CommunityListHorizontalPadding),
+            horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                OrderUnderlineTab(
-                    label = stringResource(Res.string.community_latest),
-                    selected = order == CommunityPostOrder.Created,
-                    onClick = { onSelectOrder(CommunityPostOrder.Created) },
-                )
-                OrderUnderlineTab(
-                    label = stringResource(Res.string.community_hot),
-                    selected = order == CommunityPostOrder.Hot,
-                    onClick = { onSelectOrder(CommunityPostOrder.Hot) },
-                )
-            }
-            Row(
-                modifier = Modifier.padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = AppIcon.SwapVert.imageVector,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = colors.onSurfaceVariant,
-                )
-                Text(
-                    text = if (order == CommunityPostOrder.Created) {
-                        stringResource(Res.string.community_sort_hint_created)
-                    } else {
-                        stringResource(Res.string.community_sort_hint_hot)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
+            // TODO: 左侧预留给后续的列表控件，功能确定后再添加。
+
+            // 真机对比时只保留下面一个调用，A 为分段切换，B 为文字切换。
+            // CommunitySegmentedOrderSwitcher(order, onSelectOrder) // A
+            CommunityTextOrderSwitcher(order, onSelectOrder) // B
         }
-        HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.45f))
+        if (isPinned) {
+            HorizontalDivider(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                color = colors.outlineVariant.copy(alpha = 0.45f),
+            )
+        }
     }
 }
 
 @Composable
-private fun OrderUnderlineTab(
+private fun CommunitySegmentedOrderSwitcher(
+    order: CommunityPostOrder,
+    onSelectOrder: (CommunityPostOrder) -> Unit,
+) {
+    TwoOptionSwitcher(
+        first = SwitcherOption(
+            CommunityPostOrder.Created,
+            stringResource(Res.string.community_latest),
+            AppIcon.Clock.imageVector,
+        ),
+        second = SwitcherOption(
+            CommunityPostOrder.Hot,
+            stringResource(Res.string.community_hot),
+            AppIcon.Fire.imageVector,
+        ),
+        selected = order,
+        onSelected = onSelectOrder,
+        modifier = Modifier.width(IntrinsicSize.Max),
+        compact = true,
+        role = Role.RadioButton,
+    )
+}
+
+@Composable
+private fun CommunityTextOrderSwitcher(
+    order: CommunityPostOrder,
+    onSelectOrder: (CommunityPostOrder) -> Unit,
+) {
+    Row(
+        modifier = Modifier.width(IntrinsicSize.Max).selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OrderTextOption(
+            label = stringResource(Res.string.community_latest),
+            selected = order == CommunityPostOrder.Created,
+            onClick = { onSelectOrder(CommunityPostOrder.Created) },
+            modifier = Modifier.weight(1f),
+        )
+        VerticalDivider(
+            modifier = Modifier.height(14.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        )
+        OrderTextOption(
+            label = stringResource(Res.string.community_hot),
+            selected = order == CommunityPostOrder.Hot,
+            onClick = { onSelectOrder(CommunityPostOrder.Hot) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun OrderTextOption(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .width(IntrinsicSize.Max)
-            .clip(MaterialTheme.shapes.extraSmall)
-            .clickable(onClick = onClick)
-            .semantics {
-                role = Role.Tab
-                this.selected = selected
-            }
-            .padding(top = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val color by animateColorAsState(
+        targetValue = if (selected) colors.primary else colors.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 180),
+        label = "Community order text",
+    )
+    Box(
+        modifier = modifier
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = { if (!selected) onClick() },
+            )
+            .sizeIn(minWidth = 60.dp, minHeight = 36.dp)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (selected) colors.primary else colors.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = color,
             maxLines = 1,
-        )
-        Spacer(Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .background(
-                    color = if (selected) colors.primary else colors.surface.copy(alpha = 0f),
-                    shape = CircleShape,
-                ),
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

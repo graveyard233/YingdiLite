@@ -18,7 +18,6 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.designsystem.component.rememberCategoryPager
 import com.graveyard.core.designsystem.platform.plainTextClipEntry
 import com.graveyard.core.model.community.CommunityPost
-import com.graveyard.core.model.community.CommunityPostOrder
 import com.graveyard.core.model.news.TagInfo
 import com.graveyard.feature.community.viewmodel.CommunityViewModel
 import kotlinx.coroutines.CancellationException
@@ -68,7 +67,7 @@ fun CommunityRouteScreen(
     LaunchedEffect(viewModel, tagIds, selectedTagId) {
         viewModel.updateCategories(tagIds, selectedTagId)
         for (removed in visited - tagIds.toSet()) {
-            CommunityPostOrder.entries.forEach { stateHolder.removeState(listKey(removed, it)) }
+            stateHolder.removeState(removed)
         }
         visited = (visited + selectedTagId).distinct().filter { it in tagIds }
     }
@@ -98,26 +97,20 @@ fun CommunityRouteScreen(
         if (tag == null || presenter == null) {
             CommunityLoading()
         } else {
-            stateHolder.SaveableStateProvider(listKey(tagId, tag.order)) {
+            // The header and scroll state belong to the board, while paging is scoped to its order.
+            stateHolder.SaveableStateProvider(tagId) {
                 CommunityCategoryPage(
                     tag = tag,
                     presenter = presenter,
                     isCurrentPage = { pager.isCurrentPage(tagId) },
                     onRefreshTopPosts = { viewModel.refreshTopPosts(tagId) },
-                    onSelectOrder = { order ->
-                        if (pager.isCurrentPage(tagId) && order != tag.order) {
-                            stateHolder.removeState(listKey(tagId, tag.order))
-                            viewModel.selectOrder(tagId, order)
-                        }
-                    },
+                    onSelectOrder = { order -> viewModel.selectOrder(tagId, order) },
                     onCopyDeckCode = ::copyDeckCode,
                 )
             }
         }
     }
 }
-
-private fun listKey(tagId: Int, order: CommunityPostOrder) = "$tagId/${order.name}"
 
 internal class CommunityPostPresenter(val items: LazyPagingItems<CommunityPost>) {
     var hasPresentedContent by mutableStateOf(false)
