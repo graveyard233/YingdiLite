@@ -147,11 +147,14 @@ internal fun ArticleRepliesPage(
         scrollableState = listState,
         state = topBarState,
     )
+    // 下拉刷新会在 onPostScroll 中把下拉位移作为 consumed 上报给外层，不能直接交给 pinned 行为，
+    // 否则 contentOffset 会被加成正数，导致列表仍在顶部时顶栏就切换到 scrolled 底色。
+    val topBarConnection = rememberTopBarScrollConnection(topBarScrollBehavior, listState)
     val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
     Scaffold(
         modifier = Modifier.fillMaxSize()
             .blur(if (commentActionsVisible) 24.dp else 0.dp)
-            .nestedScroll(topBarScrollBehavior.nestedScrollConnection),
+            .nestedScroll(topBarConnection),
         contentWindowInsets = stableSafeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {

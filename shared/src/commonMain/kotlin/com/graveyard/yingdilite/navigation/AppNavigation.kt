@@ -74,8 +74,8 @@ import com.graveyard.feature.cards.ui.cardDetail.screen.CardDetailRouteScreen
 import com.graveyard.feature.cards.ui.deckDetail.screen.DeckDetailRouteScreen
 import com.graveyard.feature.community.navigation.CommunityChildRoute
 import com.graveyard.feature.community.navigation.CommunityRoute
+import com.graveyard.feature.community.navigation.CommunityPostRoute
 import com.graveyard.feature.community.ui.CommunityChildScreen
-import com.graveyard.feature.community.ui.CommunityRouteScreen
 import com.graveyard.feature.mine.navigation.MineLoginRoute
 import com.graveyard.feature.mine.navigation.MineAgreementRoute
 import com.graveyard.feature.mine.navigation.MineRoute
@@ -118,6 +118,11 @@ import com.graveyard.yingdilite.navigation.news.openReplies
 import com.graveyard.yingdilite.navigation.news.canInteractWithArticle
 import com.graveyard.yingdilite.navigation.news.isRepliesPaneChange
 import com.graveyard.yingdilite.navigation.news.selectArticle
+import com.graveyard.yingdilite.navigation.community.CommunityAppNavEntry
+import com.graveyard.yingdilite.navigation.community.createCommunitySceneStrategy
+import com.graveyard.yingdilite.navigation.community.contentKey
+import com.graveyard.yingdilite.navigation.community.openCommunityPostFromCurrentStack
+import com.graveyard.yingdilite.navigation.community.selectCommunityPost
 import com.graveyard.yingdilite.navigation.cards.CardDetailSceneStrategy
 import com.graveyard.yingdilite.navigation.cards.openCard
 import com.graveyard.yingdilite.navigation.cards.openDeck
@@ -148,6 +153,7 @@ private val hiddenNavigationRouteTypes = listOf(
     LoginAgreementRoute::class,
     ArticleRoute::class,
     ArticleRepliesRoute::class,
+    CommunityPostRoute::class,
     ImageGalleryRoute::class,
 )
 
@@ -166,6 +172,7 @@ fun AppNavigation(
                 subclass(ImageGalleryRoute::class, ImageGalleryRoute.serializer())
                 subclass(CommunityRoute::class, CommunityRoute.serializer())
                 subclass(CommunityChildRoute::class, CommunityChildRoute.serializer())
+                subclass(CommunityPostRoute::class, CommunityPostRoute.serializer())
                 subclass(CardsRoute::class, CardsRoute.serializer())
                 subclass(CardsChildRoute::class, CardsChildRoute.serializer())
                 subclass(DeckDetailRoute::class, DeckDetailRoute.serializer())
@@ -256,6 +263,7 @@ fun AppNavigation(
                 is ImageGalleryRoute -> "image-gallery:${key.instanceId}"
                 is ArticleRoute -> key.articleContentKey()
                 is ArticleRepliesRoute -> "article-replies:${key.instanceId}"
+                is CommunityPostRoute -> key.contentKey()
                 is DeckDetailRoute -> "deck-detail:${key.instanceId}"
                 is CardDetailRoute -> "card-detail:${key.instanceId}"
                 else -> key.toString()
@@ -266,9 +274,9 @@ fun AppNavigation(
                 APP_TOP_LEVEL_KEY to ownerTabKey,
             ),
         ) {
-            val handlesInsets = key == NewsRoute || key == MineRoute || key == LocalBlocklistRoute ||
+            val handlesInsets = key == NewsRoute || key == CommunityRoute || key == MineRoute || key == LocalBlocklistRoute ||
                 key == ReadHistoryRoute || key is ArticleRoute || key is ArticleRepliesRoute ||
-                key is DeckDetailRoute || key is ImageGalleryRoute
+                key is CommunityPostRoute || key is DeckDetailRoute || key is ImageGalleryRoute
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -377,6 +385,15 @@ fun AppNavigation(
                 calculateNewsSingleLayout(maxWidth.value, maxHeight.value, vertical, horizontal)
             }
             val newsStrategy = NewsSceneStrategy(feedLayout, readingLayout, hostedReadingLayout)
+            val communityStrategy = createCommunitySceneStrategy(
+                width = maxWidth.value,
+                height = maxHeight.value,
+                navigationWidth = reservedRailWidth,
+                barHeight = barHeight,
+                direction = direction,
+                verticalHinges = vertical,
+                horizontalHinges = horizontal,
+            )
             val authStrategy = createAuthSceneStrategy(
                 width = maxWidth.value,
                 height = maxHeight.value,
@@ -390,6 +407,7 @@ fun AppNavigation(
             val underlyingEntries = if (overlayKey != null) entries.dropLast(1) else entries
             val targetScene = authStrategy.createScene(underlyingEntries)
                 ?: newsStrategy.createScene(underlyingEntries)
+                ?: communityStrategy.createScene(underlyingEntries)
                 ?: cardDetailStrategy.createScene(underlyingEntries)
             val basePresentation = targetScene?.let(::scenePresentation) ?: run {
                 // 普通单页也以弹层下方的条目为准，不能用图库的导航栏配置替代它。
@@ -441,7 +459,7 @@ fun AppNavigation(
                     onBack = ::handleBack,
                     modifier = Modifier.fillMaxSize(),
                     sceneDecoratorStrategies = listOf(navigationSceneDecorator),
-                    sceneStrategies = listOf(galleryStrategy, authStrategy, newsStrategy, cardDetailStrategy),
+                    sceneStrategies = listOf(galleryStrategy, authStrategy, newsStrategy, communityStrategy, cardDetailStrategy),
                     sharedTransitionScope = this,
                     transitionSpec = {
                         if (isRepliesPaneChange(initialState, targetState) || isLoginAgreementPaneChange(initialState, targetState)) {
@@ -579,6 +597,11 @@ private fun AppNavEntry(
                         }
                     }
                 },
+                onCommunityPostOpen = { id, title ->
+                    if (interactive && canInteractNow()) {
+                        navigator.openCommunityPostFromCurrentStack(id, title)
+                    }
+                },
                 onBack = { if (interactive && navigator.canInteractWithArticle(key)) navigator.goBack() },
                 onImageClick = { urls, index ->
                     if (interactive) navigator.openImages(urls, index, source = key)
@@ -627,17 +650,14 @@ private fun AppNavEntry(
             },
             resolveOriginalUrl = ::yingdiOriginalImageUrl,
         )
-        CommunityRoute -> CommunityRouteScreen(
+        CommunityRoute, is CommunityPostRoute -> CommunityAppNavEntry(
+            key = key,
             categories = contentTags,
             selectedTagId = selectedContentTagId,
             onSelectTag = onSelectContentTag,
             interactive = interactive,
-            onImageClick = { urls, index ->
-                if (interactive && canInteractNow()) navigator.openImages(urls, index, source = key)
-            },
-            onDeckClick = { game, deckId ->
-                if (interactive && canInteractNow()) navigator.openDeck(game, deckId, source = key)
-            },
+            canInteractNow = canInteractNow,
+            navigator = navigator,
         )
         // 单页返回还需核对当前路由，避免连续点击在重组前弹出其他页面；卡片子页同理。
         CommunityChildRoute -> CommunityChildScreen(
@@ -687,6 +707,11 @@ private fun AppNavEntry(
             onOpenNews = { articleId, articleTitle ->
                 if (interactive && navigator.state.currentKey == key) {
                     navigator.openArticleFromCurrentStack(articleId, articleTitle)
+                }
+            },
+            onOpenCommunityPost = { postId, postTitle ->
+                if (interactive && navigator.state.currentKey == key) {
+                    navigator.openCommunityPostFromCurrentStack(postId, postTitle)
                 }
             },
         )

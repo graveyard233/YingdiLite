@@ -69,6 +69,7 @@ fun ArticleRouteScreen(
     onRequireLogin: (AuthContinuation, String) -> Unit,
     onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit = { _, _, _ -> },
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
+    onCommunityPostOpen: (id: String, title: String) -> Unit = { _, _ -> },
     replyNum: String = "",
     likeNum: String = "",
     onWriteCommentClick: () -> Unit = {},
@@ -286,6 +287,7 @@ fun ArticleRouteScreen(
             onViewReplies(commentId)
         },
         onCardOpen = onCardOpen,
+        onCommunityPostOpen = onCommunityPostOpen,
         onScanningCardOpen = ::openScanningCard,
         onLoadComments = viewModel::loadComments,
         onCommentOrderSelected = viewModel::selectCommentOrder,

@@ -111,6 +111,7 @@ internal fun ArticleDetailPage(
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit = { _, _, _ -> },
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
+    onCommunityPostOpen: (id: String, title: String) -> Unit = { _, _ -> },
     onScanningCardOpen: (NewsScanningCardOpen) -> Unit = {},
     closeSelection: Boolean = false,
     onCommentsClick: (() -> Unit)? = null,
@@ -351,8 +352,7 @@ internal fun ArticleDetailPage(
                                             when (message.type) {
                                                 NEWS_CARD_TYPE_ARTICLE -> onCardOpen(message.id, message.title)
                                                 NEWS_CARD_TYPE_POST -> {
-                                                    // TODO: open the community post detail using message.id and message.title.
-                                                    Unit
+                                                    onCommunityPostOpen(message.id, message.title)
                                                 }
                                                 else -> Unit
                                             }

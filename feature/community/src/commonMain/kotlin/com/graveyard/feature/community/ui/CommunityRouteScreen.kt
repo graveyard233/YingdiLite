@@ -19,6 +19,7 @@ import com.graveyard.core.designsystem.component.rememberCategoryPager
 import com.graveyard.core.designsystem.platform.plainTextClipEntry
 import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.community.CommunityPost
+import com.graveyard.core.model.community.CommunityTopPost
 import com.graveyard.core.model.news.TagInfo
 import com.graveyard.feature.community.viewmodel.CommunityViewModel
 import kotlinx.coroutines.CancellationException
@@ -37,6 +38,8 @@ fun CommunityRouteScreen(
     interactive: Boolean,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
     onDeckClick: (game: Game, deckId: Long) -> Unit,
+    onPostClick: (CommunityPost) -> Unit,
+    onTopPostClick: (CommunityTopPost) -> Unit,
 ) {
     val viewModel = koinViewModel<CommunityViewModel>()
     val uiState by viewModel.uiState.collectAsState()
@@ -111,12 +114,8 @@ fun CommunityRouteScreen(
                     onImageClick = onImageClick,
                     onDeckClick = onDeckClick,
                     onCopyDeckCode = ::copyDeckCode,
-                    onPostClick = {
-                        // TODO: 根据帖子类型跳转到对应的帖子详情页。
-                    },
-                    onTopPostClick = {
-                        // TODO: 置顶帖复用帖子详情导航入口。
-                    },
+                    onPostClick = onPostClick,
+                    onTopPostClick = onTopPostClick,
                 )
             }
         }

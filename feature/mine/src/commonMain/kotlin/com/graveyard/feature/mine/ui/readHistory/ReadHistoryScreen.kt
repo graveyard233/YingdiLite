@@ -106,6 +106,7 @@ fun ReadHistoryRouteScreen(
     interactive: Boolean,
     onBack: () -> Unit,
     onOpenNews: (articleId: String, articleTitle: String) -> Unit,
+    onOpenCommunityPost: (postId: String, postTitle: String) -> Unit,
     repository: UserSettingRepository = koinInject(),
     authRepository: AuthRepository = koinInject(),
 ) {
@@ -181,6 +182,7 @@ fun ReadHistoryRouteScreen(
                     listState = listState,
                     interactive = interactive,
                     onOpenNews = onOpenNews,
+                    onOpenCommunityPost = onOpenCommunityPost,
                     isRefreshing = isRefreshing,
                     onRefresh = if (interactive && authState is AuthState.Authenticated) ::refresh else null,
                 )
@@ -196,6 +198,7 @@ private fun ReadHistoryContent(
     listState: LazyListState,
     interactive: Boolean,
     onOpenNews: (articleId: String, articleTitle: String) -> Unit,
+    onOpenCommunityPost: (postId: String, postTitle: String) -> Unit,
     isRefreshing: Boolean,
     onRefresh: (() -> Unit)?,
 ) {
@@ -307,7 +310,7 @@ private fun ReadHistoryContent(
                                 ReadHistoryRow(row, interactive, wide = listWidth >= 680.dp) {
                                     when (row.entry.kind) {
                                         ReadHistoryKind.News -> openNewsFromHistory(row.entry, onOpenNews)
-                                        ReadHistoryKind.Community -> openCommunityPostFromHistory(row.entry)
+                                        ReadHistoryKind.Community -> openCommunityPostFromHistory(row.entry, onOpenCommunityPost)
                                         ReadHistoryKind.Other -> Unit
                                     }
                                 }
@@ -352,9 +355,11 @@ private fun openNewsFromHistory(
     onOpenNews(entry.postId, entry.title)
 }
 
-@Suppress("UNUSED_PARAMETER")
-private fun openCommunityPostFromHistory(entry: ReadHistoryEntry) {
-    // TODO: Open the community post detail from history.
+private fun openCommunityPostFromHistory(
+    entry: ReadHistoryEntry,
+    onOpenCommunityPost: (postId: String, postTitle: String) -> Unit,
+) {
+    onOpenCommunityPost(entry.postId, entry.title)
 }
 
 @Composable

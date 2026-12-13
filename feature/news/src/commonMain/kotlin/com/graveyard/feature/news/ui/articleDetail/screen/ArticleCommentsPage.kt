@@ -35,6 +35,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,10 +49,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -140,6 +145,9 @@ internal fun ArticleCommentsPage(
         scrollableState = listState,
         state = topBarState,
     )
+    // 下拉刷新会在 onPostScroll 中把下拉位移作为 consumed 上报给外层，若直接使用 pinned 行为的
+    // 连接，contentOffset 会被加成正数，导致列表仍在顶部时顶栏就切换到 scrolled 底色。
+    val topBarConnection = rememberTopBarScrollConnection(topBarScrollBehavior, listState)
     val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
     LaunchedEffect(canScroll) {
         if (!canScroll) {
@@ -151,7 +159,7 @@ internal fun ArticleCommentsPage(
         modifier = Modifier.fillMaxSize()
             .blur(if (commentActionsVisible) 24.dp else 0.dp)
             .nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
-            .nestedScroll(topBarScrollBehavior.nestedScrollConnection),
+            .nestedScroll(topBarConnection),
         contentWindowInsets = stableSafeDrawing,
         topBar = {
             TopAppBar(
@@ -474,6 +482,38 @@ internal fun CommentsAppendError(message: String, onRetry: () -> Unit) {
             Text(stringResource(Res.string.news_load_more_failed), style = MaterialTheme.typography.titleSmall)
             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.material3.TextButton(onClick = onRetry) { Text(stringResource(Res.string.news_retry)) }
+        }
+    }
+}
+
+/**
+ * 与 [TopAppBarDefaults.pinnedScrollBehavior] 的嵌套滚动逻辑一致，但只统计数据真正上滚的距离：
+ * 下拉刷新会把下拉位移作为 consumed 上报，若直接累加会把 contentOffset 推成正数，使列表仍在顶部时
+ * 顶栏就误切换到 scrolled 底色。这里正向位移最多只回退到 0，并在滚动结束后按列表实际位置复位。
+ */
+@Composable
+internal fun rememberTopBarScrollConnection(
+    scrollBehavior: TopAppBarScrollBehavior,
+    listState: LazyListState,
+): NestedScrollConnection = remember(scrollBehavior, listState) {
+    object : NestedScrollConnection {
+        override fun onPostScroll(
+            consumed: Offset,
+            available: Offset,
+            source: NestedScrollSource,
+        ): Offset {
+            val state = scrollBehavior.state
+            if (consumed.y < 0f) {
+                state.contentOffset += consumed.y
+            } else if (consumed.y > 0f) {
+                state.contentOffset = (state.contentOffset + consumed.y).coerceAtMost(0f)
+            }
+            return Offset.Zero
+        }
+
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+            if (!listState.canScrollBackward) scrollBehavior.state.contentOffset = 0f
+            return Velocity.Zero
         }
     }
 }
