@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -50,8 +51,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.graveyard.core.designsystem.component.AuthorLevelBadge
+import com.graveyard.core.designsystem.component.AuthorNameLine
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.designsystem.theme.AppTheme
+import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.community.CommunityDeckRarityCounts
 import com.graveyard.core.model.community.CommunityDeckSummary
 import com.graveyard.core.model.community.CommunityPost
@@ -79,6 +82,8 @@ import yingdilite.feature.community.generated.resources.community_rarity_legenda
 import yingdilite.feature.community.generated.resources.community_rarity_rare
 import yingdilite.feature.community.generated.resources.community_tag_prefix
 import yingdilite.feature.community.generated.resources.community_video_badge
+import yingdilite.feature.community.generated.resources.community_view_deck
+import yingdilite.feature.community.generated.resources.community_view_image
 
 private const val PostTypeArticleLegacy = 12
 private const val PostTypeRichArticle = 13
@@ -88,6 +93,7 @@ private const val PostTypeQa = 16
 
 private const val InlineQaBadgeId = "qa_badge"
 private const val MaxVisibleTags = 3
+private const val MaxVisiblePostImages = 3
 
 private val LegendaryLight = Color(0xFFF5A623)
 private val EpicLight = Color(0xFFA855F7)
@@ -106,7 +112,9 @@ private val ScrimBase = Color(0xFF181C20)
 internal fun CommunityPostCard(
     post: CommunityPost,
     nowEpochSeconds: Long,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
+    onImageClick: (urls: List<String>, index: Int) -> Unit,
+    onDeckClick: (game: Game, deckId: Long) -> Unit,
     onCopyDeckCode: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -123,7 +131,7 @@ internal fun CommunityPostCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.large)
-                .clickable(onClick = onClick),
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
             color = colors.surfaceContainerLow,
             shape = MaterialTheme.shapes.large,
         ) {
@@ -149,6 +157,8 @@ internal fun CommunityPostCard(
                         post = post,
                         wideLayout = wideLayout,
                         largeText = largeText,
+                        onImageClick = onImageClick,
+                        onDeckClick = onDeckClick,
                         onCopyDeckCode = onCopyDeckCode,
                     )
                 }
@@ -190,19 +200,17 @@ private fun CommunityAuthorHeader(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            AuthorNameLine(
+                badges = author.badges,
+                tags = { AuthorLevelBadge(level = author.level) },
             ) {
                 Text(
                     text = displayName,
-                    modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.labelLarge,
                     color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                AuthorLevelBadge(level = author.level)
             }
             if (timeText != null) {
                 Text(
@@ -346,6 +354,8 @@ private fun CommunityStandardPostBody(
     post: CommunityPost,
     wideLayout: Boolean,
     largeText: Boolean,
+    onImageClick: (urls: List<String>, index: Int) -> Unit,
+    onDeckClick: (game: Game, deckId: Long) -> Unit,
     onCopyDeckCode: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -388,6 +398,7 @@ private fun CommunityStandardPostBody(
         post.imageUrls.isNotEmpty() -> CommunityPostImageGrid(
             urls = post.imageUrls,
             wideLayout = wideLayout,
+            onImageClick = onImageClick,
         )
     }
 
@@ -402,6 +413,7 @@ private fun CommunityStandardPostBody(
         CommunityDeckPanel(
             deck = deck,
             largeText = largeText,
+            onDeckClick = onDeckClick,
             onCopyCode = onCopyDeckCode,
         )
     }
@@ -461,56 +473,76 @@ private fun CommunityQaTitle(
 private fun CommunityPostImageGrid(
     urls: List<String>,
     wideLayout: Boolean,
+    onImageClick: (urls: List<String>, index: Int) -> Unit,
 ) {
     if (urls.size == 1) {
-        CommunityImage(
-            url = urls[0],
+        CommunityPostImageCell(
+            urls = urls,
+            index = 0,
+            onImageClick = onImageClick,
             modifier = Modifier
                 .then(if (wideLayout) Modifier.widthIn(max = 420.dp) else Modifier)
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(MaterialTheme.shapes.medium),
-            placeholderIconSize = 24.dp,
         )
     } else {
-        val visible = urls.take(3)
-        val extraCount = (urls.size - 3).coerceAtLeast(0)
+        val visibleCount = minOf(urls.size, MaxVisiblePostImages)
         val cellAspect = if (wideLayout) (4f / 3f) else 1f
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            visible.forEachIndexed { index, url ->
-                Box(
+            repeat(visibleCount) { index ->
+                CommunityPostImageCell(
+                    urls = urls,
+                    index = index,
+                    onImageClick = onImageClick,
                     modifier = Modifier
                         .weight(1f)
                         .aspectRatio(cellAspect)
                         .clip(MaterialTheme.shapes.small),
-                ) {
-                    CommunityImage(
-                        url = url,
-                        modifier = Modifier.fillMaxSize(),
-                        placeholderIconSize = 20.dp,
-                    )
-                    if (index == 2 && extraCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.54f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.community_more_images, extraCount),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
+                )
             }
-            repeat((3 - visible.size).coerceAtLeast(0)) {
+            repeat(MaxVisiblePostImages - visibleCount) {
                 Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommunityPostImageCell(
+    urls: List<String>,
+    index: Int,
+    onImageClick: (urls: List<String>, index: Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val description = stringResource(Res.string.community_view_image, index + 1, urls.size)
+    Box(
+        modifier = modifier
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .clickable { onImageClick(urls, index) },
+    ) {
+        CommunityImage(
+            url = urls[index],
+            modifier = Modifier.fillMaxSize(),
+            placeholderIconSize = if (urls.size == 1) 24.dp else 20.dp,
+        )
+        val extraCount = urls.size - MaxVisiblePostImages
+        if (index == MaxVisiblePostImages - 1 && extraCount > 0) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.54f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(Res.string.community_more_images, extraCount),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -694,6 +726,7 @@ private fun CommunityPkVoteBox(
 private fun CommunityDeckPanel(
     deck: CommunityDeckSummary,
     largeText: Boolean,
+    onDeckClick: (game: Game, deckId: Long) -> Unit,
     onCopyCode: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -703,6 +736,12 @@ private fun CommunityDeckPanel(
     }
     val factionText = communityFactionLabel(deck.faction)
     val copyableCode = deck.code.trim()
+    val game = deck.supportedGame()
+    val deckClick = if (deck.id > 0L && game != null) {
+        Modifier.clickable(onClickLabel = stringResource(Res.string.community_view_deck)) {
+            onDeckClick(game, deck.id)
+        }
+    } else Modifier
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -710,7 +749,7 @@ private fun CommunityDeckPanel(
         shape = MaterialTheme.shapes.medium,
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.fillMaxWidth().then(deckClick).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (largeText) {
@@ -1079,13 +1118,17 @@ private fun CommunityPostCardPreview() {
             CommunityPostCard(
                 post = articlePost,
                 nowEpochSeconds = now,
-                onClick = {},
+                onClick = null,
+                onImageClick = { _, _ -> },
+                onDeckClick = { _, _ -> },
                 onCopyDeckCode = {},
             )
             CommunityPostCard(
                 post = deckPost,
                 nowEpochSeconds = now,
-                onClick = {},
+                onClick = null,
+                onImageClick = { _, _ -> },
+                onDeckClick = { _, _ -> },
                 onCopyDeckCode = {},
             )
         }

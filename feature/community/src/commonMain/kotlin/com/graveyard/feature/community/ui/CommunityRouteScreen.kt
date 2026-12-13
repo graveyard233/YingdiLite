@@ -17,6 +17,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.designsystem.component.rememberCategoryPager
 import com.graveyard.core.designsystem.platform.plainTextClipEntry
+import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.news.TagInfo
 import com.graveyard.feature.community.viewmodel.CommunityViewModel
@@ -34,6 +35,8 @@ fun CommunityRouteScreen(
     selectedTagId: Int,
     onSelectTag: (Int) -> Unit,
     interactive: Boolean,
+    onImageClick: (urls: List<String>, index: Int) -> Unit,
+    onDeckClick: (game: Game, deckId: Long) -> Unit,
 ) {
     val viewModel = koinViewModel<CommunityViewModel>()
     val uiState by viewModel.uiState.collectAsState()
@@ -105,7 +108,15 @@ fun CommunityRouteScreen(
                     isCurrentPage = { pager.isCurrentPage(tagId) },
                     onRefreshTopPosts = { viewModel.refreshTopPosts(tagId) },
                     onSelectOrder = { order -> viewModel.selectOrder(tagId, order) },
+                    onImageClick = onImageClick,
+                    onDeckClick = onDeckClick,
                     onCopyDeckCode = ::copyDeckCode,
+                    onPostClick = {
+                        // TODO: 根据帖子类型跳转到对应的帖子详情页。
+                    },
+                    onTopPostClick = {
+                        // TODO: 置顶帖复用帖子详情导航入口。
+                    },
                 )
             }
         }

@@ -47,13 +47,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -135,9 +139,19 @@ internal fun ArticleRepliesPage(
     val exhausted = refresh is LoadState.NotLoading &&
         append is LoadState.NotLoading && append.endOfPaginationReached
     val retry = { if (state.feed == null) onLoad() else replies.retry() }
+    // 顶栏保持小标题高度，仅随内容滚动在 surface / surfaceContainer 之间切换底色。
+    val topBarState = rememberSaveable(saver = TopAppBarState.Saver) {
+        TopAppBarState(initialHeightOffsetLimit = -Float.MAX_VALUE, initialHeightOffset = 0f, initialContentOffset = 0f)
+    }
+    val topBarScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(
+        scrollableState = listState,
+        state = topBarState,
+    )
     val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
     Scaffold(
-        modifier = Modifier.fillMaxSize().blur(if (commentActionsVisible) 24.dp else 0.dp),
+        modifier = Modifier.fillMaxSize()
+            .blur(if (commentActionsVisible) 24.dp else 0.dp)
+            .nestedScroll(topBarScrollBehavior.nestedScrollConnection),
         contentWindowInsets = stableSafeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -161,6 +175,7 @@ internal fun ArticleRepliesPage(
                         Icon(AppIcon.ArrowBack.imageVector, stringResource(Res.string.article_replies_back))
                     }
                 },
+                scrollBehavior = topBarScrollBehavior,
             )
         },
         bottomBar = {

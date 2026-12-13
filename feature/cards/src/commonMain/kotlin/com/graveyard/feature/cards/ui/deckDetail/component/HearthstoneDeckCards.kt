@@ -1,6 +1,7 @@
 package com.graveyard.feature.cards.ui.deckDetail.component
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.graveyard.core.model.card.HearthstoneDeckCard
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.cards.generated.resources.Res
@@ -64,6 +67,17 @@ import yingdilite.feature.cards.generated.resources.cards_rarity_epic
 import yingdilite.feature.cards.generated.resources.cards_rarity_free
 import yingdilite.feature.cards.generated.resources.cards_rarity_legendary
 import yingdilite.feature.cards.generated.resources.cards_rarity_rare
+import yingdilite.feature.cards.generated.resources.hs_mana_0
+import yingdilite.feature.cards.generated.resources.hs_mana_1
+import yingdilite.feature.cards.generated.resources.hs_mana_2
+import yingdilite.feature.cards.generated.resources.hs_mana_3
+import yingdilite.feature.cards.generated.resources.hs_mana_4
+import yingdilite.feature.cards.generated.resources.hs_mana_5
+import yingdilite.feature.cards.generated.resources.hs_mana_6
+import yingdilite.feature.cards.generated.resources.hs_mana_7
+import yingdilite.feature.cards.generated.resources.hs_mana_8
+import yingdilite.feature.cards.generated.resources.hs_mana_9
+import yingdilite.feature.cards.generated.resources.hs_mana_10
 
 private val cardBackground = Color(0xFF272B31)
 private val cardForeground = Color(0xFFF7F8FB)
@@ -246,16 +260,22 @@ private fun ManaGem(mana: Int?, modifier: Modifier) {
     } else {
         stringResource(Res.string.cards_card_mana, mana)
     }
+    // 0-10 费优先使用内置图片，避免首帧等待网络；其余值走远程兜底。
+    val localIcon = mana?.let(::manaDrawable)
     Box(modifier.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        if (mana != null && !imageFailed) {
-            AsyncImage(
+        when {
+            localIcon != null -> Image(
+                painter = painterResource(localIcon),
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+            )
+            mana != null && !imageFailed -> AsyncImage(
                 model = "$manaIconBaseUrl/HS$mana.png",
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
                 onError = { imageFailed = true },
             )
-        } else {
-            Box(Modifier.matchParentSize().background(Color(0xFFD9E8FF), CircleShape), contentAlignment = Alignment.Center) {
+            else -> Box(Modifier.matchParentSize().background(Color(0xFFD9E8FF), CircleShape), contentAlignment = Alignment.Center) {
                 Text(
                     text = mana?.toString() ?: "–",
                     modifier = Modifier.clearAndSetSemantics {},
@@ -266,4 +286,19 @@ private fun ManaGem(mana: Int?, modifier: Modifier) {
             }
         }
     }
+}
+
+private fun manaDrawable(mana: Int): DrawableResource? = when (mana) {
+    0 -> Res.drawable.hs_mana_0
+    1 -> Res.drawable.hs_mana_1
+    2 -> Res.drawable.hs_mana_2
+    3 -> Res.drawable.hs_mana_3
+    4 -> Res.drawable.hs_mana_4
+    5 -> Res.drawable.hs_mana_5
+    6 -> Res.drawable.hs_mana_6
+    7 -> Res.drawable.hs_mana_7
+    8 -> Res.drawable.hs_mana_8
+    9 -> Res.drawable.hs_mana_9
+    10 -> Res.drawable.hs_mana_10
+    else -> null
 }

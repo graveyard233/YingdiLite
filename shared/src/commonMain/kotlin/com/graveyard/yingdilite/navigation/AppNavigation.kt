@@ -112,7 +112,6 @@ import com.graveyard.feature.news.viewmodel.ArticleViewModel
 import com.graveyard.yingdilite.navigation.news.NewsSceneStrategy
 import com.graveyard.yingdilite.navigation.news.calculateNewsLayout
 import com.graveyard.yingdilite.navigation.news.calculateNewsSingleLayout
-import com.graveyard.yingdilite.navigation.news.openImages
 import com.graveyard.yingdilite.navigation.news.openArticleFromCurrentStack
 import com.graveyard.yingdilite.navigation.news.openLinkedArticle
 import com.graveyard.yingdilite.navigation.news.openReplies
@@ -392,10 +391,15 @@ fun AppNavigation(
             val targetScene = authStrategy.createScene(underlyingEntries)
                 ?: newsStrategy.createScene(underlyingEntries)
                 ?: cardDetailStrategy.createScene(underlyingEntries)
-            val basePresentation = targetScene?.let(::scenePresentation) ?: AppScenePresentation(
-                showsApplicationNavigation = navigationState.currentKey.hasAppNavigation(),
-                visibleEntryKeys = setOf(navigationState.currentKey),
-            )
+            val basePresentation = targetScene?.let(::scenePresentation) ?: run {
+                // 普通单页也以弹层下方的条目为准，不能用图库的导航栏配置替代它。
+                val baseKey = underlyingEntries.lastOrNull()?.metadata?.get(APP_ROUTE_KEY) as? NavKey
+                    ?: navigationState.currentKey
+                AppScenePresentation(
+                    showsApplicationNavigation = baseKey.hasAppNavigation(),
+                    visibleEntryKeys = setOf(baseKey),
+                )
+            }
             // 覆盖路由保留下方自适应布局，只把交互权限交给当前弹层。
             val resolvedPresentation = if (overlayKey == null) basePresentation else basePresentation.copy(
                 visibleEntryKeys = basePresentation.visibleEntryKeys + overlayKey,
@@ -628,6 +632,12 @@ private fun AppNavEntry(
             selectedTagId = selectedContentTagId,
             onSelectTag = onSelectContentTag,
             interactive = interactive,
+            onImageClick = { urls, index ->
+                if (interactive && canInteractNow()) navigator.openImages(urls, index, source = key)
+            },
+            onDeckClick = { game, deckId ->
+                if (interactive && canInteractNow()) navigator.openDeck(game, deckId, source = key)
+            },
         )
         // 单页返回还需核对当前路由，避免连续点击在重组前弹出其他页面；卡片子页同理。
         CommunityChildRoute -> CommunityChildScreen(

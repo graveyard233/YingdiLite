@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,8 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,7 +66,7 @@ internal fun CommunityPinnedSection(
     posts: List<CommunityTopPost>,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
-    onPostClick: (CommunityTopPost) -> Unit,
+    onPostClick: ((CommunityTopPost) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     if (posts.isEmpty()) return
@@ -91,7 +94,7 @@ internal fun CommunityPinnedSection(
                 }
                 CommunityPinnedRow(
                     title = post.title,
-                    onClick = { onPostClick(post) },
+                    onClick = onPostClick?.let { open -> { open(post) } },
                 )
             }
             if (hasExtra) {
@@ -133,14 +136,14 @@ internal fun CommunityPinnedSection(
 @Composable
 private fun CommunityPinnedRow(
     title: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 40.dp)
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 14.dp, vertical = 8.dp)
             .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -291,22 +294,22 @@ private fun OrderTextOption(
         animationSpec = tween(durationMillis = 180),
         label = "Community order text",
     )
-    Box(
+    TextButton(
+        onClick = { if (!selected) onClick() },
         modifier = modifier
-            .selectable(
-                selected = selected,
-                role = Role.RadioButton,
-                onClick = { if (!selected) onClick() },
-            )
-            .sizeIn(minWidth = 60.dp, minHeight = 36.dp)
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.Center,
+            .height(36.dp)
+            .sizeIn(minWidth = 60.dp)
+            .semantics {
+                role = Role.RadioButton
+                this.selected = selected
+            },
+        colors = ButtonDefaults.textButtonColors(contentColor = color),
+        contentPadding = PaddingValues(horizontal = 8.dp),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

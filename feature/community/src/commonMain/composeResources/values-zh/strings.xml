@@ -14,12 +14,14 @@
     <string name="community_time_days_ago">%1$d天前</string>
     <string name="community_count_ten_thousand">%1$s万</string>
     <string name="community_tag_prefix">#%1$s</string>
+    <string name="community_view_image">查看第 %1$d 张图片，共 %2$d 张</string>
     <string name="community_more_images">+%1$d</string>
     <string name="community_pk_vs">VS</string>
     <string name="community_pk_option_percent">%1$s · %2$d%%</string>
     <string name="community_pk_option_percent_right">%1$d%% · %2$s</string>
     <string name="community_pk_votes">%1$s 票</string>
     <string name="community_pk_total_votes">共 %1$s 票</string>
+    <string name="community_view_deck">查看卡组详情</string>
     <string name="community_deck_copy">复制卡组</string>
     <string name="community_deck_copied">卡组代码已复制</string>
     <string name="community_deck_copy_failed">复制失败，请重试</string>

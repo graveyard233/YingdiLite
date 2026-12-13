@@ -5,7 +5,6 @@ import com.graveyard.core.designsystem.navigation.Navigator
 import com.graveyard.feature.news.navigation.ArticleRoute
 import com.graveyard.feature.news.navigation.ArticleRepliesRoute
 import com.graveyard.feature.news.navigation.NewsRoute
-import com.graveyard.yingdilite.navigation.ImageGalleryRoute
 import kotlin.uuid.Uuid
 
 /** Extension in the assembly layer avoids a core:designsystem -> feature:news dependency. */
@@ -58,21 +57,6 @@ internal fun Navigator.openLinkedArticle(
             instanceId = Uuid.random().toString(),
         ),
     )
-}
-
-/** Opens the article image gallery on top of the reading scene. */
-internal fun Navigator.openImages(
-    urls: List<String>,
-    index: Int,
-    source: NavKey = state.currentKey,
-) {
-    if (urls.isEmpty() || index !in urls.indices) return
-    // A second tap while the gallery is already open must not stack another copy.
-    if (state.currentSubStack.lastOrNull() is ImageGalleryRoute) return
-    if (source is ArticleRoute) {
-        if (!canInteractWithArticle(source)) return
-    } else if (source !is ArticleRepliesRoute || state.currentKey != source) return
-    navigate(ImageGalleryRoute(urls, index))
 }
 
 internal fun Navigator.canInteractWithArticle(article: ArticleRoute): Boolean =

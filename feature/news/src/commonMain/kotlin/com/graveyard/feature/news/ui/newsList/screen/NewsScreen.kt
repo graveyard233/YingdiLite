@@ -80,7 +80,7 @@ fun NewsScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = colors.surfaceContainerLowest,
+        containerColor = colors.surface,
         topBar = {
             Column {
                 TopAppBar(

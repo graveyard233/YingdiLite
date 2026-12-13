@@ -65,7 +65,7 @@ internal fun NewsArticleItem(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .background(if (selected) colors.secondaryContainer else colors.surfaceContainerLowest)
+                .background(if (selected) colors.secondaryContainer else colors.surface)
                 .clickable(onClick = onClick)
                 .semantics(mergeDescendants = true) { this.selected = selected },
         ) {

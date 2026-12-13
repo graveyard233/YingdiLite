@@ -34,12 +34,15 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -129,6 +132,14 @@ internal fun ArticleCommentsPage(
         canScroll = { canScroll },
         snapAnimationSpec = tween(150),
     )
+    // 顶栏保持小标题高度，仅随内容滚动在 surface / surfaceContainer 之间切换底色。
+    val topBarState = rememberSaveable(saver = TopAppBarState.Saver) {
+        TopAppBarState(initialHeightOffsetLimit = -Float.MAX_VALUE, initialHeightOffset = 0f, initialContentOffset = 0f)
+    }
+    val topBarScrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(
+        scrollableState = listState,
+        state = topBarState,
+    )
     val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
     LaunchedEffect(canScroll) {
         if (!canScroll) {
@@ -139,7 +150,8 @@ internal fun ArticleCommentsPage(
     Scaffold(
         modifier = Modifier.fillMaxSize()
             .blur(if (commentActionsVisible) 24.dp else 0.dp)
-            .nestedScroll(bottomBarScrollBehavior.nestedScrollConnection),
+            .nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
+            .nestedScroll(topBarScrollBehavior.nestedScrollConnection),
         contentWindowInsets = stableSafeDrawing,
         topBar = {
             TopAppBar(
@@ -149,6 +161,7 @@ internal fun ArticleCommentsPage(
                         Icon(AppIcon.ArrowBack.imageVector, stringResource(Res.string.article_back_to_detail))
                     }
                 },
+                scrollBehavior = topBarScrollBehavior,
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },

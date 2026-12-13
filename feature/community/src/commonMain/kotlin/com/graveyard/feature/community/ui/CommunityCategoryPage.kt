@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.itemKey
 import com.graveyard.core.designsystem.component.CommonList
+import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostOrder
 import com.graveyard.core.model.community.CommunityTopPost
@@ -51,9 +52,11 @@ internal fun CommunityCategoryPage(
     isCurrentPage: () -> Boolean,
     onRefreshTopPosts: () -> Unit,
     onSelectOrder: (CommunityPostOrder) -> Unit,
+    onImageClick: (urls: List<String>, index: Int) -> Unit,
+    onDeckClick: (game: Game, deckId: Long) -> Unit,
     onCopyDeckCode: (String) -> Unit,
-    onPostClick: (CommunityPost) -> Unit = {},
-    onTopPostClick: (CommunityTopPost) -> Unit = {},
+    onPostClick: ((CommunityPost) -> Unit)?,
+    onTopPostClick: ((CommunityTopPost) -> Unit)?,
 ) {
     val posts = presenter.items
     val refresh = posts.loadState.refresh
@@ -127,8 +130,8 @@ internal fun CommunityCategoryPage(
                             onToggleExpand = {
                                 if (isCurrentPage()) pinnedExpanded = !pinnedExpanded
                             },
-                            onPostClick = { topPost ->
-                                if (isCurrentPage()) onTopPostClick(topPost)
+                            onPostClick = onTopPostClick?.let { open ->
+                                { topPost -> if (isCurrentPage()) open(topPost) }
                             },
                             modifier = itemModifier,
                         )
@@ -206,7 +209,15 @@ internal fun CommunityCategoryPage(
                         CommunityPostCard(
                             post = post,
                             nowEpochSeconds = nowEpochSeconds,
-                            onClick = { if (isCurrentPage()) onPostClick(post) },
+                            onClick = onPostClick?.let { open ->
+                                { if (isCurrentPage()) open(post) }
+                            },
+                            onImageClick = { urls, imageIndex ->
+                                if (isCurrentPage()) onImageClick(urls, imageIndex)
+                            },
+                            onDeckClick = { game, deckId ->
+                                if (isCurrentPage()) onDeckClick(game, deckId)
+                            },
                             onCopyDeckCode = { code ->
                                 if (isCurrentPage()) onCopyDeckCode(code)
                             },

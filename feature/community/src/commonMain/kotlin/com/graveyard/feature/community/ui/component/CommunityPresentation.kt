@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.intl.Locale
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
+import com.graveyard.core.model.card.Game
+import com.graveyard.core.model.community.CommunityDeckSummary
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_class_death_knight
@@ -80,6 +82,11 @@ internal fun formatCommunityCount(count: Int): String {
             stringResource(Res.string.community_count_ten_thousand, "$whole.$decimal")
         }
     }
+}
+
+internal fun CommunityDeckSummary.supportedGame(): Game? = when (deckType.trim().lowercase()) {
+    "hearthstone" -> Game.Hearthstone
+    else -> null
 }
 
 internal fun formatCommunityDust(value: Int): String =

@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.graveyard.core.designsystem.component.AuthorLevelBadge
+import com.graveyard.core.designsystem.component.AuthorNameLine
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentThread
@@ -264,32 +265,33 @@ private fun CommentAuthorHeader(
     ) {
         CommentAvatar(comment, 40.dp)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(
+            AuthorNameLine(
+                // Reply rows hide level, so they hide badges as well.
+                badges = if (showLevel) author.badges else emptyList(),
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                tags = {
+                    if (showLevel) {
+                        AuthorLevelBadge(level = author.level)
+                    }
+                    if (isManager) {
+                        Text(
+                            text = stringResource(Res.string.article_comment_manager),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                                .background(MaterialTheme.colorScheme.tertiaryContainer)
+                                .padding(horizontal = 5.dp, vertical = 2.dp),
+                        )
+                    }
+                },
             ) {
                 Text(
                     text = author.username.ifBlank { "—" },
-                    modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (showLevel) {
-                    AuthorLevelBadge(level = author.level)
-                }
-                if (isManager) {
-                    Text(
-                        text = stringResource(Res.string.article_comment_manager),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.tertiaryContainer)
-                            .padding(horizontal = 5.dp, vertical = 2.dp),
-                    )
-                }
             }
             CommentMetadataText(AnnotatedString(commentMetadata(comment)))
         }
