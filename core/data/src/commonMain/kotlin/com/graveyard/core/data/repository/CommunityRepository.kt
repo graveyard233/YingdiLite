@@ -3,6 +3,7 @@ package com.graveyard.core.data.repository
 import androidx.paging.PagingData
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.community.CommunityPost
+import com.graveyard.core.model.community.CommunityPostDetail
 import com.graveyard.core.model.community.CommunityPostOrder
 import com.graveyard.core.model.community.CommunityTopPost
 import kotlinx.coroutines.flow.Flow
@@ -20,4 +21,7 @@ interface CommunityRepository {
         order: CommunityPostOrder = CommunityPostOrder.Created,
         pageSize: Int = 30,
     ): Flow<PagingData<CommunityPost>>
+
+    /** 仅凭帖子 ID 读取全文，允许从列表之外进入。 */
+    suspend fun getPostDetail(postId: Long): DataResult<CommunityPostDetail>
 }

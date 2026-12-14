@@ -185,12 +185,6 @@ fun ImageGalleryPage(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GalleryChromeButton(
-                    icon = AppIcon.Download,
-                    contentDescription = stringResource(Res.string.image_gallery_download),
-                    onClick = { if (dismissState.isIdle) download(currentUrl) },
-                    enabled = dismissState.isIdle,
-                )
                 // Equal spacers center the position indicator in the row, not between the icons.
                 Spacer(Modifier.weight(1f))
                 // A single image needs no position indicator.
@@ -213,46 +207,57 @@ fun ImageGalleryPage(
                 )
             }
         }
-        if (originalUrl != null && originalStatus != ImageLoadStatus.Loaded) {
-            AnimatedVisibility(
-                visible = chromeVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .graphicsLayer { alpha = dismissState.chromeAlpha }
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
-                    )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                val label = when (originalStatus) {
-                    ImageLoadStatus.Loading -> Res.string.image_gallery_loading_original
-                    ImageLoadStatus.Failed -> Res.string.image_gallery_retry_original
-                    else -> Res.string.image_gallery_view_original
+        AnimatedVisibility(
+            visible = chromeVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .graphicsLayer { alpha = dismissState.chromeAlpha }
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                )
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            Box(Modifier.fillMaxWidth()) {
+                if (originalUrl != null && originalStatus != ImageLoadStatus.Loaded) {
+                    val label = when (originalStatus) {
+                        ImageLoadStatus.Loading -> Res.string.image_gallery_loading_original
+                        ImageLoadStatus.Failed -> Res.string.image_gallery_retry_original
+                        else -> Res.string.image_gallery_view_original
+                    }
+                    Button(
+                        onClick = {
+                            val request = originalRequests[currentPage]
+                            if (dismissState.isIdle && chromeVisible && pagerState.currentPage == currentPage &&
+                                !pagerState.isScrollInProgress &&
+                                (request == null || request.status == ImageLoadStatus.Failed)
+                            ) {
+                                originalRequests[currentPage] = OriginalImageRequest(originalUrl)
+                            }
+                        },
+                        enabled = dismissState.isIdle && chromeVisible && !pagerState.isScrollInProgress &&
+                            originalStatus != ImageLoadStatus.Loading,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ChromeBackground,
+                            contentColor = ChromeContent,
+                            disabledContainerColor = ChromeBackground,
+                            disabledContentColor = ChromeContent.copy(alpha = 0.72f),
+                        ),
+                        modifier = Modifier.align(Alignment.Center),
+                    ) {
+                        Text(stringResource(label))
+                    }
                 }
-                Button(
-                    onClick = {
-                        val request = originalRequests[currentPage]
-                        if (dismissState.isIdle && chromeVisible && pagerState.currentPage == currentPage &&
-                            !pagerState.isScrollInProgress &&
-                            (request == null || request.status == ImageLoadStatus.Failed)
-                        ) {
-                            originalRequests[currentPage] = OriginalImageRequest(originalUrl)
-                        }
-                    },
-                    enabled = dismissState.isIdle && chromeVisible && !pagerState.isScrollInProgress &&
-                        originalStatus != ImageLoadStatus.Loading,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ChromeBackground,
-                        contentColor = ChromeContent,
-                        disabledContainerColor = ChromeBackground,
-                        disabledContentColor = ChromeContent.copy(alpha = 0.72f),
-                    ),
-                ) {
-                    Text(stringResource(label))
-                }
+                GalleryChromeButton(
+                    icon = AppIcon.Download,
+                    contentDescription = stringResource(Res.string.image_gallery_download),
+                    onClick = { if (dismissState.isIdle) download(currentUrl) },
+                    enabled = dismissState.isIdle,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
             }
         }
     }
@@ -265,8 +270,9 @@ private fun GalleryChromeButton(
     contentDescription: String,
     onClick: () -> Unit,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    Surface(shape = CircleShape, color = ChromeBackground) {
+    Surface(modifier = modifier, shape = CircleShape, color = ChromeBackground) {
         IconButton(onClick = onClick, enabled = enabled) {
             Icon(icon.imageVector, contentDescription, tint = ChromeContent)
         }

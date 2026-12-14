@@ -48,27 +48,8 @@ fun CommunityRouteScreen(
     val stateHolder = rememberSaveableStateHolder()
     var visited by rememberSaveable { mutableStateOf(emptyList<Int>()) }
 
-    val clipboard = LocalClipboard.current
     val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
-    val deckCopiedMessage = stringResource(Res.string.community_deck_copied)
-    val deckCopyFailedMessage = stringResource(Res.string.community_deck_copy_failed)
-
-    fun copyDeckCode(code: String) {
-        if (!interactive || code.isBlank()) return
-        coroutineScope.launch {
-            val message = try {
-                clipboard.setClipEntry(plainTextClipEntry(code))
-                deckCopiedMessage
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (_: Exception) {
-                deckCopyFailedMessage
-            }
-            snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(message)
-        }
-    }
+    val copyDeckCode = rememberDeckCopyAction(interactive, snackbarHostState)
 
     LaunchedEffect(viewModel, tagIds, selectedTagId) {
         viewModel.updateCategories(tagIds, selectedTagId)
@@ -113,7 +94,7 @@ fun CommunityRouteScreen(
                     onSelectOrder = { order -> viewModel.selectOrder(tagId, order) },
                     onImageClick = onImageClick,
                     onDeckClick = onDeckClick,
-                    onCopyDeckCode = ::copyDeckCode,
+                    onCopyDeckCode = copyDeckCode,
                     onPostClick = onPostClick,
                     onTopPostClick = onTopPostClick,
                 )
@@ -124,4 +105,31 @@ fun CommunityRouteScreen(
 
 internal class CommunityPostPresenter(val items: LazyPagingItems<CommunityPost>) {
     var hasPresentedContent by mutableStateOf(false)
+}
+
+/** 列表、详情和富文本共用剪贴板反馈，取消页面时同步取消提示。 */
+@Composable
+internal fun rememberDeckCopyAction(interactive: Boolean, snackbarHostState: SnackbarHostState): (String) -> Unit {
+    val clipboard = LocalClipboard.current
+    val coroutineScope = rememberCoroutineScope()
+    val deckCopiedMessage = stringResource(Res.string.community_deck_copied)
+    val deckCopyFailedMessage = stringResource(Res.string.community_deck_copy_failed)
+
+    fun copyDeckCode(code: String) {
+        if (!interactive || code.isBlank()) return
+        coroutineScope.launch {
+            val message = try {
+                clipboard.setClipEntry(plainTextClipEntry(code))
+                deckCopiedMessage
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                deckCopyFailedMessage
+            }
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    return ::copyDeckCode
 }

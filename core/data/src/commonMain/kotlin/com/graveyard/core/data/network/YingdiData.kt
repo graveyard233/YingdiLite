@@ -11,8 +11,10 @@ import com.graveyard.core.data.network.model.HearthstoneDeckResponse
 import com.graveyard.core.data.network.model.NewsListResponse
 import com.graveyard.core.data.network.model.TagDetail
 import com.graveyard.core.data.network.model.TopContentResponse
+import com.graveyard.core.model.community.CommunityPostDetail
 
 internal interface YingdiData {
+
     suspend fun getBannerList(tagId: Int): TopContentResponse
 
     /** Use version 0 for page 1, then reuse the version returned by that response. */
@@ -124,4 +126,8 @@ internal interface YingdiData {
         tagId: Int,
         order: String,
     ): CommunityPostListResponse
+
+    /** 仅读取移动端公开详情，返回已解析的正文及媒体信息。 */
+    suspend fun getCommunityPostDetail(postId: Long): CommunityPostDetail
+
 }

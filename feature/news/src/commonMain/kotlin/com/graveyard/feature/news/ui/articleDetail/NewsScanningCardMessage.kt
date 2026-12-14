@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /** A game card link clicked in the article body. IDs remain the source strings. */
-internal data class NewsScanningCardOpen(
+data class NewsScanningCardOpen(
     val game: String,
     val cardId: String,
     val cardName: String,

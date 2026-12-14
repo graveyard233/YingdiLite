@@ -53,35 +53,19 @@ import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.designsystem.platform.plainTextClipEntry
 import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.RichContentReadingState
-import com.graveyard.core.designsystem.webview.RichContentView
 import com.graveyard.core.designsystem.webview.page.WebPageSource
 import com.graveyard.core.designsystem.webview.page.WebPageState
 import com.graveyard.core.designsystem.webview.page.WebPageView
-import com.graveyard.core.designsystem.webview.platform.WebNavigationDecision
 import com.graveyard.core.designsystem.webview.platform.WebViewInteraction
-import com.graveyard.feature.news.ui.articleDetail.NEWS_CARD_MESSAGE
-import com.graveyard.feature.news.ui.articleDetail.NEWS_CARD_TYPE_ARTICLE
-import com.graveyard.feature.news.ui.articleDetail.NEWS_CARD_TYPE_POST
-import com.graveyard.feature.news.ui.articleDetail.NEWS_DECK_MESSAGE
-import com.graveyard.feature.news.ui.articleDetail.NEWS_SCANNING_CARD_MESSAGE
-import com.graveyard.feature.news.ui.articleDetail.NEWS_USER_CARD_MESSAGE
-import com.graveyard.feature.news.ui.articleDetail.NewsDeckMessage
-import com.graveyard.feature.news.ui.articleDetail.NewsDetailTemplate
+import com.graveyard.feature.news.ui.articleDetail.NewsRichContent
 import com.graveyard.feature.news.ui.articleDetail.NewsScanningCardOpen
-import com.graveyard.feature.news.ui.articleDetail.asNewsCardOpen
-import com.graveyard.feature.news.ui.articleDetail.asNewsDeckMessage
-import com.graveyard.feature.news.ui.articleDetail.asNewsScanningCardOpen
-import com.graveyard.feature.news.ui.articleDetail.asNewsUserCardOpen
 import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.data.result.DataException
-import com.graveyard.core.designsystem.webview.RichContentEvent
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleInteractionBar
 import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
 import com.graveyard.feature.news.viewmodel.ArticleUiState
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_deck_copied
@@ -157,19 +141,11 @@ internal fun ArticleDetailPage(
     val deckCopiedMessage = stringResource(Res.string.article_deck_copied)
     val deckCopyFailedMessage = stringResource(Res.string.article_deck_copy_failed)
     val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
-    // Deck card actions arrive as templateMessage("newsDeck", {...}); see news_detail.html.
-    fun onDeckMessage(message: NewsDeckMessage) {
-        when (message) {
-            is NewsDeckMessage.Copy -> coroutineScope.launch {
-                val copied = runCatching {
-                    clipboard.setClipEntry(plainTextClipEntry(message.code))
-                }.isSuccess
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(if (copied) deckCopiedMessage else deckCopyFailedMessage)
-            }
-            is NewsDeckMessage.Link -> {
-                onDeckLinkClick(message.type, message.game, message.id)
-            }
+    fun copyDeckCode(code: String) {
+        coroutineScope.launch {
+            val copied = runCatching { clipboard.setClipEntry(plainTextClipEntry(code)) }.isSuccess
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(if (copied) deckCopiedMessage else deckCopyFailedMessage)
         }
     }
     Scaffold(
@@ -314,62 +290,21 @@ internal fun ArticleDetailPage(
                     onRetry = onRetry,
                 )
                 uiState.content != null -> webContentHost {
-                    RichContentView(
-                        template = NewsDetailTemplate,
+                    NewsRichContent(
                         contentKey = "news:${uiState.content.articleId}",
                         html = uiState.content.html,
                         baseUrl = uiState.content.baseUrl,
+                        newsAuthor = uiState.newsAuthor,
                         readingState = readingState,
-                        controller = contentController,
-                        isVisible = contentVisible,
-                        templateData = buildJsonObject {
-                            put("typography", NewsDetailTemplate.typography())
-                            val newsAuthor = uiState.newsAuthor
-                            put("author", buildJsonObject {
-                                put("id", newsAuthor.id)
-                                put("username", newsAuthor.username)
-                                put("head", newsAuthor.head)
-                                put("credits", newsAuthor.credits)
-                                put("level", newsAuthor.level)
-                                put("badgeJson", newsAuthor.badgeJson)
-                            })
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                        interaction = WebViewInteraction.NestedScroll,
-                        onNavigation = { request ->
-                            if (request.url.startsWith("https://", true) || request.url.startsWith("http://", true)) {
-                                WebNavigationDecision.OpenExternal
-                            } else WebNavigationDecision.Block
-                        },
-                        onEvent = { event ->
-                            when (event) {
-                                is RichContentEvent.Rendered -> onContentRendered()
-                                is RichContentEvent.ImageClick -> onImageClick(event.urls, event.index)
-                                is RichContentEvent.TemplateMessage -> {
-                                    when (event.name) {
-                                        NEWS_DECK_MESSAGE -> event.asNewsDeckMessage()?.let(::onDeckMessage)
-                                        NEWS_CARD_MESSAGE -> event.asNewsCardOpen()?.let { message ->
-                                            when (message.type) {
-                                                NEWS_CARD_TYPE_ARTICLE -> onCardOpen(message.id, message.title)
-                                                NEWS_CARD_TYPE_POST -> {
-                                                    onCommunityPostOpen(message.id, message.title)
-                                                }
-                                                else -> Unit
-                                            }
-                                        }
-                                        NEWS_SCANNING_CARD_MESSAGE -> event.asNewsScanningCardOpen()?.let { message ->
-                                            if (contentVisible) onScanningCardOpen(message)
-                                        }
-                                        NEWS_USER_CARD_MESSAGE -> event.asNewsUserCardOpen()?.let { message ->
-                                            // TODO: open the user profile using message.id and message.username.
-                                            Unit
-                                        }
-                                        else -> Unit
-                                    }
-                                }
-                                else -> Unit
-                            }
-                        }
+                        contentController = contentController,
+                        contentVisible = contentVisible,
+                        onContentRendered = onContentRendered,
+                        onImageClick = onImageClick,
+                        onCopyCode = ::copyDeckCode,
+                        onDeckLinkClick = onDeckLinkClick,
+                        onCardOpen = onCardOpen,
+                        onCommunityPostOpen = onCommunityPostOpen,
+                        onScanningCardOpen = onScanningCardOpen,
                     )
                 }
             }

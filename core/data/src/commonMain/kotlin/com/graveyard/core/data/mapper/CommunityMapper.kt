@@ -90,7 +90,7 @@ private fun String.toHttpsImageUrl(): String =
     if (isEmpty()) "" else cleartextImageUrl.replaceFirst(this, "https://")
 
 /** `imgs` 用反引号分隔多张图片，旧数据兼容分号；明文 http 地址改为 https。 */
-private fun splitCommunityImageUrls(raw: String): List<String> =
+internal fun splitCommunityImageUrls(raw: String): List<String> =
     raw.split(communityImageSeparator)
         .map(String::trim)
         .filter(String::isNotEmpty)
@@ -113,7 +113,7 @@ private fun sanitizeCommunitySummary(raw: String): String {
 }
 
 /** 复用新闻 `tag_json` 的元素形状 `{"id": 17, "tag": "炉石传说"}`；解析失败降级为空列表。 */
-private fun parseCommunityTagLabels(raw: String): List<String> {
+internal fun parseCommunityTagLabels(raw: String): List<String> {
     if (raw.isBlank()) return emptyList()
     return runCatching {
         embeddedJson.decodeFromString<List<NewsArticleTag>>(raw)
@@ -132,7 +132,7 @@ private data class CommunityVoteOptionDto(
 )
 
 /** 解析 `type = 15` 话题 PK 的固定双选项数组；不足两项或解析失败时返回空列表。 */
-private fun parseCommunityVoteOptions(raw: String): List<CommunityVoteOption> {
+internal fun parseCommunityVoteOptions(raw: String): List<CommunityVoteOption> {
     if (raw.isBlank()) return emptyList()
     val options = runCatching {
         embeddedJson.decodeFromString<List<CommunityVoteOptionDto>>(raw)
@@ -194,7 +194,7 @@ private fun parseRarityCounts(raw: String): CommunityDeckRarityCounts {
 }
 
 /** 空串表示没有卡组；解析失败或缺少有效标识时返回 null，不让一条坏数据拖垮整页。 */
-private fun parseCommunityDeckSummary(raw: String): CommunityDeckSummary? {
+internal fun parseCommunityDeckSummary(raw: String): CommunityDeckSummary? {
     if (raw.isBlank()) return null
     val info = runCatching { embeddedJson.decodeFromString<CommunityDeckInfo>(raw) }.getOrNull()
         ?: return null

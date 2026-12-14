@@ -11,6 +11,7 @@ import com.graveyard.core.data.result.DataException
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.data.result.toDataException
 import com.graveyard.core.model.community.CommunityPost
+import com.graveyard.core.model.community.CommunityPostDetail
 import com.graveyard.core.model.community.CommunityPostOrder
 import com.graveyard.core.model.community.CommunityTopPost
 import kotlinx.coroutines.CancellationException
@@ -67,5 +68,15 @@ internal class DefaultCommunityRepository(
                 )
             },
         ).flow
+    }
+
+    override suspend fun getPostDetail(postId: Long): DataResult<CommunityPostDetail> = try {
+        if (postId <= 0L) throw DataException(DataError.Parsing)
+        DataResult.Success(remoteDataSource.getCommunityPostDetail(postId))
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (exception: Exception) {
+        currentCoroutineContext().ensureActive()
+        DataResult.Failure(exception.toDataException().error)
     }
 }

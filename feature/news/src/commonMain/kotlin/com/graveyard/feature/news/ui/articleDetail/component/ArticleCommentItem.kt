@@ -100,6 +100,21 @@ import yingdilite.feature.news.generated.resources.article_comment_view_image
 private const val ReplyPreviewLimit = 3
 private const val CollapsedCommentLines = 5
 
+/** 社区复用新闻一级评论的排版和删除提示，省略回复预览、更多菜单和互动栏。 */
+@Composable
+fun ReadOnlyArticleCommentItem(
+    thread: ArticleCommentThread,
+    onImageClick: (List<String>, Int) -> Unit,
+) {
+    val comment = thread.mainComment
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        CommentAuthorHeader(comment, thread.isManager, onMoreClicked = null)
+        CommentContent(comment, Modifier.padding(top = 6.dp))
+        if (comment.isVisible && !comment.authorDelete) CommentImages(comment.imageUrls, onImageClick)
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+}
+
 @Composable
 internal fun ArticleCommentItem(
     thread: ArticleCommentThread,
@@ -254,7 +269,7 @@ private fun ReplyPreview(
 private fun CommentAuthorHeader(
     comment: ArticleComment,
     isManager: Boolean,
-    onMoreClicked: () -> Unit,
+    onMoreClicked: (() -> Unit)?,
     showLevel: Boolean = true,
 ) {
     val author = comment.author
@@ -295,7 +310,7 @@ private fun CommentAuthorHeader(
             }
             CommentMetadataText(AnnotatedString(commentMetadata(comment)))
         }
-        CommentIconButton(
+        if (onMoreClicked != null) CommentIconButton(
             icon = AppIcon.MoreVert,
             label = stringResource(Res.string.article_comment_more),
             onClick = onMoreClicked,

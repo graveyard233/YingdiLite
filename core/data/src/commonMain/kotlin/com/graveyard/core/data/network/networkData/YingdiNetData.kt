@@ -2,8 +2,8 @@ package com.graveyard.core.data.network.networkData
 
 import com.fleeksoft.ksoup.Ksoup
 import com.graveyard.core.data.local.preferences.UserSettings
-import com.graveyard.core.data.network.YingdiData
 import com.graveyard.core.data.network.YingdiApiExecutor
+import com.graveyard.core.data.network.YingdiData
 import com.graveyard.core.data.network.model.ArticleContentResponse
 import com.graveyard.core.data.network.model.CommentGroup
 import com.graveyard.core.data.network.model.CommentListResponse
@@ -18,6 +18,7 @@ import com.graveyard.core.data.network.model.TopContentResponse
 import com.graveyard.core.data.network.sign.YingdiSignedForm
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
+import com.graveyard.core.model.community.CommunityPostDetail
 import io.ktor.client.HttpClient
 import io.ktor.client.request.accept
 import io.ktor.client.request.get
@@ -343,5 +344,15 @@ internal class YingdiNetData(
             allowNullArray = true,
             nullBodyFallback = CommunityPostListResponse(posts = emptyList()),
         )
+    }
+
+    override suspend fun getCommunityPostDetail(postId: Long): CommunityPostDetail {
+        val url = "$mobileBaseUrl/post/$postId"
+        val response = client.get(url) { accept(ContentType.Text.Html) }
+        if (!response.status.isSuccess()) throw DataException(DataError.Http(statusCode = response.status.value))
+        val body = response.bodyAsText()
+        return withContext(Dispatchers.Default) {
+            parseCommunityPostPage(Ksoup.parse(html = body, baseUri = url), postId, json)
+        }
     }
 }

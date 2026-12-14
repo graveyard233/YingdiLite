@@ -97,11 +97,12 @@ private fun readNuxtPage(document: Document, json: Json): ArticlePageMeta? {
 }
 
 /** Reads the fields this page needs from data[0].detail; page scripts are never evaluated. */
-private class NuxtPageReader(source: String, private val json: Json) {
+internal class NuxtPageReader(source: String, private val json: Json) {
     private val tokens = tokenize(source)
     private val bindings = mutableMapOf<String, String>()
 
-    fun read(): ArticlePageMeta? {
+    /** 两种阅读页共用移动端 Nuxt 的函数参数表，只读字面量，不执行脚本。 */
+    private fun rootIndex(): Int? {
         val assignment = tokens.indices.firstOrNull {
             tokens[it] == "window" && tokens.getOrNull(it + 1) == "." &&
                 tokens.getOrNull(it + 2) == "__NUXT__" && tokens.getOrNull(it + 3) == "="
@@ -124,6 +125,31 @@ private class NuxtPageReader(source: String, private val json: Json) {
             body + 2
         }
 
+        return root
+    }
+
+    /** 只暴露 detail.post 的标量字段，避免误读同名的摘要对象或相关推荐。 */
+    fun readCommunityPost(): Pair<NewsAuthor, Map<String, String>>? {
+        val root = rootIndex() ?: return null
+        val data = member(root, "data") ?: return null
+        if (tokens.getOrNull(data.first) != "[") return null
+        val detail = member(data.first + 1, "detail") ?: return null
+        val post = member(detail.first, "post") ?: return null
+        val fields = buildMap {
+            for (name in listOf(
+                "id", "type", "title", "content", "imgs", "cover", "video_url", "tag_json",
+                "reply_num", "like_num", "vote_option_json", "deck_info_json", "created", "iphome", "visible",
+            )) {
+                val value = scalar(post, name) ?: continue
+                val decoded = decodeString(value) ?: value.takeIf { it.toLongOrNull() != null }
+                if (decoded != null) put(name, decoded)
+            }
+        }
+        return (readAuthor(detail.first) ?: NewsAuthor()) to fields
+    }
+
+    fun read(): ArticlePageMeta? {
+        val root = rootIndex() ?: return null
         val data = member(root, "data") ?: return null
         if (tokens.getOrNull(data.first) != "[") return null
         val detail = member(data.first + 1, "detail") ?: return null
@@ -293,7 +319,18 @@ private class NuxtPageReader(source: String, private val json: Json) {
     private fun decodeString(token: String): String? {
         if (!token.startsWith('"')) return null
         return try {
-            json.decodeFromString<String>(token)
+            // 投票帖使用 JS 的 \0 分隔段落。逐对处理转义，保留正文中原本的字面量 \\0。
+            val normalized = if ("\\0" in token) buildString {
+                var index = 0
+                while (index < token.length) {
+                    val ch = token[index++]
+                    if (ch == '\\' && index < token.length) {
+                        val escaped = token[index++]
+                        if (escaped == '0') append("\\n") else append(ch).append(escaped)
+                    } else append(ch)
+                }
+            } else token
+            json.decodeFromString<String>(normalized)
         } catch (_: IllegalArgumentException) {
             null
         }

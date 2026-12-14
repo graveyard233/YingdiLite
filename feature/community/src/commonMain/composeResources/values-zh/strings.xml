@@ -58,4 +58,23 @@
     <string name="community_error_business">暂时无法获取帖子，请稍后重试</string>
     <string name="community_error_parsing">内容解析失败，请稍后重试</string>
     <string name="community_error_generic">暂时无法加载，请稍后重试</string>
+    <string name="community_comments">评论</string>
+    <string name="community_back">返回</string>
+    <string name="community_post">帖子详情</string>
+    <string name="community_poll">投票</string>
+    <string name="community_deck">卡组</string>
+    <string name="community_original">原文</string>
+    <string name="community_counts">%1$d 赞 · %2$d 评论</string>
+    <string name="community_play">打开视频</string>
+    <string name="community_open_failed">无法打开此链接</string>
+    <string name="community_detail_error">帖子加载失败</string>
+    <string name="community_comments_error">评论加载失败</string>
+    <string name="community_comments_empty">暂无可见评论</string>
+    <string name="community_blocklist_error">屏蔽名单读取失败</string>
+    <string name="community_hot_comments">热门评论</string>
+    <string name="community_all_comments">其他评论</string>
+    <string name="community_no_votes">暂无投票</string>
+    <string name="community_use_original">暂时无法显示正文，请查看原文</string>
+    <string name="community_show_export">展开作者的卡组原文</string>
+    <string name="community_hide_export">收起卡组原文</string>
 </resources>

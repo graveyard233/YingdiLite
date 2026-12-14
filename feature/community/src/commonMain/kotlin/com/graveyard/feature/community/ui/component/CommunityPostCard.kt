@@ -175,7 +175,7 @@ internal fun CommunityPostCard(
 
 /** 作者头部：`32dp` 头像 + 昵称 + `Lv.` 等级 + 相对发布时间（不展示 IP 属地）。 */
 @Composable
-private fun CommunityAuthorHeader(
+internal fun CommunityAuthorHeader(
     author: NewsAuthor,
     showTime: Long,
     nowEpochSeconds: Long,
@@ -420,7 +420,7 @@ private fun CommunityStandardPostBody(
 }
 
 @Composable
-private fun CommunityQaTitle(
+internal fun CommunityQaTitle(
     title: String,
     maxLines: Int,
 ) {
@@ -550,7 +550,7 @@ private fun CommunityPostImageCell(
 
 /** `type = 14` 视频帖：16:9 裁切封面（宽屏限宽 460dp）+ 居中播放图标 + 右下角视频角标。 */
 @Composable
-private fun CommunityVideoCover(
+internal fun CommunityVideoCover(
     coverUrl: String,
     wideLayout: Boolean,
 ) {
@@ -596,9 +596,10 @@ private fun CommunityVideoCover(
 
 /** `type = 15` PK 投票模块：只读双色占比条 + 取整百分比 + 票数对比。 */
 @Composable
-private fun CommunityPkVoteBox(
+internal fun CommunityPkVoteBox(
     first: CommunityVoteOption,
     second: CommunityVoteOption,
+    maxOptionLines: Int = 2,
 ) {
     val colors = MaterialTheme.colorScheme
     val (firstPct, secondPct) = calculatePkPercentages(first.voteCount, second.voteCount)
@@ -630,7 +631,7 @@ private fun CommunityPkVoteBox(
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelLarge,
                     color = colors.primary,
-                    maxLines = 2,
+                    maxLines = maxOptionLines,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -655,7 +656,7 @@ private fun CommunityPkVoteBox(
                         ),
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.tertiary,
-                        maxLines = 2,
+                        maxLines = maxOptionLines,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -723,7 +724,7 @@ private fun CommunityPkVoteBox(
  * - 底部：传说 / 史诗 / 稀有 / 普通 四色圆点张数胶囊（FlowRow 自适应换行）。
  */
 @Composable
-private fun CommunityDeckPanel(
+internal fun CommunityDeckPanel(
     deck: CommunityDeckSummary,
     largeText: Boolean,
     onDeckClick: (game: Game, deckId: Long) -> Unit,
