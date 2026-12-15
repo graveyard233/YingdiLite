@@ -1,11 +1,11 @@
 package com.graveyard.core.data.network.model
 
 import com.graveyard.core.data.repository.ArticleViewerState
-import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.author.Author
 
 internal data class ArticleContentResponse(
     val html: String,
-    val newsAuthor: NewsAuthor,
+    val newsAuthor: Author,
     val replyNum: String = "",
     val likeNum: String = "",
     val hateNum: String = "",

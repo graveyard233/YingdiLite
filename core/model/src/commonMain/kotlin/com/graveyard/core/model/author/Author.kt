@@ -1,4 +1,4 @@
-package com.graveyard.core.model.news
+package com.graveyard.core.model.author
 
 import com.graveyard.core.model.user.calculateUserLevel
 import com.graveyard.core.model.user.parseAuthorBadgeUrls
@@ -6,12 +6,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
 @Serializable
-data class NewsAuthor(
+data class Author(
     val id: Long = 0L,
     val username: String = "",
     val head: String = "",
     val credits: Long = 0L,
-    // Raw `badge_json` string; kept as-is because the article WebView template consumes it.
+    // Raw `badge_json` string; kept as-is because the WebView content templates consume it.
     val badgeJson: String = "",
     // HTML can supply a level without credits; 0 means the level is unavailable.
     @Transient

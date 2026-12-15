@@ -1,7 +1,7 @@
 package com.graveyard.feature.news.navigation
 
 import com.graveyard.core.data.repository.ArticleVote
-import com.graveyard.core.model.news.ArticleCommentVote
+import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -36,6 +36,6 @@ sealed interface ArticleAuthAction : AuthContinuation {
     data class SetCommentVote(
         override val postId: Long,
         val commentId: Long,
-        val vote: ArticleCommentVote,
+        val vote: CommentVote,
     ) : ArticleAuthAction
 }

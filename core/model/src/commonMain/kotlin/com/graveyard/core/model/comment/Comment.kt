@@ -1,9 +1,10 @@
-package com.graveyard.core.model.news
+package com.graveyard.core.model.comment
 
+import com.graveyard.core.model.author.Author
 import kotlinx.serialization.Serializable
 
-/** A comment from a news article, mapped from the network response. */
-data class ArticleComment(
+/** A comment on a post (news article or community post), mapped from the network response. */
+data class Comment(
     val id: Long,
     val content: String,
     val imageUrls: List<String>,
@@ -17,31 +18,31 @@ data class ArticleComment(
     val authorDelete: Boolean,
     val isVisible: Boolean,
     val ipHome: String,
-    val action: ArticleCommentVote,
-    val author: NewsAuthor,
+    val action: CommentVote,
+    val author: Author,
 )
 
 /** A main comment and the reply preview returned with it. */
-data class ArticleCommentThread(
-    val mainComment: ArticleComment,
-    val replies: List<ArticleComment>,
+data class CommentThread(
+    val mainComment: Comment,
+    val replies: List<Comment>,
     val isManager: Boolean,
 )
 
-enum class ArticleCommentOrder(val apiValue: String) {
+enum class CommentOrder(val apiValue: String) {
     Hot("hot"),
     Created("created"),
 }
 
 /** The authenticated viewer's state for a comment. */
 @Serializable
-enum class ArticleCommentVote { None, Like, Dislike }
+enum class CommentVote { None, Like, Dislike }
 
-enum class ArticleCommentVoteAction { Like, CancelLike, Dislike, CancelDislike }
+enum class CommentVoteAction { Like, CancelLike, Dislike, CancelDislike }
 
 /** Metadata returned alongside each comment-list response. */
-data class ArticleCommentsMetadata(
-    val hotComments: List<ArticleCommentThread> = emptyList(),
+data class CommentsMetadata(
+    val hotComments: List<CommentThread> = emptyList(),
     val hotNum: Int = 0,
     val normalNum: Int = 0,
 )

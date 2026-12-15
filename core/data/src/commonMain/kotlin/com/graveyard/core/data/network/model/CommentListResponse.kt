@@ -218,7 +218,7 @@ internal data class CommentItem(
 /**
  * 评论作者信息，对应评论对象中的 `user`。
  *
- * 与新闻列表中的 [NewsAuthor] 字段基本相同（id / username / head / credits / badge_json），
+ * 与新闻列表中的 [NewsListAuthor] 字段基本相同（id / username / head / credits / badge_json），
  * 但这里独立建模，避免评论接口字段变动影响新闻列表解析。
  */
 @Serializable
@@ -232,7 +232,7 @@ internal data class CommentUser(
     /** 头像 URL。 */
     val head: String = "",
 
-    /** 用户积分/经验值，可用于计算等级（见 `core:model` 的 NewsAuthor 等级表）。 */
+    /** 用户积分/经验值，可用于计算等级（见 `core:model` 的 Author 等级表）。 */
     val credits: Long = 0L,
 
     /**

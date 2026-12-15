@@ -1,9 +1,9 @@
 package com.graveyard.feature.community.ui.postDetail
 
 import com.graveyard.core.designsystem.webview.article.ArticleAuthor
-import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.author.Author
 
-internal fun NewsAuthor.toArticleAuthor(): ArticleAuthor = ArticleAuthor(
+internal fun Author.toArticleAuthor(): ArticleAuthor = ArticleAuthor(
     id = id,
     username = username,
     head = head,

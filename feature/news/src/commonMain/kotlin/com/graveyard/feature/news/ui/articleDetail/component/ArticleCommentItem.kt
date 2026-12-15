@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -73,9 +74,9 @@ import coil3.compose.AsyncImage
 import com.graveyard.core.designsystem.component.AuthorLevelBadge
 import com.graveyard.core.designsystem.component.AuthorNameLine
 import com.graveyard.core.designsystem.icons.AppIcon
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleCommentThread
-import com.graveyard.core.model.news.ArticleCommentVote
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentThread
+import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.feature.news.viewmodel.CommentVoteUiState
 import com.graveyard.feature.news.ui.newsList.component.relativeNewsTime
 import kotlin.time.Clock
@@ -103,7 +104,7 @@ private const val CollapsedCommentLines = 5
 /** 社区复用新闻一级评论的排版和删除提示，省略回复预览、更多菜单和互动栏。 */
 @Composable
 fun ReadOnlyArticleCommentItem(
-    thread: ArticleCommentThread,
+    thread: CommentThread,
     onImageClick: (List<String>, Int) -> Unit,
 ) {
     val comment = thread.mainComment
@@ -117,13 +118,13 @@ fun ReadOnlyArticleCommentItem(
 
 @Composable
 internal fun ArticleCommentItem(
-    thread: ArticleCommentThread,
+    thread: CommentThread,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
-    onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
+    onLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: Comment, parentCommentId: Long) -> Unit,
     onViewReplies: (commentId: Long) -> Unit,
-    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
+    onReplyClick: (Comment, Long) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     showDivider: Boolean = true,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
@@ -183,16 +184,16 @@ internal fun ArticleCommentItem(
 
 @Composable
 internal fun ArticleThreadCommentItem(
-    comment: ArticleComment,
+    comment: Comment,
     parentCommentId: Long,
     isManager: Boolean,
     isRoot: Boolean,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
-    onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
+    onLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: Comment, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
-    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
+    onReplyClick: (Comment, Long) -> Unit = { _, _ -> },
     isBlocked: Boolean = false,
     unblockPending: Boolean = false,
     onUnblockUser: (Long) -> Unit = {},
@@ -209,17 +210,17 @@ internal fun ArticleThreadCommentItem(
 
 @Composable
 private fun CommentBody(
-    comment: ArticleComment,
+    comment: Comment,
     parentCommentId: Long,
     isManager: Boolean,
     showLevel: Boolean,
     collapsible: Boolean,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
-    onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
+    onLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: Comment, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState>,
-    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
+    onReplyClick: (Comment, Long) -> Unit = { _, _ -> },
     isBlocked: Boolean = false,
     unblockPending: Boolean = false,
     onUnblockUser: (Long) -> Unit = {},
@@ -240,14 +241,14 @@ private fun CommentBody(
 
 @Composable
 private fun ReplyPreview(
-    comment: ArticleComment,
+    comment: Comment,
     parentCommentId: Long,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
-    onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
+    onLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: Comment, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState>,
-    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
+    onReplyClick: (Comment, Long) -> Unit = { _, _ -> },
     isBlocked: Boolean = false,
     unblockPending: Boolean = false,
     onUnblockUser: (Long) -> Unit = {},
@@ -267,7 +268,7 @@ private fun ReplyPreview(
 
 @Composable
 private fun CommentAuthorHeader(
-    comment: ArticleComment,
+    comment: Comment,
     isManager: Boolean,
     onMoreClicked: (() -> Unit)?,
     showLevel: Boolean = true,
@@ -319,7 +320,7 @@ private fun CommentAuthorHeader(
 }
 
 @Composable
-private fun CommentAvatar(comment: ArticleComment, size: Dp) {
+private fun CommentAvatar(comment: Comment, size: Dp) {
     Box(
         modifier = Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center,
@@ -342,7 +343,7 @@ private fun CommentAvatar(comment: ArticleComment, size: Dp) {
 }
 
 @Composable
-private fun ReplyContent(comment: ArticleComment) {
+private fun ReplyContent(comment: Comment) {
     val deleted = comment.authorDelete || !comment.isVisible
     val avatarDescription = stringResource(Res.string.article_comment_avatar, comment.author.username)
     val deletedText = stringResource(Res.string.article_comment_deleted)
@@ -387,7 +388,7 @@ private fun ReplyContent(comment: ArticleComment) {
 }
 
 @Composable
-private fun CommentContent(comment: ArticleComment, modifier: Modifier = Modifier, collapsible: Boolean = true) {
+private fun CommentContent(comment: Comment, modifier: Modifier = Modifier, collapsible: Boolean = true) {
     if (comment.authorDelete || !comment.isVisible) {
         Text(
             text = stringResource(Res.string.article_comment_deleted),
@@ -442,7 +443,7 @@ private fun CommentContent(comment: ArticleComment, modifier: Modifier = Modifie
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun commentMetadata(comment: ArticleComment): String {
+private fun commentMetadata(comment: Comment): String {
     val time = relativeNewsTime(comment.created, Clock.System.now().epochSeconds)
     val location = comment.ipHome.takeUnless {
         it.isBlank() || it.equals("未知地点", ignoreCase = true) || it.equals("unknown", ignoreCase = true)
@@ -465,13 +466,13 @@ private fun CommentMetadataText(metadata: AnnotatedString, modifier: Modifier = 
 
 @Composable
 private fun ReplyFooter(
-    comment: ArticleComment,
+    comment: Comment,
     parentCommentId: Long,
-    onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
+    onLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: Comment, parentCommentId: Long) -> Unit,
     voteStates: Map<Long, CommentVoteUiState>,
-    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
+    onReplyClick: (Comment, Long) -> Unit = { _, _ -> },
 ) {
     val metadata = AnnotatedString(commentMetadata(comment))
     val deleted = comment.authorDelete || !comment.isVisible
@@ -557,19 +558,19 @@ private fun CommentImages(
 @OptIn(ExperimentalTime::class)
 @Composable
 private fun CommentActions(
-    comment: ArticleComment,
+    comment: Comment,
     parentCommentId: Long,
-    onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
+    onLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
     modifier: Modifier = Modifier,
-    onMoreClicked: ((comment: ArticleComment, parentCommentId: Long) -> Unit)? = null,
+    onMoreClicked: ((comment: Comment, parentCommentId: Long) -> Unit)? = null,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
-    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
+    onReplyClick: (Comment, Long) -> Unit = { _, _ -> },
 ) {
     val voteState = voteStates[comment.id]
     val vote = voteState?.vote ?: comment.action
-    val likeAllowed = vote != ArticleCommentVote.Dislike
-    val dislikeAllowed = vote != ArticleCommentVote.Like
+    val likeAllowed = vote != CommentVote.Dislike
+    val dislikeAllowed = vote != CommentVote.Like
     val likeNum = voteState?.likeNum ?: comment.likeNum
     val hateNum = voteState?.hateNum ?: comment.hateNum
     val pending = voteState?.isPending == true
@@ -599,25 +600,25 @@ private fun CommentActions(
                 Spacer(Modifier.weight(1f))
                 CommentAction(
                     modifier = Modifier.widthIn(max = maxVoteWidth),
-                    icon = if (vote == ArticleCommentVote.Like) AppIcon.FireFill else AppIcon.Fire,
+                    icon = if (vote == CommentVote.Like) AppIcon.FireFill else AppIcon.Fire,
                     count = likeNum,
                     label = stringResource(Res.string.article_comment_like),
                     countLabel = stringResource(Res.string.article_comment_like_count, likeNum.toString()),
                     onClick = { onLikeClicked(comment, parentCommentId) },
-                    selected = vote == ArticleCommentVote.Like,
-                    tint = if (vote == ArticleCommentVote.Like) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    selected = vote == CommentVote.Like,
+                    tint = if (vote == CommentVote.Like) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     enabled = !pending && !coolingDown && likeAllowed,
                     coolingDown = coolingDown && likeAllowed,
                     cooldownProgress = { cooldownProgress.value },
                 )
                 CommentAction(
                     modifier = Modifier.widthIn(max = maxVoteWidth),
-                    icon = if (vote == ArticleCommentVote.Dislike) AppIcon.ThumbDownFill else AppIcon.ThumbDown,
+                    icon = if (vote == CommentVote.Dislike) AppIcon.ThumbDownFill else AppIcon.ThumbDown,
                     count = hateNum,
                     label = stringResource(Res.string.article_comment_dislike),
                     countLabel = stringResource(Res.string.article_comment_dislike_count, hateNum.toString()),
                     onClick = { onDislikeClicked(comment, parentCommentId) },
-                    selected = vote == ArticleCommentVote.Dislike,
+                    selected = vote == CommentVote.Dislike,
                     enabled = !pending && !coolingDown && dislikeAllowed,
                     coolingDown = coolingDown && dislikeAllowed,
                     cooldownProgress = { cooldownProgress.value },
@@ -721,7 +722,9 @@ private fun CommentIconButton(
 @Composable
 private fun CommentTooltip(label: String, content: @Composable () -> Unit) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+            positioning = TooltipAnchorPosition.Above,
+        ),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),
     ) {

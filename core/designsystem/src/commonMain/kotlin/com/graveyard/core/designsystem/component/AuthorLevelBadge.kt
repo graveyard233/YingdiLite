@@ -26,7 +26,7 @@ import yingdilite.core.designsystem.generated.resources.author_level_value
  *
  * 尺寸仍为 `labelSmall` + `extraSmall` 圆角 + 5×1dp 内边距，避免改变既有作者行排版。
  *
- * [level] <= 0 表示等级未知（见 `NewsAuthor.level`），此时不渲染任何内容。
+ * [level] <= 0 表示等级未知（见 `Author.level`），此时不渲染任何内容。
  */
 @Composable
 fun AuthorLevelBadge(

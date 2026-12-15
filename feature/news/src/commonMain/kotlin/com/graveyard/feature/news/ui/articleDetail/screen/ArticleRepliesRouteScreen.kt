@@ -21,8 +21,8 @@ import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.core.designsystem.component.ReplyTarget
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleCommentVote
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.feature.news.navigation.UserRelationshipAuthAction
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
@@ -76,7 +76,7 @@ fun ArticleRepliesRouteScreen(
     val likeMessage = stringResource(Res.string.article_auth_like)
     val dislikeMessage = stringResource(Res.string.article_auth_hate)
     val commentMessage = stringResource(Res.string.article_auth_comment)
-    fun openEditor(comment: ArticleComment, rootId: Long) {
+    fun openEditor(comment: Comment, rootId: Long) {
         if (!commentsInteractive || authState == AuthState.Restoring || authResult != null) return
         val target = ReplyTarget(articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size, rootId)
         when (authState) {
@@ -85,13 +85,13 @@ fun ArticleRepliesRouteScreen(
             AuthState.Restoring -> Unit
         }
     }
-    fun submitVote(comment: ArticleComment, target: ArticleCommentVote) {
+    fun submitVote(comment: Comment, target: CommentVote) {
         if (!commentsInteractive || authState == AuthState.Restoring || authResult != null) return
         viewModel.cacheCommentSnapshot(comment)
         val postId = articleId.toLongOrNull() ?: return
         when (authState) {
             AuthState.Guest -> onRequireLogin(ArticleAuthAction.SetCommentVote(postId, comment.id, target),
-                if (target == ArticleCommentVote.Dislike) dislikeMessage else likeMessage)
+                if (target == CommentVote.Dislike) dislikeMessage else likeMessage)
             is AuthState.Authenticated -> viewModel.vote(comment, target, authState.userId)
             AuthState.Restoring -> Unit
         }
@@ -145,8 +145,8 @@ fun ArticleRepliesRouteScreen(
             }, onLoad = viewModel::loadReplies,
             onOrderSelected = { if (commentsInteractive) viewModel.selectOrder(it) },
             onImageClick = { urls, index -> if (commentsInteractive) onImageClick(urls, index) },
-            onLikeClicked = { comment, _ -> submitVote(comment, ArticleCommentVote.Like) },
-            onDislikeClicked = { comment, _ -> submitVote(comment, ArticleCommentVote.Dislike) },
+            onLikeClicked = { comment, _ -> submitVote(comment, CommentVote.Like) },
+            onDislikeClicked = { comment, _ -> submitVote(comment, CommentVote.Dislike) },
             onMoreClicked = { comment, _ ->
                 if (commentsInteractive) viewModel.openCommentActions(comment)
             },

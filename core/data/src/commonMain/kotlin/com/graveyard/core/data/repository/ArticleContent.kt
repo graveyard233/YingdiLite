@@ -1,13 +1,13 @@
 package com.graveyard.core.data.repository
 
-import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.author.Author
 import kotlinx.serialization.Serializable
 
 data class ArticleContent(
     val articleId: Long,
     val html: String,
     val baseUrl: String,
-    val newsAuthor: NewsAuthor = NewsAuthor(),
+    val newsAuthor: Author = Author(),
     val replyNum: String = "",
     val likeNum: String = "",
     val hateNum: String = "",

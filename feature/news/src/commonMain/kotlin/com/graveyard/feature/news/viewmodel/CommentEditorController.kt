@@ -2,12 +2,12 @@ package com.graveyard.feature.news.viewmodel
 
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.repository.AuthRepository
-import com.graveyard.core.data.repository.NewsRepository
+import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.designsystem.component.ReplyAttachment
 import com.graveyard.core.designsystem.component.ReplyTarget
-import com.graveyard.core.model.news.ArticleComment
+import com.graveyard.core.model.comment.Comment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -36,7 +36,7 @@ data class CommentEditorState(
     val attachments: List<ReplyAttachment> = emptyList(),
     val isSending: Boolean = false,
     val error: DataError? = null,
-    val actionComment: ArticleComment? = null,
+    val actionComment: Comment? = null,
     val deletingId: Long? = null,
     val actionError: DataError? = null,
     val feedback: CommentFeedback? = null,
@@ -46,7 +46,7 @@ data class CommentEditorState(
 internal class CommentEditorController(
     private val postId: Long,
     private val scope: CoroutineScope,
-    private val repository: NewsRepository,
+    private val repository: CommentRepository,
     private val authRepository: AuthRepository,
     private val mutations: CommentMutationStore,
 ) {
@@ -159,7 +159,7 @@ internal class CommentEditorController(
         }
     }
 
-    fun showActions(comment: ArticleComment): Boolean {
+    fun showActions(comment: Comment): Boolean {
         if (comment.author.id != currentUserId() || comment.authorDelete || !comment.isVisible ||
             mutableState.value.deletingId != null) return false
         mutableState.update { it.copy(actionComment = comment, actionError = null) }

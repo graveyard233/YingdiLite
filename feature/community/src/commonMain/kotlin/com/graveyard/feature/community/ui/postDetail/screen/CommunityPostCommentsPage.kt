@@ -13,9 +13,9 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import com.graveyard.core.data.repository.LocalBlocklistState
-import com.graveyard.core.model.news.ArticleCommentOrder
-import com.graveyard.core.model.news.ArticleCommentThread
-import com.graveyard.core.model.news.ArticleCommentsMetadata
+import com.graveyard.core.model.comment.CommentOrder
+import com.graveyard.core.model.comment.CommentThread
+import com.graveyard.core.model.comment.CommentsMetadata
 import com.graveyard.feature.community.navigation.CommunityPresentation
 import com.graveyard.feature.community.ui.component.CommunityErrorState
 import com.graveyard.feature.community.ui.component.communityErrorMessage
@@ -26,16 +26,16 @@ import yingdilite.feature.community.generated.resources.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CommunityPostCommentsPage(
-    order: ArticleCommentOrder,
-    comments: LazyPagingItems<ArticleCommentThread>?,
-    metadata: ArticleCommentsMetadata?,
+    order: CommentOrder,
+    comments: LazyPagingItems<CommentThread>?,
+    metadata: CommentsMetadata?,
     list: LazyListState,
     blocklist: LocalBlocklistState,
     presentation: CommunityPresentation,
     onBack: () -> Unit,
     onRetryBlocklist: () -> Unit,
-    onOrder: (ArticleCommentOrder) -> Unit,
-    commentItem: @Composable (ArticleCommentThread) -> Unit,
+    onOrder: (CommentOrder) -> Unit,
+    commentItem: @Composable (CommentThread) -> Unit,
 ) {
     Scaffold(topBar = {
         TopAppBar(
@@ -47,12 +47,12 @@ internal fun CommunityPostCommentsPage(
                 val latest = stringResource(Res.string.community_latest)
                 Box {
                     TextButton(enabled = presentation.interactive, onClick = { expanded = true }) {
-                        Text((if (order == ArticleCommentOrder.Hot) hot else latest) + " ▾")
+                        Text((if (order == CommentOrder.Hot) hot else latest) + " ▾")
                     }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        ArticleCommentOrder.entries.forEach { option ->
+                        CommentOrder.entries.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(if (option == ArticleCommentOrder.Hot) hot else latest) },
+                                text = { Text(if (option == CommentOrder.Hot) hot else latest) },
                                 onClick = {
                                     expanded = false
                                     onOrder(option)
@@ -81,15 +81,15 @@ internal fun CommunityPostCommentsPage(
 
 @Composable
 private fun CommentList(
-    order: ArticleCommentOrder,
-    comments: LazyPagingItems<ArticleCommentThread>,
-    metadata: ArticleCommentsMetadata?,
+    order: CommentOrder,
+    comments: LazyPagingItems<CommentThread>,
+    metadata: CommentsMetadata?,
     blocked: Set<Long>,
     list: LazyListState,
-    commentItem: @Composable (ArticleCommentThread) -> Unit,
+    commentItem: @Composable (CommentThread) -> Unit,
 ) {
     val hot = remember(order, metadata, blocked) {
-        if (order == ArticleCommentOrder.Hot) metadata?.hotComments.orEmpty()
+        if (order == CommentOrder.Hot) metadata?.hotComments.orEmpty()
             .filter { it.mainComment.isVisible && it.mainComment.author.id !in blocked }
             .distinctBy { it.mainComment.id }
         else emptyList()

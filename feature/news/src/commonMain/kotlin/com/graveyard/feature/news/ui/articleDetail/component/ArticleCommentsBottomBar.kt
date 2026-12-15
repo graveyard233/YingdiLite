@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.designsystem.icons.AppIcon
-import com.graveyard.core.model.news.ArticleCommentOrder
+import com.graveyard.core.model.comment.CommentOrder
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_comments_order_checked
@@ -66,8 +66,8 @@ internal fun ArticleCommentsBottomBar(
     interactionEnabled: Boolean,
     isVoteCoolingDown: Boolean,
     voteCooldownProgress: () -> Float,
-    commentOrder: ArticleCommentOrder,
-    onOrderSelected: (ArticleCommentOrder) -> Unit,
+    commentOrder: CommentOrder,
+    onOrderSelected: (CommentOrder) -> Unit,
     onToTopClick: () -> Unit,
     onFireClick: () -> Unit,
     onHateClick: () -> Unit,
@@ -172,9 +172,9 @@ internal fun ArticleCommentsBottomBar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CommentOrderMenu(
-    order: ArticleCommentOrder,
+    order: CommentOrder,
     enabled: Boolean,
-    onOrderSelected: (ArticleCommentOrder) -> Unit,
+    onOrderSelected: (CommentOrder) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember(order) { mutableStateOf(false) }
@@ -191,7 +191,7 @@ private fun CommentOrderMenu(
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
         ) {
             Text(
-                text = if (order == ArticleCommentOrder.Hot) hotLabel else createdLabel,
+                text = if (order == CommentOrder.Hot) hotLabel else createdLabel,
                 modifier = Modifier.weight(1f, fill = false),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -208,9 +208,9 @@ private fun CommentOrderMenu(
                 clippingEnabled = false,
             ),
         ) {
-            ArticleCommentOrder.entries.forEach { option ->
+            CommentOrder.entries.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(if (option == ArticleCommentOrder.Hot) hotLabel else createdLabel) },
+                    text = { Text(if (option == CommentOrder.Hot) hotLabel else createdLabel) },
                     onClick = {
                         expanded = false
                         if (option != order) onOrderSelected(option)

@@ -76,7 +76,7 @@ internal data class CommunityPostHotComment(
 /**
  * 帖子作者信息。
  *
- * 字段与 [NewsAuthor]、[CommentUser] 相同，这里独立建模，避免社区接口字段变动影响其他列表的解析。
+ * 字段与 [NewsListAuthor]、[CommentUser] 相同，这里独立建模，避免社区接口字段变动影响其他列表的解析。
  */
 @Serializable
 internal data class CommunityPostAuthor(

@@ -4,7 +4,7 @@ import com.graveyard.core.data.network.model.BannerItem
 import com.graveyard.core.data.network.model.NewsArticleTag
 import com.graveyard.core.data.network.model.NewsListItem
 import com.graveyard.core.model.news.NewsArticle
-import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.author.Author
 import com.graveyard.core.model.news.NewsBanner
 import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
@@ -29,7 +29,7 @@ private fun parseTagLabels(raw: String): List<String> {
 
 internal fun NewsListItem.toNewsArticle(): NewsArticle = NewsArticle(
     id = feed.id,
-    author = NewsAuthor(
+    author = Author(
         id = author.id,
         username = author.username,
         head = author.head,

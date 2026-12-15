@@ -2,14 +2,14 @@ package com.graveyard.core.data.paging
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
-import com.graveyard.core.data.mapper.toArticleCommentThread
+import com.graveyard.core.data.mapper.toCommentThread
 import com.graveyard.core.data.network.YingdiData
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.data.result.toDataException
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleRepliesMetadata
-import com.graveyard.core.model.news.ArticleReplyOrder
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentRepliesMetadata
+import com.graveyard.core.model.comment.CommentReplyOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -18,22 +18,22 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal class ArticleRepliesPagingSource(
+internal class CommentRepliesPagingSource(
     private val remoteDataSource: YingdiData,
     private val commentId: Long,
-    private val order: ArticleReplyOrder,
+    private val order: CommentReplyOrder,
     private val pageSize: Int,
-    private val onCommentsLoaded: (List<ArticleComment>) -> Unit,
-    private val onPageLoaded: (ArticleRepliesMetadata) -> Unit,
-) : PagingSource<Long, ArticleComment>() {
+    private val onCommentsLoaded: (List<Comment>) -> Unit,
+    private val onPageLoaded: (CommentRepliesMetadata) -> Unit,
+) : PagingSource<Long, Comment>() {
     private val loadedReplyIds = linkedSetOf<Long>()
     private val requestedCursors = linkedSetOf(0L)
     private val loadMutex = Mutex()
 
-    override suspend fun load(params: LoadParams<Long>): LoadResult<Long, ArticleComment> =
+    override suspend fun load(params: LoadParams<Long>): LoadResult<Long, Comment> =
         loadMutex.withLock { loadPage(params) }
 
-    private suspend fun loadPage(params: LoadParams<Long>): LoadResult<Long, ArticleComment> {
+    private suspend fun loadPage(params: LoadParams<Long>): LoadResult<Long, Comment> {
         val cursor = params.key ?: 0L
         return try {
             if (commentId <= 0L || pageSize <= 0 || cursor !in requestedCursors) {
@@ -61,10 +61,10 @@ internal class ArticleRepliesPagingSource(
             val (pageData, metadata, remoteComments) = withContext(Dispatchers.Default) {
                 val thread = response.copy(
                     replyComments = rawReplies.distinctBy { it.comment.id },
-                ).toArticleCommentThread()
+                ).toCommentThread()
                 Triple(
                     thread.replies.filter { it.id !in loadedReplyIds },
-                    ArticleRepliesMetadata(thread.mainComment, thread.isManager),
+                    CommentRepliesMetadata(thread.mainComment, thread.isManager),
                     (listOf(thread.mainComment) + thread.replies).distinctBy { it.id },
                 )
             }
@@ -89,5 +89,5 @@ internal class ArticleRepliesPagingSource(
         }
     }
 
-    override fun getRefreshKey(state: PagingState<Long, ArticleComment>): Long? = null
+    override fun getRefreshKey(state: PagingState<Long, Comment>): Long? = null
 }

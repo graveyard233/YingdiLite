@@ -33,9 +33,9 @@ import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.webview.page.rememberWebPageState
 import com.graveyard.core.designsystem.component.ReplyTarget
-import com.graveyard.core.model.news.ArticleCommentOrder
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleCommentThread
+import com.graveyard.core.model.comment.CommentOrder
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentThread
 import com.graveyard.feature.news.navigation.NewsLayoutMode
 import com.graveyard.feature.news.navigation.NewsPresentation
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
@@ -95,10 +95,10 @@ internal fun ArticlePaneHost(
     onHateClick: (SnackbarHostState) -> Unit = {},
     onFavoriteClick: () -> Unit = {},
     onLoadComments: () -> Unit,
-    onCommentOrderSelected: (ArticleCommentOrder) -> Unit,
-    onCommentLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onCommentDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onCommentMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
+    onCommentOrderSelected: (CommentOrder) -> Unit,
+    onCommentLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onCommentDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onCommentMoreClicked: (comment: Comment, parentCommentId: Long) -> Unit,
     commentVoteStates: Map<Long, CommentVoteUiState> = emptyMap(),
     articleSnackbarHostState: SnackbarHostState,
     commentsSnackbarHostState: SnackbarHostState,
@@ -107,7 +107,7 @@ internal fun ArticlePaneHost(
     commentActionsContent: @Composable () -> Unit,
 ) {
     // Keep the presenter and scroll position outside the single/dual-pane branches.
-    val commentsFlow: Flow<PagingData<ArticleCommentThread>> = remember(commentsState.feed) {
+    val commentsFlow: Flow<PagingData<CommentThread>> = remember(commentsState.feed) {
         commentsState.feed?.comments ?: emptyFlow()
     }
     val comments = commentsFlow.collectAsLazyPagingItems()
@@ -127,7 +127,7 @@ internal fun ArticlePaneHost(
     val articleReplyAuthor = stringResource(Res.string.article_reply_editor_article)
     val articleReplyPlaceholder = stringResource(Res.string.article_reply_editor_placeholder)
     fun openArticleEditor() = onOpenEditor(ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder))
-    fun openReplyEditor(comment: ArticleComment, rootId: Long) = onOpenEditor(
+    fun openReplyEditor(comment: Comment, rootId: Long) = onOpenEditor(
         ReplyTarget(uiState.articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size, rootId),
     )
     val pagerState = rememberPagerState(

@@ -1,13 +1,13 @@
 package com.graveyard.core.model.community
 
-import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.author.Author
 
 /** 详情的正文来自完整帖子，不能用列表摘要代替。富文本中的插图随正文排版。 */
 data class CommunityPostDetail(
     val id: Long,
     val rawType: Int,
     val title: String,
-    val author: NewsAuthor,
+    val author: Author,
     val created: Long,
     val ipHome: String,
     val tags: List<String>,

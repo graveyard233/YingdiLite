@@ -12,7 +12,7 @@ import com.graveyard.core.model.community.CommunityPostKind
 import com.graveyard.core.model.community.CommunityPostVote
 import com.graveyard.core.model.community.CommunityTopPost
 import com.graveyard.core.model.community.CommunityVoteOption
-import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.author.Author
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -36,7 +36,7 @@ internal fun CommunityPostListItem.toCommunityPost(): CommunityPost {
     val sanitizedHead = author.head.trim().toHttpsImageUrl()
     return CommunityPost(
         id = post.id,
-        author = NewsAuthor(
+        author = Author(
             id = author.id,
             username = author.username,
             head = sanitizedHead,

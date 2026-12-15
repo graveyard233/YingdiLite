@@ -19,7 +19,7 @@ internal data class NewsListResponse(
  */
 @Serializable
 internal data class NewsListItem(
-    val author: NewsAuthor = NewsAuthor(),
+    val author: NewsListAuthor = NewsListAuthor(),
     val feed: NewsFeed = NewsFeed(),
 )
 
@@ -27,7 +27,7 @@ internal data class NewsListItem(
  * 新闻作者信息。
  */
 @Serializable
-internal data class NewsAuthor(
+internal data class NewsListAuthor(
     val id: Long = 0L,
     val username: String = "",
     val head: String = "",

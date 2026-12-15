@@ -14,7 +14,7 @@ val newsModule = module {
     }
     viewModel { parameters ->
         ArticleRepliesViewModel(
-            repository = get(),
+            commentRepository = get(),
             authRepository = get(),
             userSettingRepository = get(),
             articleId = parameters[0],
@@ -26,6 +26,7 @@ val newsModule = module {
     viewModel { parameters ->
         ArticleViewModel(
             repository = get(),
+            commentRepository = get(),
             cardRepository = get(),
             authRepository = get(),
             userSettingRepository = get(),

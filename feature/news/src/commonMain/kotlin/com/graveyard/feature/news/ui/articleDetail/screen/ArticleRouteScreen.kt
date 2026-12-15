@@ -16,8 +16,8 @@ import androidx.compose.ui.unit.dp
 import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.result.DataError
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleCommentVote
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.feature.news.navigation.ArticleAuthAction
@@ -154,7 +154,7 @@ fun ArticleRouteScreen(
         is ArticleAuthAction.OpenCommentEditor -> commentMessage
         is ArticleAuthAction.SetVote -> if (action.vote == ArticleVote.Hate) hateMessage else likeMessage
         is ArticleAuthAction.SetCollected -> collectMessage
-        is ArticleAuthAction.SetCommentVote -> if (action.vote == ArticleCommentVote.Dislike) hateMessage else likeMessage
+        is ArticleAuthAction.SetCommentVote -> if (action.vote == CommentVote.Dislike) hateMessage else likeMessage
     }
     fun submit(action: ArticleAuthAction) {
         if (!actionsEnabled) return
@@ -176,14 +176,14 @@ fun ArticleRouteScreen(
         }
         articleId.toLongOrNull()?.let { submit(ArticleAuthAction.SetVote(it, vote)) }
     }
-    fun submitCommentVote(comment: ArticleComment, target: ArticleCommentVote) {
+    fun submitCommentVote(comment: Comment, target: CommentVote) {
         if (!presentation.interactive || authState == AuthState.Restoring || authResult != null) return
         viewModel.cacheCommentSnapshot(comment)
         val postId = articleId.toLongOrNull() ?: return
         when (authState) {
             AuthState.Guest -> onRequireLogin(
                 ArticleAuthAction.SetCommentVote(postId, comment.id, target),
-                if (target == ArticleCommentVote.Dislike) hateMessage else likeMessage,
+                if (target == CommentVote.Dislike) hateMessage else likeMessage,
             )
             is AuthState.Authenticated -> viewModel.voteComment(comment.id, target, authState.userId)
             AuthState.Restoring -> Unit
@@ -291,8 +291,8 @@ fun ArticleRouteScreen(
         onScanningCardOpen = ::openScanningCard,
         onLoadComments = viewModel::loadComments,
         onCommentOrderSelected = viewModel::selectCommentOrder,
-        onCommentLikeClicked = { comment, _ -> submitCommentVote(comment, ArticleCommentVote.Like) },
-        onCommentDislikeClicked = { comment, _ -> submitCommentVote(comment, ArticleCommentVote.Dislike) },
+        onCommentLikeClicked = { comment, _ -> submitCommentVote(comment, CommentVote.Like) },
+        onCommentDislikeClicked = { comment, _ -> submitCommentVote(comment, CommentVote.Dislike) },
         commentVoteStates = commentVoteStates,
         articleSnackbarHostState = articleSnackbarHostState,
         commentsSnackbarHostState = commentsSnackbarHostState,

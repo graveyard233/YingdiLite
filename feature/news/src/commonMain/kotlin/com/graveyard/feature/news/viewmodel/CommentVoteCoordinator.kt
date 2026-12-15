@@ -2,12 +2,12 @@ package com.graveyard.feature.news.viewmodel
 
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.repository.AuthRepository
-import com.graveyard.core.data.repository.NewsRepository
+import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataResult
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleCommentVote
-import com.graveyard.core.model.news.ArticleCommentVoteAction
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentVote
+import com.graveyard.core.model.comment.CommentVoteAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -27,7 +27,7 @@ import kotlin.time.ExperimentalTime
 internal data class CommentVoteKey(val userId: Long, val commentId: Long)
 
 data class CommentVoteUiState(
-    val vote: ArticleCommentVote,
+    val vote: CommentVote,
     val likeNum: Int,
     val hateNum: Int,
     val isPending: Boolean = false,
@@ -43,7 +43,7 @@ internal data class CommentVoteFeedback(val id: Long, val userId: Long, val erro
 internal class CommentVoteCoordinator(
     private val postId: Long,
     private val scope: CoroutineScope,
-    private val repository: NewsRepository,
+    private val repository: CommentRepository,
     private val authRepository: AuthRepository,
 ) {
     private val mutableStates = MutableStateFlow<Map<CommentVoteKey, CommentVoteUiState>>(emptyMap())
@@ -61,7 +61,7 @@ internal class CommentVoteCoordinator(
         }
 
     /** Accept only fresh network results; cached rows must never overwrite confirmed votes. */
-    fun acceptRemoteComments(userId: Long, comments: List<ArticleComment>) {
+    fun acceptRemoteComments(userId: Long, comments: List<Comment>) {
         mutableStates.update { states ->
             val updated = states.toMutableMap()
             comments.forEach { comment ->
@@ -83,9 +83,9 @@ internal class CommentVoteCoordinator(
         mutableFeedback.getAndUpdate { items -> items.filterNot { it.id == id } }.firstOrNull { it.id == id }
 
     @OptIn(ExperimentalTime::class)
-    fun vote(userId: Long, comment: ArticleComment, target: ArticleCommentVote) {
+    fun vote(userId: Long, comment: Comment, target: CommentVote) {
         if (postId <= 0L || userId <= 0L || comment.id <= 0L ||
-            !comment.isVisible || comment.authorDelete || target == ArticleCommentVote.None
+            !comment.isVisible || comment.authorDelete || target == CommentVote.None
         ) return
         val key = CommentVoteKey(userId, comment.id)
         if (requestJobs[key]?.isActive == true) return
@@ -96,17 +96,17 @@ internal class CommentVoteCoordinator(
         )
         if (current.isCoolingDown || current.isPending) return
         val action = when (target) {
-            ArticleCommentVote.Like -> when (current.vote) {
-                ArticleCommentVote.None -> ArticleCommentVoteAction.Like
-                ArticleCommentVote.Like -> ArticleCommentVoteAction.CancelLike
-                ArticleCommentVote.Dislike -> return
+            CommentVote.Like -> when (current.vote) {
+                CommentVote.None -> CommentVoteAction.Like
+                CommentVote.Like -> CommentVoteAction.CancelLike
+                CommentVote.Dislike -> return
             }
-            ArticleCommentVote.Dislike -> when (current.vote) {
-                ArticleCommentVote.None -> ArticleCommentVoteAction.Dislike
-                ArticleCommentVote.Dislike -> ArticleCommentVoteAction.CancelDislike
-                ArticleCommentVote.Like -> return
+            CommentVote.Dislike -> when (current.vote) {
+                CommentVote.None -> CommentVoteAction.Dislike
+                CommentVote.Dislike -> CommentVoteAction.CancelDislike
+                CommentVote.Like -> return
             }
-            ArticleCommentVote.None -> return
+            CommentVote.None -> return
         }
         mutableStates.update { it + (key to current.copy(isPending = true)) }
         // Register before starting, including when the repository completes without suspension.
@@ -121,10 +121,10 @@ internal class CommentVoteCoordinator(
                 when (result) {
                     is DataResult.Success -> {
                         val (vote, likeDelta, hateDelta) = when (action) {
-                            ArticleCommentVoteAction.Like -> Triple(ArticleCommentVote.Like, 1, 0)
-                            ArticleCommentVoteAction.CancelLike -> Triple(ArticleCommentVote.None, -1, 0)
-                            ArticleCommentVoteAction.Dislike -> Triple(ArticleCommentVote.Dislike, 0, 1)
-                            ArticleCommentVoteAction.CancelDislike -> Triple(ArticleCommentVote.None, 0, -1)
+                            CommentVoteAction.Like -> Triple(CommentVote.Like, 1, 0)
+                            CommentVoteAction.CancelLike -> Triple(CommentVote.None, -1, 0)
+                            CommentVoteAction.Dislike -> Triple(CommentVote.Dislike, 0, 1)
+                            CommentVoteAction.CancelDislike -> Triple(CommentVote.None, 0, -1)
                         }
                         val deadline = nowMillis() + COOLDOWN_MILLIS
                         mutableStates.update { states ->

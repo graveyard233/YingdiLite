@@ -66,9 +66,9 @@ import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.designsystem.component.CommonList
 import com.graveyard.core.designsystem.icons.AppIcon
-import com.graveyard.core.model.news.ArticleCommentOrder
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleCommentThread
+import com.graveyard.core.model.comment.CommentOrder
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentThread
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentItem
 import com.graveyard.feature.news.ui.articleDetail.component.CommentBlocklistGate
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentsBottomBar
@@ -103,7 +103,7 @@ internal fun ArticleCommentsPage(
     onRetryLocalBlocklist: () -> Unit,
     onUnblockUser: (Long) -> Unit,
     mutations: CommentMutationState,
-    comments: LazyPagingItems<ArticleCommentThread>,
+    comments: LazyPagingItems<CommentThread>,
     listState: LazyListState,
     likeNum: String,
     onBack: () -> Unit,
@@ -118,13 +118,13 @@ internal fun ArticleCommentsPage(
     composerVisible: Boolean = false,
     commentActionsVisible: Boolean = false,
     onLoadComments: () -> Unit,
-    onOrderSelected: (ArticleCommentOrder) -> Unit,
+    onOrderSelected: (CommentOrder) -> Unit,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
-    onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
+    onLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: Comment, parentCommentId: Long) -> Unit,
     onViewReplies: (commentId: Long) -> Unit,
-    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
+    onReplyClick: (Comment, Long) -> Unit = { _, _ -> },
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
     snackbarHostState: SnackbarHostState,
 ) {
@@ -217,7 +217,7 @@ internal fun ArticleCommentsPage(
         val appendState = loadState.append
         // Count, keys and rows share one snapshot so a shorter refresh cannot invalidate old indices.
         val commentsSnapshot = comments.itemSnapshotList
-        val hotComments = if (commentsState.order == ArticleCommentOrder.Hot) {
+        val hotComments = if (commentsState.order == CommentOrder.Hot) {
             commentsState.metadata?.hotComments.orEmpty().map(mutations::applyThread)
         } else emptyList()
         val remoteIds = commentsSnapshot.items.mapTo(mutableSetOf()) { it.mainComment.id }

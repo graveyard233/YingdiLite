@@ -1,9 +1,11 @@
 package com.graveyard.core.model.news
 
+import com.graveyard.core.model.author.Author
+
 /** Counters and timestamps retain their original values and types; embedded JSON is parsed into structured fields. */
 data class NewsArticle(
     val id: Long = 0L,
-    val author: NewsAuthor = NewsAuthor(),
+    val author: Author = Author(),
     val title: String = "",
     val content: String = "",
     val type: Long = 0L,

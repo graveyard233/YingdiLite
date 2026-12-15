@@ -1,27 +1,27 @@
 package com.graveyard.feature.news.viewmodel
 
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleCommentThread
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentThread
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /** Confirmed writes shared by the article and reply destinations; Paging keeps its own cursors. */
 data class CommentMutationState(
-    val newComments: List<ArticleCommentThread> = emptyList(),
-    val newReplies: Map<Long, List<ArticleComment>> = emptyMap(),
+    val newComments: List<CommentThread> = emptyList(),
+    val newReplies: Map<Long, List<Comment>> = emptyMap(),
     val deletedIds: Set<Long> = emptySet(),
     val replyCounts: Map<Long, Int> = emptyMap(),
     val articleCount: Long? = null,
 ) {
-    fun applyComment(comment: ArticleComment): ArticleComment {
+    fun applyComment(comment: Comment): Comment {
         val updated = comment.copy(replyNum = maxOf(comment.replyNum, replyCounts[comment.id] ?: 0))
         return if (comment.id in deletedIds) {
             updated.copy(authorDelete = true, content = "", imageUrls = emptyList())
         } else updated
     }
 
-    fun applyThread(thread: ArticleCommentThread): ArticleCommentThread {
+    fun applyThread(thread: CommentThread): CommentThread {
         val remoteIds = thread.replies.mapTo(mutableSetOf()) { it.id }
         val added = newReplies[thread.mainComment.id].orEmpty().filter { it.id !in remoteIds }
         return thread.copy(
@@ -39,15 +39,15 @@ internal class CommentMutationStore {
         state.copy(articleCount = maxOf(state.articleCount ?: 0L, count))
     }
 
-    fun recordRoot(comment: ArticleComment) = mutableState.update { state ->
+    fun recordRoot(comment: Comment) = mutableState.update { state ->
         state.copy(replyCounts = state.replyCounts +
             (comment.id to maxOf(state.replyCounts[comment.id] ?: 0, comment.replyNum)))
     }
 
-    fun created(rootCommentId: Long?, comment: ArticleComment) = mutableState.update { state ->
+    fun created(rootCommentId: Long?, comment: Comment) = mutableState.update { state ->
         if (rootCommentId == null) {
             state.copy(
-                newComments = listOf(ArticleCommentThread(comment, emptyList(), false)) + state.newComments,
+                newComments = listOf(CommentThread(comment, emptyList(), false)) + state.newComments,
                 articleCount = state.articleCount?.plus(1),
             )
         } else {

@@ -61,7 +61,7 @@ import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostKind
 import com.graveyard.core.model.community.CommunityPostVote
 import com.graveyard.core.model.community.CommunityVoteOption
-import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.author.Author
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_article_badge
@@ -176,7 +176,7 @@ internal fun CommunityPostCard(
 /** 作者头部：`32dp` 头像 + 昵称 + `Lv.` 等级 + 相对发布时间（不展示 IP 属地）。 */
 @Composable
 internal fun CommunityAuthorHeader(
-    author: NewsAuthor,
+    author: Author,
     showTime: Long,
     nowEpochSeconds: Long,
 ) {
@@ -1053,7 +1053,7 @@ private fun CommunityPostCardPreview() {
     val now = 1_796_040_000L
     val articlePost = CommunityPost(
         id = 5834929L,
-        author = NewsAuthor(id = 1L, username = "营地编辑部", credits = 12_000L),
+        author = Author(id = 1L, username = "营地编辑部", credits = 12_000L),
         title = "《暗喻幻想：ReFantazio》NS2版测评 聚集人心的力量迈向王者之路",
         summary = "由世嘉旗下ATLUS公司制作的角色扮演游戏...",
         kind = CommunityPostKind.RichText,
@@ -1072,7 +1072,7 @@ private fun CommunityPostCardPreview() {
     )
     val deckPost = CommunityPost(
         id = 5812313L,
-        author = NewsAuthor(id = 2L, username = "白银之手教官", credits = 5_600L),
+        author = Author(id = 2L, username = "白银之手教官", credits = 5_600L),
         title = "研发了一套报告骑，略有强度",
         summary = "你的解场是有限的，而我的报告源源不绝()",
         kind = CommunityPostKind.Deck,

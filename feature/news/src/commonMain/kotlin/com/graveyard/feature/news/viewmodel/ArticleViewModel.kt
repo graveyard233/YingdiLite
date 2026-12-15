@@ -11,18 +11,20 @@ import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.ArticleContent
 import com.graveyard.core.data.repository.ArticleVote
-import com.graveyard.core.data.repository.ArticleCommentsFeed
+import com.graveyard.core.data.repository.CommentsFeed
+import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.CardRepository
 import com.graveyard.core.data.repository.NewsRepository
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.component.ReplyTarget
-import com.graveyard.core.model.news.ArticleCommentOrder
-import com.graveyard.core.model.news.ArticleCommentVote
-import com.graveyard.core.model.news.ArticleCommentThread
-import com.graveyard.core.model.news.ArticleCommentsMetadata
-import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentOrder
+import com.graveyard.core.model.comment.CommentThread
+import com.graveyard.core.model.comment.CommentVote
+import com.graveyard.core.model.comment.CommentsMetadata
+import com.graveyard.core.model.author.Author
 import com.graveyard.core.model.user.ReadHistoryEntry
 import com.graveyard.core.model.user.ReadHistoryKind
 import com.graveyard.feature.news.navigation.ArticleAuthAction
@@ -47,6 +49,7 @@ import kotlin.time.ExperimentalTime
 
 class ArticleViewModel internal constructor(
     private val repository: NewsRepository,
+    private val commentRepository: CommentRepository,
     private val cardRepository: CardRepository,
     private val authRepository: AuthRepository,
     private val userSettingRepository: UserSettingRepository,
@@ -55,12 +58,12 @@ class ArticleViewModel internal constructor(
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     val readingSession = ArticleReadingSession(
-        articleId.toLongOrNull() ?: 0L, viewModelScope, repository, authRepository,
+        articleId.toLongOrNull() ?: 0L, viewModelScope, commentRepository, authRepository,
     )
     private val commentMutations = readingSession.mutations
     private val commentVoteCoordinator = readingSession.votes
     internal val commentEditor = CommentEditorController(
-        readingSession.postId, viewModelScope, repository, authRepository, commentMutations,
+        readingSession.postId, viewModelScope, commentRepository, authRepository, commentMutations,
     )
     val commentMutationState = commentMutations.state
     private val mutableCommentActionsState = MutableStateFlow<CommentActionsState?>(null)
@@ -68,7 +71,7 @@ class ArticleViewModel internal constructor(
     private val mutableCommentActionMessage = MutableStateFlow<String?>(null)
     internal val commentActionMessage = mutableCommentActionMessage.asStateFlow()
 
-    internal fun openCommentActions(comment: com.graveyard.core.model.news.ArticleComment) {
+    internal fun openCommentActions(comment: Comment) {
         if (comment.author.id <= 0L || mutableCommentActionsState.value != null) return
         val ownComment = comment.author.id == currentUserId()
         if (ownComment && !commentEditor.showActions(comment)) return
@@ -124,7 +127,7 @@ class ArticleViewModel internal constructor(
     private var feedbackId = 0L
     private var readRecordSaved = false
     private var interactionIdentity = currentUserId()
-    private val commentSnapshots = mutableMapOf<Long, com.graveyard.core.model.news.ArticleComment>()
+    private val commentSnapshots = mutableMapOf<Long, Comment>()
 
     init {
         viewModelScope.launch {
@@ -153,7 +156,7 @@ class ArticleViewModel internal constructor(
                     )
                     is DataResult.Failure -> it.copy(
                         content = null,
-                        newsAuthor = NewsAuthor(),
+                        newsAuthor = Author(),
                         isLoading = false,
                         error = result.error,
                     )
@@ -268,27 +271,27 @@ class ArticleViewModel internal constructor(
 
     fun commentVoteStates(userId: Long?) = commentVoteCoordinator.observe(userId)
 
-    fun onCommentLikeClicked(comment: com.graveyard.core.model.news.ArticleComment, parentCommentId: Long) =
-        voteComment(comment, ArticleCommentVote.Like, currentUserId())
+    fun onCommentLikeClicked(comment: Comment, parentCommentId: Long) =
+        voteComment(comment, CommentVote.Like, currentUserId())
 
-    fun onCommentDislikeClicked(comment: com.graveyard.core.model.news.ArticleComment, parentCommentId: Long) =
-        voteComment(comment, ArticleCommentVote.Dislike, currentUserId())
+    fun onCommentDislikeClicked(comment: Comment, parentCommentId: Long) =
+        voteComment(comment, CommentVote.Dislike, currentUserId())
 
-    fun voteComment(commentId: Long, vote: ArticleCommentVote, userId: Long?) {
+    fun voteComment(commentId: Long, vote: CommentVote, userId: Long?) {
         val comment = commentSnapshots[commentId] ?: findComment(commentId) ?: return
         voteComment(comment, vote, userId)
     }
 
-    fun cacheCommentSnapshot(comment: com.graveyard.core.model.news.ArticleComment) {
+    fun cacheCommentSnapshot(comment: Comment) {
         commentSnapshots[comment.id] = comment
     }
 
-    private fun voteComment(comment: com.graveyard.core.model.news.ArticleComment, vote: ArticleCommentVote, userId: Long?) {
+    private fun voteComment(comment: Comment, vote: CommentVote, userId: Long?) {
         val authenticatedUserId = userId?.takeIf { it == currentUserId() } ?: return
         commentVoteCoordinator.vote(authenticatedUserId, comment, vote)
     }
 
-    private fun findComment(commentId: Long): com.graveyard.core.model.news.ArticleComment? {
+    private fun findComment(commentId: Long): Comment? {
         commentsState.value.metadata?.hotComments?.forEach { thread ->
             if (thread.mainComment.id == commentId) return thread.mainComment
             thread.replies.firstOrNull { it.id == commentId }?.let { return it }
@@ -482,7 +485,7 @@ class ArticleViewModel internal constructor(
             mutableCommentsState.update { it.copy(error = DataError.Parsing) }
             return
         }
-        val feed = repository.getArticleComments(
+        val feed = commentRepository.getComments(
             postId = postId,
             order = mutableCommentsState.value.order,
             onCommentsLoaded = { comments ->
@@ -527,7 +530,7 @@ class ArticleViewModel internal constructor(
         }
     }
 
-    private fun ArticleCommentThread.withVisibleReplies(): ArticleCommentThread {
+    private fun CommentThread.withVisibleReplies(): CommentThread {
         val visibleReplies = replies.filter { it.isVisible }
         val hiddenReplyCount = replies.size - visibleReplies.size
         if (hiddenReplyCount == 0) return this
@@ -539,7 +542,7 @@ class ArticleViewModel internal constructor(
         )
     }
 
-    fun selectCommentOrder(order: ArticleCommentOrder) {
+    fun selectCommentOrder(order: CommentOrder) {
         if (mutableCommentsState.value.order == order) return
         commentsSessionJob?.cancel()
         commentsSessionJob = null
@@ -557,10 +560,10 @@ class ArticleViewModel internal constructor(
 }
 
 data class ArticleCommentsUiState(
-    val order: ArticleCommentOrder = ArticleCommentOrder.Hot,
-    val feed: ArticleCommentsFeed? = null,
+    val order: CommentOrder = CommentOrder.Hot,
+    val feed: CommentsFeed? = null,
     /** Latest first page of [feed]; kept while a refresh is loading or after it failed. */
-    val metadata: ArticleCommentsMetadata? = null,
+    val metadata: CommentsMetadata? = null,
     /** Failure to create a session; request failures are reported by Paging. */
     val error: DataError? = null,
 )

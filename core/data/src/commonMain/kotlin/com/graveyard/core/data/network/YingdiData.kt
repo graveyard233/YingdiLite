@@ -41,7 +41,7 @@ internal interface YingdiData {
      *
      * @param order `hot` 为综合排序，`created` 为按创建时间排序。
      */
-    suspend fun getArticleCommentList(
+    suspend fun getCommentList(
         postId: Long,
         lastCommentId: Long,
         order: String,

@@ -163,7 +163,7 @@ internal class YingdiNetData(
      * @param order 排序方式，只接受 `hot`（热门优先）或 `created`（按时间）。
      * @param voteFaction 表态/阵营过滤，`0` 表示不按阵营过滤。
      */
-    override suspend fun getArticleCommentList(
+    override suspend fun getCommentList(
         postId: Long,
         lastCommentId: Long,
         order: String,
@@ -348,7 +348,18 @@ internal class YingdiNetData(
 
     override suspend fun getCommunityPostDetail(postId: Long): CommunityPostDetail {
         val url = "$mobileBaseUrl/post/$postId"
-        val response = client.get(url) { accept(ContentType.Text.Html) }
+        val session = settings.session.first()
+        val response = client.get(url) {
+            accept(ContentType.Text.Html)
+            if (session != null) {
+                header(
+                    HttpHeaders.Cookie,
+                    "yd_token=${session.loginToken}; " +
+                        "yd_refresh_token=${session.refreshToken}; " +
+                        "userid=${session.userId}",
+                )
+            }
+        }
         if (!response.status.isSuccess()) throw DataException(DataError.Http(statusCode = response.status.value))
         val body = response.bodyAsText()
         return withContext(Dispatchers.Default) {

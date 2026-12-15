@@ -3,13 +3,13 @@ package com.graveyard.core.data.network.networkData
 import com.fleeksoft.ksoup.nodes.Document
 import com.graveyard.core.data.repository.ArticleViewerState
 import com.graveyard.core.data.repository.ArticleVote
-import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.author.Author
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
 /** Page metadata parsed from the article detail HTML. */
 internal data class ArticlePageMeta(
-    val author: NewsAuthor = NewsAuthor(),
+    val author: Author = Author(),
     val replyNum: String = "",
     val likeNum: String = "",
     val hateNum: String = "",
@@ -29,7 +29,7 @@ internal fun parseArticlePage(document: Document, json: Json): ArticlePageMeta {
     // 互动状态只在 __NUXT__ 里，因此即使 DOM 齐全也要读取。
     val nuxt = readNuxtPage(document, json)
     return ArticlePageMeta(
-        author = author ?: nuxt?.author ?: NewsAuthor(),
+        author = author ?: nuxt?.author ?: Author(),
         replyNum = counters.replyNum.ifEmpty { nuxt?.replyNum.orEmpty() },
         likeNum = counters.likeNum.ifEmpty { nuxt?.likeNum.orEmpty() },
         hateNum = nuxt?.hateNum.orEmpty(),
@@ -38,7 +38,7 @@ internal fun parseArticlePage(document: Document, json: Json): ArticlePageMeta {
     )
 }
 
-private fun parseAuthorFromDom(document: Document): NewsAuthor? {
+private fun parseAuthorFromDom(document: Document): Author? {
     val area = document.selectFirst(".rich-detail .user-title-area") ?: return null
     val username = area.selectFirst(".user-info .name")?.text()?.trim().orEmpty()
     val head = area.selectFirst(".user-head img.avatar")?.absUrl("src")?.trim().orEmpty()
@@ -46,7 +46,7 @@ private fun parseAuthorFromDom(document: Document): NewsAuthor? {
     val level = area.selectFirst(".user-info .level")?.text()?.trim()
         ?.let { Regex("""(?i)Lv\.\s*(\d{1,3})""").matchEntire(it) }
         ?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..100 } ?: 0
-    return NewsAuthor(username = username, head = head, level = level)
+    return Author(username = username, head = head, level = level)
 }
 
 private data class PageCounters(
@@ -129,7 +129,7 @@ internal class NuxtPageReader(source: String, private val json: Json) {
     }
 
     /** 只暴露 detail.post 的标量字段，避免误读同名的摘要对象或相关推荐。 */
-    fun readCommunityPost(): Pair<NewsAuthor, Map<String, String>>? {
+    fun readCommunityPost(): Pair<Author, Map<String, String>>? {
         val root = rootIndex() ?: return null
         val data = member(root, "data") ?: return null
         if (tokens.getOrNull(data.first) != "[") return null
@@ -145,7 +145,7 @@ internal class NuxtPageReader(source: String, private val json: Json) {
                 if (decoded != null) put(name, decoded)
             }
         }
-        return (readAuthor(detail.first) ?: NewsAuthor()) to fields
+        return (readAuthor(detail.first) ?: Author()) to fields
     }
 
     fun read(): ArticlePageMeta? {
@@ -157,11 +157,11 @@ internal class NuxtPageReader(source: String, private val json: Json) {
         val replyNum = post?.let { readCount(it, "reply_num") }.orEmpty()
         val likeNum = post?.let { readCount(it, "like_num") }.orEmpty()
         val hateNum = post?.let { readCount(it, "hate_num") }.orEmpty()
-        val author = readAuthor(detail.first) ?: NewsAuthor()
+        val author = readAuthor(detail.first) ?: Author()
         val viewer = readViewer(detailStart = detail.first, dataItemStart = data.first + 1)
         val ssrUserId = readSsrUserId(root)
         if (replyNum.isEmpty() && likeNum.isEmpty() && hateNum.isEmpty() &&
-            author == NewsAuthor() && viewer == null
+            author == Author() && viewer == null
         ) return null
         return ArticlePageMeta(
             author = author,
@@ -173,7 +173,7 @@ internal class NuxtPageReader(source: String, private val json: Json) {
         )
     }
 
-    private fun readAuthor(detailStart: Int): NewsAuthor? {
+    private fun readAuthor(detailStart: Int): Author? {
         val author = member(detailStart, "author") ?: return null
 
         fun value(name: String): String? = scalar(author, name)
@@ -185,7 +185,7 @@ internal class NuxtPageReader(source: String, private val json: Json) {
         val credits = value("credits")?.toLongOrNull()?.takeIf { it >= 0 } ?: return null
         val badgeJson = text("badge_json") ?: return null
         if (id == 0L && username.isBlank() && head.isBlank()) return null
-        return NewsAuthor(id = id, username = username, head = head, credits = credits, badgeJson = badgeJson)
+        return Author(id = id, username = username, head = head, credits = credits, badgeJson = badgeJson)
     }
 
     /**

@@ -1,18 +1,18 @@
 package com.graveyard.feature.news.viewmodel
 
 import com.graveyard.core.data.repository.AuthRepository
-import com.graveyard.core.data.repository.NewsRepository
+import com.graveyard.core.data.repository.CommentRepository
 import kotlinx.coroutines.CoroutineScope
 
 /** Shared by one article navigation entry and its reply destinations. */
 class ArticleReadingSession internal constructor(
     val postId: Long,
     scope: CoroutineScope,
-    repository: NewsRepository,
+    commentRepository: CommentRepository,
     authRepository: AuthRepository,
 ) {
     internal val mutations = CommentMutationStore()
-    internal val votes = CommentVoteCoordinator(postId, scope, repository, authRepository)
+    internal val votes = CommentVoteCoordinator(postId, scope, commentRepository, authRepository)
 
     internal fun close() {
         votes.close()

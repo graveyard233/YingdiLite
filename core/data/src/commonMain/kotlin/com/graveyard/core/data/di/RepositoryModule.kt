@@ -1,6 +1,8 @@
 package com.graveyard.core.data.di
 
 import com.graveyard.core.data.repository.DefaultNewsRepository
+import com.graveyard.core.data.repository.CommentRepository
+import com.graveyard.core.data.repository.DefaultCommentRepository
 import com.graveyard.core.data.repository.CardRepository
 import com.graveyard.core.data.repository.CommunityRepository
 import com.graveyard.core.data.repository.DefaultCardRepository
@@ -24,6 +26,7 @@ val repositoryModule = module {
         )
     }
     singleOf(::DefaultNewsRepository).bind(NewsRepository::class)
+    singleOf(::DefaultCommentRepository).bind(CommentRepository::class)
     singleOf(::DefaultCardRepository).bind(CardRepository::class)
     singleOf(::DefaultCommunityRepository).bind(CommunityRepository::class)
     singleOf(::UserSettingRepository)

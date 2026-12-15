@@ -2,15 +2,15 @@ package com.graveyard.core.data.paging
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
-import com.graveyard.core.data.mapper.toArticleCommentThread
+import com.graveyard.core.data.mapper.toCommentThread
 import com.graveyard.core.data.network.YingdiData
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.data.result.toDataException
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleCommentOrder
-import com.graveyard.core.model.news.ArticleCommentThread
-import com.graveyard.core.model.news.ArticleCommentsMetadata
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentOrder
+import com.graveyard.core.model.comment.CommentThread
+import com.graveyard.core.model.comment.CommentsMetadata
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -19,28 +19,28 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal class ArticleCommentsPagingSource(
+internal class CommentsPagingSource(
     private val remoteDataSource: YingdiData,
     private val postId: Long,
-    private val order: ArticleCommentOrder,
+    private val order: CommentOrder,
     private val pageSize: Int,
-    private val onCommentsLoaded: (List<ArticleComment>) -> Unit,
-    private val onFirstPageLoaded: (ArticleCommentsMetadata) -> Unit,
-) : PagingSource<Long, ArticleCommentThread>() {
+    private val onCommentsLoaded: (List<Comment>) -> Unit,
+    private val onFirstPageLoaded: (CommentsMetadata) -> Unit,
+) : PagingSource<Long, CommentThread>() {
     private val loadedCommentIds = linkedSetOf<Long>()
     private val requestedCursors = linkedSetOf(0L)
     private val loadMutex = Mutex()
 
-    override suspend fun load(params: LoadParams<Long>): LoadResult<Long, ArticleCommentThread> =
+    override suspend fun load(params: LoadParams<Long>): LoadResult<Long, CommentThread> =
         loadMutex.withLock { loadPage(params) }
 
-    private suspend fun loadPage(params: LoadParams<Long>): LoadResult<Long, ArticleCommentThread> {
+    private suspend fun loadPage(params: LoadParams<Long>): LoadResult<Long, CommentThread> {
         val cursor = params.key ?: 0L
         return try {
             if (postId <= 0L || pageSize <= 0) throw DataException(DataError.Parsing)
             if (cursor !in requestedCursors) throw DataException(DataError.Parsing)
 
-            val response = remoteDataSource.getArticleCommentList(
+            val response = remoteDataSource.getCommentList(
                 postId = postId,
                 lastCommentId = cursor,
                 order = order.apiValue,
@@ -73,13 +73,13 @@ internal class ArticleCommentsPagingSource(
             // Map the whole result before committing counters, so a failed page can be retried.
             val (pageData, metadata, remoteComments) = withContext(Dispatchers.Default) {
                 val normal = rawNormalComments.distinctBy { it.mainComment.comment.id }
-                    .map { it.toArticleCommentThread() }
+                    .map { it.toCommentThread() }
                 val hot = response.hotComments.orEmpty().distinctBy { it.mainComment.comment.id }
-                    .map { it.toArticleCommentThread() }
+                    .map { it.toCommentThread() }
                 val data = normal.filter { it.mainComment.id !in loadedCommentIds }
                 val firstPageMetadata = if (isFirstPage) {
-                    ArticleCommentsMetadata(
-                        if (order == ArticleCommentOrder.Hot) hot else emptyList(),
+                    CommentsMetadata(
+                        if (order == CommentOrder.Hot) hot else emptyList(),
                         response.hotNum,
                         normalTotal,
                     )
@@ -109,5 +109,5 @@ internal class ArticleCommentsPagingSource(
         }
     }
 
-    override fun getRefreshKey(state: PagingState<Long, ArticleCommentThread>): Long? = null
+    override fun getRefreshKey(state: PagingState<Long, CommentThread>): Long? = null
 }

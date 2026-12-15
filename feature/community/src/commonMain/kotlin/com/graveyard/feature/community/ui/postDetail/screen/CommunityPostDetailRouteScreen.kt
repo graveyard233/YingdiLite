@@ -5,7 +5,7 @@ import androidx.compose.runtime.*
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
-import com.graveyard.core.model.news.ArticleCommentThread
+import com.graveyard.core.model.comment.CommentThread
 import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
 import kotlinx.coroutines.launch
@@ -26,7 +26,7 @@ fun CommunityPostDetailRouteScreen(
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
     onCommunityPostOpen: (id: String, title: String) -> Unit = { _, _ -> },
     onScanningCardOpen: (ArticleScanningCardOpen) -> Unit = {},
-    commentItem: @Composable (ArticleCommentThread) -> Unit,
+    commentItem: @Composable (CommentThread) -> Unit,
 ) {
     val viewModel = koinViewModel<CommunityPostDetailViewModel> { parametersOf(postId) }
     val result by viewModel.result.collectAsState()

@@ -71,8 +71,8 @@ import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.component.CommonList
 import com.graveyard.core.designsystem.icons.AppIcon
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleReplyOrder
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentReplyOrder
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleThreadCommentItem
 import com.graveyard.feature.news.ui.articleDetail.component.CommentBlocklistGate
 import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
@@ -106,16 +106,16 @@ internal fun ArticleRepliesPage(
     onUnblockUser: (Long) -> Unit,
     commentId: Long,
     state: ArticleRepliesUiState,
-    replies: LazyPagingItems<ArticleComment>,
+    replies: LazyPagingItems<Comment>,
     listState: LazyListState,
     onBack: () -> Unit,
     onLoad: () -> Unit,
-    onOrderSelected: (ArticleReplyOrder) -> Unit,
+    onOrderSelected: (CommentReplyOrder) -> Unit,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
-    onLikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onDislikeClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onMoreClicked: (comment: ArticleComment, parentCommentId: Long) -> Unit,
-    onReplyClick: (ArticleComment, Long) -> Unit = { _, _ -> },
+    onLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onMoreClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    onReplyClick: (Comment, Long) -> Unit = { _, _ -> },
     composerVisible: Boolean = false,
     commentActionsVisible: Boolean = false,
     voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
@@ -125,7 +125,7 @@ internal fun ArticleRepliesPage(
     val blockedUserIds = localBlocklist.snapshot?.blockedUserIds.orEmpty()
     val snapshot = replies.itemSnapshotList
     val remoteIds = snapshot.items.mapTo(mutableSetOf()) { it.id }
-    val localReplies = if (state.order == ArticleReplyOrder.Descending) {
+    val localReplies = if (state.order == CommentReplyOrder.Descending) {
         mutations.newReplies[commentId].orEmpty().filter { it.id !in remoteIds }.map(mutations::applyComment)
     } else emptyList()
     val presentedCount = localReplies.size + snapshot.size
@@ -309,13 +309,13 @@ internal fun ArticleRepliesPage(
 
 @Composable
 private fun RepliesOrderButton(
-    order: ArticleReplyOrder,
-    onOrderSelected: (ArticleReplyOrder) -> Unit,
+    order: CommentReplyOrder,
+    onOrderSelected: (CommentReplyOrder) -> Unit,
 ) {
     val ascendingLabel = stringResource(Res.string.article_replies_order_ascending)
     val descendingLabel = stringResource(Res.string.article_replies_order_descending)
-    val ascending = order == ArticleReplyOrder.Ascending
-    val nextOrder = if (ascending) ArticleReplyOrder.Descending else ArticleReplyOrder.Ascending
+    val ascending = order == CommentReplyOrder.Ascending
+    val nextOrder = if (ascending) CommentReplyOrder.Descending else CommentReplyOrder.Ascending
     val label = if (ascending) ascendingLabel else descendingLabel
     val switchLabel = stringResource(
         Res.string.article_replies_order_switch,
@@ -357,14 +357,14 @@ private fun RepliesOrderButton(
                         modifier = Modifier.matchParentSize().clipToBounds(),
                         contentAlignment = Alignment.Center,
                         transitionSpec = {
-                            val direction = if (targetState == ArticleReplyOrder.Descending) 1 else -1
+                            val direction = if (targetState == CommentReplyOrder.Descending) 1 else -1
                             slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it * direction } togetherWith
                                 slideOutVertically(tween(280, easing = FastOutSlowInEasing)) { -it * direction }
                         },
                         label = "Reply order character",
                     ) { animatedOrder ->
                         Text(
-                            if (animatedOrder == ArticleReplyOrder.Ascending) ascendingPart else descendingPart,
+                            if (animatedOrder == CommentReplyOrder.Ascending) ascendingPart else descendingPart,
                             maxLines = 1,
                         )
                     }
@@ -377,7 +377,7 @@ private fun RepliesOrderButton(
             ) {
                 Crossfade(targetState = order, animationSpec = tween(180), label = "Reply order icon") { animatedOrder ->
                     Icon(
-                        imageVector = if (animatedOrder == ArticleReplyOrder.Ascending)
+                        imageVector = if (animatedOrder == CommentReplyOrder.Ascending)
                             AppIcon.SortAscending.imageVector else AppIcon.SortDescending.imageVector,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),

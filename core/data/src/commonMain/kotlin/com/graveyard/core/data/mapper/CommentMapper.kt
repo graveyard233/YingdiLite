@@ -7,10 +7,10 @@ import com.graveyard.core.data.network.model.CommentReply
 import com.graveyard.core.data.network.model.CommentUser
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleCommentVote
-import com.graveyard.core.model.news.ArticleCommentThread
-import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.author.Author
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentThread
+import com.graveyard.core.model.comment.CommentVote
 
 private const val COMMENT_LINE_BREAK = "\uE000"
 private val breakTag = Regex("(?i)<br\\s*/?>")
@@ -19,19 +19,19 @@ private val scriptOrStyle = Regex("(?is)<(script|style)\\b[^>]*>.*?</\\1\\s*>")
 private val horizontalWhitespace = Regex("[ \\t]+")
 private val newlineWhitespace = Regex(" *\\n *")
 
-internal fun CommentGroup.toArticleCommentThread(): ArticleCommentThread {
+internal fun CommentGroup.toCommentThread(): CommentThread {
     if (mainComment.comment.id <= 0L) throw DataException(DataError.Parsing)
-    return ArticleCommentThread(
-        mainComment = mainComment.toArticleComment(),
-        replies = replyComments.orEmpty().map { it.toArticleComment() },
+    return CommentThread(
+        mainComment = mainComment.toComment(),
+        replies = replyComments.orEmpty().map { it.toComment() },
         isManager = isManager,
     )
 }
 
-internal fun CommentReply.toArticleComment(): ArticleComment = comment.toArticleComment(user, action)
+internal fun CommentReply.toComment(): Comment = comment.toComment(user, action)
 
-private fun CommentItem.toArticleComment(author: CommentUser, action: Int): ArticleComment =
-    ArticleComment(
+private fun CommentItem.toComment(author: CommentUser, action: Int): Comment =
+    Comment(
         id = id,
         content = sanitizeCommentContent(content),
         imageUrls = splitCommentImageUrls(imgs),
@@ -45,11 +45,11 @@ private fun CommentItem.toArticleComment(author: CommentUser, action: Int): Arti
         isVisible = isVisible != 0,
         ipHome = ipHome,
         action = when (action) {
-            1 -> ArticleCommentVote.Like
-            2 -> ArticleCommentVote.Dislike
-            else -> ArticleCommentVote.None
+            1 -> CommentVote.Like
+            2 -> CommentVote.Dislike
+            else -> CommentVote.None
         },
-        author = NewsAuthor(
+        author = Author(
             id = author.id,
             username = author.username,
             head = author.head,

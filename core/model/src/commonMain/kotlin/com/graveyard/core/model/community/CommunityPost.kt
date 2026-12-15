@@ -1,11 +1,11 @@
 package com.graveyard.core.model.community
 
-import com.graveyard.core.model.news.NewsAuthor
+import com.graveyard.core.model.author.Author
 
 /** 社区板块帖子列表中的一条帖子，由 `/web/bbs/post-list` 的列表项映射而来。 */
 data class CommunityPost(
     val id: Long,
-    val author: NewsAuthor,
+    val author: Author,
     val title: String,
     /** 正文摘要，服务端截断后以 `...` 结尾。 */
     val summary: String,

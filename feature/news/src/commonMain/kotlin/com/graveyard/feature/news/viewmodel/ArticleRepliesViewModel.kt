@@ -6,16 +6,16 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.filter
-import com.graveyard.core.data.repository.ArticleRepliesFeed
-import com.graveyard.core.data.repository.NewsRepository
+import com.graveyard.core.data.repository.CommentRepliesFeed
+import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.result.DataError
-import com.graveyard.core.model.news.ArticleComment
-import com.graveyard.core.model.news.ArticleCommentVote
-import com.graveyard.core.model.news.ArticleRepliesMetadata
-import com.graveyard.core.model.news.ArticleReplyOrder
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.model.comment.CommentVote
+import com.graveyard.core.model.comment.CommentRepliesMetadata
+import com.graveyard.core.model.comment.CommentReplyOrder
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.core.designsystem.component.ReplyTarget
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class ArticleRepliesViewModel internal constructor(
-    private val repository: NewsRepository,
+    private val commentRepository: CommentRepository,
     private val authRepository: AuthRepository,
     userSettingRepository: UserSettingRepository,
     internal val readingSession: ArticleReadingSession,
@@ -46,7 +46,7 @@ class ArticleRepliesViewModel internal constructor(
     private val commentMutations = readingSession.mutations
     private val commentVoteCoordinator = readingSession.votes
     internal val commentEditor = CommentEditorController(
-        readingSession.postId, viewModelScope, repository, authRepository, commentMutations,
+        readingSession.postId, viewModelScope, commentRepository, authRepository, commentMutations,
     )
     val commentMutationState = commentMutations.state
     private val mutableCommentActionsState = MutableStateFlow<CommentActionsState?>(null)
@@ -54,7 +54,7 @@ class ArticleRepliesViewModel internal constructor(
     private val mutableCommentActionMessage = MutableStateFlow<String?>(null)
     internal val commentActionMessage = mutableCommentActionMessage.asStateFlow()
 
-    internal fun openCommentActions(comment: ArticleComment) {
+    internal fun openCommentActions(comment: Comment) {
         if (comment.author.id <= 0L || mutableCommentActionsState.value != null) return
         val ownComment = comment.author.id == currentUserId()
         if (ownComment && !commentEditor.showActions(comment)) return
@@ -85,16 +85,16 @@ class ArticleRepliesViewModel internal constructor(
     fun unblockUser(userId: Long) = commentBlocklist.unblockUser(userId)
     fun consumeLocalBlocklistFeedback(id: Long) = commentBlocklist.consumeFeedback(id)
 
-    private val commentSnapshots = mutableMapOf<Long, ArticleComment>()
+    private val commentSnapshots = mutableMapOf<Long, Comment>()
     private val mutableUiState = MutableStateFlow(
         ArticleRepliesUiState(
-            order = ArticleReplyOrder.entries.firstOrNull {
+            order = CommentReplyOrder.entries.firstOrNull {
                 it.name == savedStateHandle.get<String>(ORDER_KEY)
-            } ?: ArticleReplyOrder.Descending,
+            } ?: CommentReplyOrder.Descending,
         ),
     )
     val uiState: StateFlow<ArticleRepliesUiState> = mutableUiState.asStateFlow()
-    private val replySessions = MutableStateFlow<Flow<PagingData<ArticleComment>>>(emptyFlow())
+    private val replySessions = MutableStateFlow<Flow<PagingData<Comment>>>(emptyFlow())
     @OptIn(ExperimentalCoroutinesApi::class)
     val replies = replySessions.flatMapLatest { it }
     fun commentVoteStates(userId: Long?) = commentVoteCoordinator.observe(userId)
@@ -107,12 +107,12 @@ class ArticleRepliesViewModel internal constructor(
         startRepliesSession(mutableUiState.value.order)
     }
 
-    private fun startRepliesSession(order: ArticleReplyOrder) {
+    private fun startRepliesSession(order: CommentReplyOrder) {
         if (commentId <= 0L) {
             mutableUiState.update { it.copy(error = DataError.Parsing) }
             return
         }
-        val feed = repository.getArticleReplies(
+        val feed = commentRepository.getReplies(
             commentId, order, pageSize = 10,
             onCommentsLoaded = { comments ->
                 currentUserId()?.let { commentVoteCoordinator.acceptRemoteComments(it, comments) }
@@ -138,23 +138,23 @@ class ArticleRepliesViewModel internal constructor(
         }
     }
 
-    fun selectOrder(order: ArticleReplyOrder) {
+    fun selectOrder(order: CommentReplyOrder) {
         if (mutableUiState.value.order == order) return
         savedStateHandle[ORDER_KEY] = order.name
         startRepliesSession(order)
     }
 
-    fun onLikeClicked(comment: ArticleComment, parentCommentId: Long) = vote(comment, ArticleCommentVote.Like)
+    fun onLikeClicked(comment: Comment, parentCommentId: Long) = vote(comment, CommentVote.Like)
 
-    fun onDislikeClicked(comment: ArticleComment, parentCommentId: Long) = vote(comment, ArticleCommentVote.Dislike)
+    fun onDislikeClicked(comment: Comment, parentCommentId: Long) = vote(comment, CommentVote.Dislike)
 
-    fun vote(comment: ArticleComment, target: ArticleCommentVote, userId: Long? = currentUserId()) {
+    fun vote(comment: Comment, target: CommentVote, userId: Long? = currentUserId()) {
         cacheCommentSnapshot(comment)
         val authenticatedUserId = userId?.takeIf { it == currentUserId() } ?: return
         commentVoteCoordinator.vote(authenticatedUserId, comment, target)
     }
 
-    fun cacheCommentSnapshot(comment: ArticleComment) { commentSnapshots[comment.id] = comment }
+    fun cacheCommentSnapshot(comment: Comment) { commentSnapshots[comment.id] = comment }
 
     fun canAcceptInteraction(userId: Long): Boolean = currentUserId() == userId
 
@@ -177,9 +177,9 @@ class ArticleRepliesViewModel internal constructor(
 }
 
 data class ArticleRepliesUiState(
-    val order: ArticleReplyOrder = ArticleReplyOrder.Descending,
-    val feed: ArticleRepliesFeed? = null,
+    val order: CommentReplyOrder = CommentReplyOrder.Descending,
+    val feed: CommentRepliesFeed? = null,
     /** Latest successful root comment; preserved when refreshing or changing order. */
-    val metadata: ArticleRepliesMetadata? = null,
+    val metadata: CommentRepliesMetadata? = null,
     val error: DataError? = null,
 )
