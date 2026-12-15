@@ -6,10 +6,12 @@ The pool keeps at most one idle local template and destroys ordinary pages on re
 
 ## Adding a template
 
-Keep HTML/CSS/business scripts in the owning feature. Extend `RichContentTemplate` and load its HTML
-with that feature's Compose `Res.readBytes`. Keep the loader free of route/Activity captures: an idle
-runtime retains its template. Change `revision` whenever the template or its resource dependencies change.
-The tuple of id, revision, protocol version, base URL and native configuration defines reuse compatibility.
+Extend `RichContentTemplate` and load its HTML with the Compose `Res.readBytes` of the module that owns
+the template. Feature-specific templates stay in their owning feature; the shared article template
+(`ArticleDetailTemplate`, used by news articles and community long posts) lives in this module. Keep the
+loader free of route/Activity captures: an idle runtime retains its template. Change `revision` whenever
+the template or its resource dependencies change. The tuple of id, revision, protocol version, base URL
+and native configuration defines reuse compatibility.
 
 Put exactly one `<!-- APP_WEB_BRIDGE -->` before the template script, then define:
 
@@ -115,9 +117,10 @@ local template. It does not navigate the WebView directly to the remote article 
 3. `YingdiNetData` fetches the mobile article HTML through Ktor. Ksoup extracts the inner HTML of
    `.rich-content` on `Dispatchers.Default`. The repository returns `ArticleContent(articleId, html, baseUrl)`.
 4. `ArticleDetailPage` shows the request spinner or `NewsErrorState`. Once content is available, it mounts
-   `RichContentView` with `NewsDetailTemplate`, `contentKey = "news:<articleId>"`, and `NestedScroll` interaction.
+   `ArticleRichContent` (in this module, shared with community long posts), which uses `RichContentView`
+   with `ArticleDetailTemplate`, `contentKey = "news:<articleId>"`, and `NestedScroll` interaction.
 5. `RichContentView` acquires and binds a lease from the application-level `WebViewPool`. A new runtime
-   loads `news_detail.html` with the shared `template_bridge.js` injected and waits for the JS `ready`
+   loads `article_detail.html` with the shared `template_bridge.js` injected and waits for the JS `ready`
    event. A reused runtime keeps its already initialized shell and skips this step.
 6. `TemplateRuntime.update()` supplies the latest document, template data, and theme. Once ready, it
    sends `render` with the body HTML, article base URL, saved anchor/scroll position, theme, and
@@ -222,8 +225,8 @@ are never borrowed, and acquisition does not wait for cleanup. An incompatible i
 | --- | --- | --- |
 | `mode` | `template` | Local templates and ordinary pages are different modes. |
 | `configuration` | `templateBridge = true`, `javaScript = true`, `domStorage = false` | All native configuration fields must match. |
-| `templateId` | `news.detail` | Both articles must use the same template identity. |
-| `revision` | `3` | Bump when the template or its resource dependencies change. |
+| `templateId` | `article.detail` | Both articles must use the same template identity. |
+| `revision` | `10` | Bump when the template or its resource dependencies change. |
 | `protocolVersion` | `1` | Host and template protocol versions must match. |
 | Template `baseUrl` | `https://mob.iyingdi.com/` | The template loading base URL must match. |
 

@@ -11,7 +11,6 @@ import com.graveyard.feature.community.navigation.CommunityRoute
 import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.ui.CommunityRouteScreen
 import com.graveyard.feature.community.ui.postDetail.screen.CommunityPostDetailRouteScreen
-import com.graveyard.feature.news.ui.articleDetail.NewsRichContent
 import com.graveyard.feature.news.ui.articleDetail.component.ReadOnlyArticleCommentItem
 import com.graveyard.yingdilite.navigation.cards.openCard
 import com.graveyard.yingdilite.navigation.cards.openDeck
@@ -70,37 +69,25 @@ internal fun CommunityAppNavEntry(
                 onBack = { if (active()) navigator.goBack() },
                 onImageClick = ::openImages,
                 onDeckClick = ::openDeck,
-                commentItem = { ReadOnlyArticleCommentItem(it, ::openImages) },
-                richContent = { post, html, reading, visible, copy ->
-                    NewsRichContent(
-                        contentKey = "community:${post.id}",
-                        html = html,
-                        baseUrl = post.originalUrl,
-                        newsAuthor = post.author,
-                        readingState = reading,
-                        contentVisible = visible,
-                        onImageClick = ::openImages,
-                        onCopyCode = { if (active()) copy(it) },
-                        onDeckLinkClick = { type, game, id ->
-                            if (type.equals("old", true) && game.equals("hearthstone", true)) {
-                                id?.toLongOrNull()?.let { openDeck(Game.Hearthstone, it) }
-                            }
-                        },
-                        onCardOpen = { id, title ->
-                            if (active()) navigator.openArticleFromCurrentStack(id, title)
-                        },
-                        onCommunityPostOpen = { id, title ->
-                            if (active() && id.toLongOrNull() != key.postId) {
-                                navigator.openCommunityPostFromCurrentStack(id, title)
-                            }
-                        },
-                        onScanningCardOpen = { card ->
-                            if (active() && card.game == "hearthstone") {
-                                navigator.openCard(Game.Hearthstone, card.cardId, source = key)
-                            }
-                        },
-                    )
+                onDeckLinkClick = { type, game, id ->
+                    if (type.equals("old", true) && game.equals("hearthstone", true)) {
+                        id?.toLongOrNull()?.let { openDeck(Game.Hearthstone, it) }
+                    }
                 },
+                onCardOpen = { id, title ->
+                    if (active()) navigator.openArticleFromCurrentStack(id, title)
+                },
+                onCommunityPostOpen = { id, title ->
+                    if (active() && id.toLongOrNull() != key.postId) {
+                        navigator.openCommunityPostFromCurrentStack(id, title)
+                    }
+                },
+                onScanningCardOpen = { card ->
+                    if (active() && card.game == "hearthstone") {
+                        navigator.openCard(Game.Hearthstone, card.cardId, source = key)
+                    }
+                },
+                commentItem = { ReadOnlyArticleCommentItem(it, ::openImages) },
             )
         }
         else -> error("Unsupported community route: $key")

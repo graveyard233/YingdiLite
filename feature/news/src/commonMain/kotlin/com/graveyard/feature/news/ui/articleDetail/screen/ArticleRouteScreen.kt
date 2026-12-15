@@ -30,7 +30,7 @@ import com.graveyard.feature.news.ui.articleDetail.component.CommentEditorFeedba
 import com.graveyard.feature.news.ui.articleDetail.component.CommentActionFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.CommentActionsSheet
 import com.graveyard.feature.news.ui.articleDetail.component.LocalBlocklistFeedback
-import com.graveyard.feature.news.ui.articleDetail.NewsScanningCardOpen
+import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.feature.news.ui.articleDetail.component.HearthstoneCardDialog
 import com.graveyard.feature.news.ui.articleDetail.component.toAuthAction
 import com.graveyard.feature.news.viewmodel.CommentMutationState
@@ -130,7 +130,7 @@ fun ArticleRouteScreen(
             AuthState.Restoring -> Unit
         }
     }
-    fun openScanningCard(message: NewsScanningCardOpen) {
+    fun openScanningCard(message: ArticleScanningCardOpen) {
         if (!presentation.interactive) return
         if (message.game != "hearthstone") {
             coroutineScope.launch {

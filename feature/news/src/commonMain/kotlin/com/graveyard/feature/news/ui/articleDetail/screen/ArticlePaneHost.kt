@@ -38,7 +38,7 @@ import com.graveyard.core.model.news.ArticleComment
 import com.graveyard.core.model.news.ArticleCommentThread
 import com.graveyard.feature.news.navigation.NewsLayoutMode
 import com.graveyard.feature.news.navigation.NewsPresentation
-import com.graveyard.feature.news.ui.articleDetail.NewsScanningCardOpen
+import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.feature.news.viewmodel.ArticleCommentsUiState
 import com.graveyard.feature.news.viewmodel.ArticleUiState
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentEditor
@@ -78,7 +78,7 @@ internal fun ArticlePaneHost(
     modifier: Modifier = Modifier,
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
     onCommunityPostOpen: (id: String, title: String) -> Unit = { _, _ -> },
-    onScanningCardOpen: (NewsScanningCardOpen) -> Unit = {},
+    onScanningCardOpen: (ArticleScanningCardOpen) -> Unit = {},
     replyNum: String = "",
     likeNum: String = "",
     vote: ArticleVote = ArticleVote.None,

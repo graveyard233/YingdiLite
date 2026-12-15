@@ -1415,13 +1415,13 @@
         const deck = button.closest('.yingdi-deck');
         if (button.classList.contains('copy-code')) {
           const code = (deck?.querySelector('aside')?.textContent || '').trim();
-          if (code) context.emit('templateMessage', { name: 'newsDeck', payload: { action: 'copy', code } });
+          if (code) context.emit('templateMessage', { name: 'articleDeck', payload: { action: 'copy', code } });
         } else {
           const type = button.getAttribute('data-type');
           const game = button.getAttribute('data-game');
           const id = button.getAttribute('data-id');
           if (game || id) {
-            context.emit('templateMessage', { name: 'newsDeck', payload: { action: 'link', type, game, id } });
+            context.emit('templateMessage', { name: 'articleDeck', payload: { action: 'link', type, game, id } });
           }
         }
         return true;
@@ -1729,7 +1729,7 @@
         const imageUrl = imageSource ? new URL(imageSource, document.baseURI).href : null;
 
         context.emit('templateMessage', {
-          name: 'newsScanningCard', payload: { action: 'open', game, cardId, cardName, imageUrl },
+          name: 'articleScanningCard', payload: { action: 'open', game, cardId, cardName, imageUrl },
         });
         return true;
       };
@@ -1753,7 +1753,7 @@
         if (type === '13' || type === '11') {
           // The host distinguishes articles from community posts by their source type.
           context.emit('templateMessage', {
-            name: 'newsCard', payload: { action: 'open', id, type, title, author },
+            name: 'articleCard', payload: { action: 'open', id, type, title, author },
           });
         } else {
           // No in-app screen is known for this card type; fall back to the existing link path so
@@ -1875,7 +1875,7 @@
         if (!/^\d{1,20}$/.test(id) || !/[1-9]/.test(id)) return true;
         const username = (card.querySelector('.card-info .title')?.textContent || '').trim().slice(0, 64);
         context.emit('templateMessage', {
-          name: 'newsUserCard', payload: { action: 'open', id, username },
+          name: 'articleUserCard', payload: { action: 'open', id, username },
         });
         return true;
       };

@@ -3,9 +3,8 @@ package com.graveyard.feature.community.ui.postDetail.screen
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.paging.compose.collectAsLazyPagingItems
-import com.graveyard.core.designsystem.webview.RichContentReadingState
+import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
-import com.graveyard.core.model.community.CommunityPostDetail
 import com.graveyard.core.model.news.ArticleCommentThread
 import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
@@ -13,7 +12,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** 新闻组件由装配层传入，社区模块只依赖公共数据模型和阅读状态。 */
+/** 长文直接在社区页面内组合共享富文本组件；导航和评论组件由装配层传入。 */
 @Composable
 fun CommunityPostDetailRouteScreen(
     postId: Long,
@@ -23,7 +22,10 @@ fun CommunityPostDetailRouteScreen(
     onBack: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
     onDeckClick: (Game, Long) -> Unit,
-    richContent: @Composable (CommunityPostDetail, String, RichContentReadingState, Boolean, (String) -> Unit) -> Unit,
+    onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit = { _, _, _ -> },
+    onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
+    onCommunityPostOpen: (id: String, title: String) -> Unit = { _, _ -> },
+    onScanningCardOpen: (ArticleScanningCardOpen) -> Unit = {},
     commentItem: @Composable (ArticleCommentThread) -> Unit,
 ) {
     val viewModel = koinViewModel<CommunityPostDetailViewModel> { parametersOf(postId) }
@@ -37,18 +39,32 @@ fun CommunityPostDetailRouteScreen(
     val bodyList = rememberLazyListState()
     val commentsList = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val moveWebView = remember { movableContentOf<@Composable () -> Unit> { content -> content() } }
+    // 只移动平台 WebView，避免在窗口切换时重新加载长文。
+    val webContentHost = remember { movableContentOf<@Composable () -> Unit> { content -> content() } }
     CommunityPostPaneHost(
         presentation = presentation,
         onLoadComments = { viewModel.loadComments() },
         body = { visible, openComments ->
             CommunityPostDetailPage(
-                postId, title, rawType, result, bodyList, presentation, onBack, openComments,
-                viewModel::loadDetail, onImageClick, onDeckClick,
-            ) { post, html, copyCode ->
-                // 只移动平台 WebView，避免在窗口切换时重新加载长文。
-                moveWebView { richContent(post, html, viewModel.readingState, visible && interactive, copyCode) }
-            }
+                postId = postId,
+                title = title,
+                rawType = rawType,
+                result = result,
+                list = bodyList,
+                presentation = presentation,
+                onBack = onBack,
+                openComments = openComments,
+                retry = viewModel::loadDetail,
+                onImageClick = onImageClick,
+                onDeckClick = onDeckClick,
+                onDeckLinkClick = onDeckLinkClick,
+                onCardOpen = onCardOpen,
+                onCommunityPostOpen = onCommunityPostOpen,
+                onScanningCardOpen = onScanningCardOpen,
+                readingState = viewModel.readingState,
+                contentVisible = visible && interactive,
+                webContentHost = webContentHost,
+            )
         },
         comments = { backToBody ->
             CommunityPostCommentsPage(

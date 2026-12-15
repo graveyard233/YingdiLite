@@ -21,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import com.graveyard.core.data.result.DataResult
+import com.graveyard.core.designsystem.webview.RichContentReadingState
+import com.graveyard.core.designsystem.webview.article.ArticleRichContent
+import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.community.CommunityPostDetail
 import com.graveyard.feature.community.navigation.CommunityPresentation
@@ -29,6 +32,7 @@ import com.graveyard.feature.community.ui.component.communityErrorMessage
 import com.graveyard.feature.community.ui.component.relativeCommunityTime
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostNativeBody
 import com.graveyard.feature.community.ui.postDetail.component.PostBackButton
+import com.graveyard.feature.community.ui.postDetail.toArticleAuthor
 import com.graveyard.feature.community.ui.rememberDeckCopyAction
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -49,7 +53,13 @@ internal fun CommunityPostDetailPage(
     retry: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
     onDeckClick: (Game, Long) -> Unit,
-    richContent: @Composable (CommunityPostDetail, String, (String) -> Unit) -> Unit,
+    onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit,
+    onCardOpen: (id: String, title: String) -> Unit,
+    onCommunityPostOpen: (id: String, title: String) -> Unit,
+    onScanningCardOpen: (ArticleScanningCardOpen) -> Unit,
+    readingState: RichContentReadingState,
+    contentVisible: Boolean,
+    webContentHost: @Composable (@Composable () -> Unit) -> Unit,
 ) {
     val post = (result as? DataResult.Success<CommunityPostDetail>)?.data
     val snackbar = remember { SnackbarHostState() }
@@ -116,7 +126,22 @@ internal fun CommunityPostDetailPage(
                                 append(detail.html)
                             }
                         }
-                        richContent(detail, html, copyCode)
+                        webContentHost {
+                            ArticleRichContent(
+                                contentKey = "community:${detail.id}",
+                                html = html,
+                                baseUrl = detail.originalUrl,
+                                author = detail.author.toArticleAuthor(),
+                                readingState = readingState,
+                                contentVisible = contentVisible,
+                                onImageClick = onImageClick,
+                                onCopyCode = copyCode,
+                                onDeckLinkClick = onDeckLinkClick,
+                                onCardOpen = onCardOpen,
+                                onCommunityPostOpen = onCommunityPostOpen,
+                                onScanningCardOpen = onScanningCardOpen,
+                            )
+                        }
                     } else {
                         CommunityPostNativeBody(detail, meta, tags, list, ::openUrl, onImageClick, onDeckClick, copyCode)
                     }

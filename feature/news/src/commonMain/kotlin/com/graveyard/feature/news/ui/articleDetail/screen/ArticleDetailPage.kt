@@ -53,12 +53,13 @@ import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.designsystem.platform.plainTextClipEntry
 import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.RichContentReadingState
+import com.graveyard.core.designsystem.webview.article.ArticleRichContent
+import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.designsystem.webview.page.WebPageSource
 import com.graveyard.core.designsystem.webview.page.WebPageState
 import com.graveyard.core.designsystem.webview.page.WebPageView
 import com.graveyard.core.designsystem.webview.platform.WebViewInteraction
-import com.graveyard.feature.news.ui.articleDetail.NewsRichContent
-import com.graveyard.feature.news.ui.articleDetail.NewsScanningCardOpen
+import com.graveyard.feature.news.ui.articleDetail.toArticleAuthor
 import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.data.result.DataException
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleInteractionBar
@@ -96,7 +97,7 @@ internal fun ArticleDetailPage(
     onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit = { _, _, _ -> },
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
     onCommunityPostOpen: (id: String, title: String) -> Unit = { _, _ -> },
-    onScanningCardOpen: (NewsScanningCardOpen) -> Unit = {},
+    onScanningCardOpen: (ArticleScanningCardOpen) -> Unit = {},
     closeSelection: Boolean = false,
     onCommentsClick: (() -> Unit)? = null,
     contentVisible: Boolean = true,
@@ -290,11 +291,11 @@ internal fun ArticleDetailPage(
                     onRetry = onRetry,
                 )
                 uiState.content != null -> webContentHost {
-                    NewsRichContent(
+                    ArticleRichContent(
                         contentKey = "news:${uiState.content.articleId}",
                         html = uiState.content.html,
                         baseUrl = uiState.content.baseUrl,
-                        newsAuthor = uiState.newsAuthor,
+                        author = uiState.newsAuthor.toArticleAuthor(),
                         readingState = readingState,
                         contentController = contentController,
                         contentVisible = contentVisible,
