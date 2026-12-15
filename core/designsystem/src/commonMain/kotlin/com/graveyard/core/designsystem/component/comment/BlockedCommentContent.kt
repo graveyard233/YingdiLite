@@ -1,4 +1,4 @@
-package com.graveyard.feature.news.ui.articleDetail.component
+package com.graveyard.core.designsystem.component.comment
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,11 +28,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.graveyard.core.designsystem.icons.AppIcon
 import org.jetbrains.compose.resources.stringResource
-import yingdilite.feature.news.generated.resources.Res
-import yingdilite.feature.news.generated.resources.local_block_user_id
-import yingdilite.feature.news.generated.resources.local_comment_blocked
-import yingdilite.feature.news.generated.resources.local_comment_unblock
-import yingdilite.feature.news.generated.resources.local_unblock_user_description
+import yingdilite.core.designsystem.generated.resources.Res
+import yingdilite.core.designsystem.generated.resources.comment_blocked
+import yingdilite.core.designsystem.generated.resources.comment_blocked_user_id
+import yingdilite.core.designsystem.generated.resources.comment_unblock
+import yingdilite.core.designsystem.generated.resources.comment_unblock_user_description
 
 /** Only the author identity is composed; blocked text, images and normal actions stay absent. */
 @Composable
@@ -43,9 +43,9 @@ internal fun BlockedCommentContent(
     onUnblock: (Long) -> Unit,
     compact: Boolean = false,
 ) {
-    val name = username.ifBlank { stringResource(Res.string.local_block_user_id, userId) }
-    val unblockDescription = stringResource(Res.string.local_unblock_user_description, name)
-    val blockedLabel = stringResource(Res.string.local_comment_blocked)
+    val name = username.ifBlank { stringResource(Res.string.comment_blocked_user_id, userId) }
+    val unblockDescription = stringResource(Res.string.comment_unblock_user_description, name)
+    val blockedLabel = stringResource(Res.string.comment_blocked)
     val textStyle = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
     val contentColor = MaterialTheme.colorScheme.onSurfaceVariant
     val largeText = LocalDensity.current.fontScale > 1.3f
@@ -98,7 +98,7 @@ internal fun BlockedCommentContent(
             Box(contentAlignment = Alignment.Center) {
                 // Keep the label measured while progress occupies the same action slot.
                 Text(
-                    stringResource(Res.string.local_comment_unblock),
+                    stringResource(Res.string.comment_unblock),
                     modifier = Modifier.alpha(if (pending) 0f else 1f).clearAndSetSemantics {},
                 )
                 if (pending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)

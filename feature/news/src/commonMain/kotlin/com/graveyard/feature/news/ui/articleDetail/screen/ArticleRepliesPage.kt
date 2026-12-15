@@ -70,11 +70,14 @@ import com.graveyard.core.data.result.DataException
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.component.CommonList
+import com.graveyard.core.designsystem.component.comment.CommentBlocklistGate
+import com.graveyard.core.designsystem.component.comment.CommentsAppendError
+import com.graveyard.core.designsystem.component.comment.CommentsRefreshError
+import com.graveyard.core.designsystem.component.comment.rememberTopBarScrollConnection
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentReplyOrder
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleThreadCommentItem
-import com.graveyard.feature.news.ui.articleDetail.component.CommentBlocklistGate
 import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
 import com.graveyard.feature.news.viewmodel.ArticleRepliesUiState
@@ -204,7 +207,7 @@ internal fun ArticleRepliesPage(
         },
     ) { padding ->
         CommentBlocklistGate(
-            state = localBlocklist, onRetry = onRetryLocalBlocklist,
+            loaded = localBlocklist.isLoaded, failed = localBlocklist.error != null, onRetry = onRetryLocalBlocklist,
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
         ) {
             if (hasReplies && error != null) {

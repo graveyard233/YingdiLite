@@ -2,17 +2,18 @@ package com.graveyard.feature.community.ui.postDetail.screen
 
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
-import com.graveyard.core.model.comment.CommentThread
+import com.graveyard.core.model.community.CommunityPostDetail
 import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
-import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** 长文直接在社区页面内组合共享富文本组件；导航和评论组件由装配层传入。 */
+/** 正文和评论在社区模块内组合，共用导航层提供的图片查看入口。 */
 @Composable
 fun CommunityPostDetailRouteScreen(
     postId: Long,
@@ -26,7 +27,6 @@ fun CommunityPostDetailRouteScreen(
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
     onCommunityPostOpen: (id: String, title: String) -> Unit = { _, _ -> },
     onScanningCardOpen: (ArticleScanningCardOpen) -> Unit = {},
-    commentItem: @Composable (CommentThread) -> Unit,
 ) {
     val viewModel = koinViewModel<CommunityPostDetailViewModel> { parametersOf(postId) }
     val result by viewModel.result.collectAsState()
@@ -38,7 +38,14 @@ fun CommunityPostDetailRouteScreen(
     val metadata = session.feed?.state?.collectAsState()?.value?.metadata
     val bodyList = rememberLazyListState()
     val commentsList = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+    var lastOrder by rememberSaveable { mutableStateOf(session.order.name) }
+    LaunchedEffect(session.order) {
+        // 等新排序生效后再回顶，返回详情或切换窗格时保留原位置。
+        if (lastOrder != session.order.name) {
+            commentsList.scrollToItem(0)
+            lastOrder = session.order.name
+        }
+    }
     // 只移动平台 WebView，避免在窗口切换时重新加载长文。
     val webContentHost = remember { movableContentOf<@Composable () -> Unit> { content -> content() } }
     CommunityPostPaneHost(
@@ -72,12 +79,10 @@ fun CommunityPostDetailRouteScreen(
                 onBack = backToBody,
                 onRetryBlocklist = { viewModel.retryBlocklist() },
                 onOrder = { order ->
-                    if (interactive && session.order != order) {
-                        scope.launch { commentsList.scrollToItem(0) }
-                        viewModel.loadComments(order)
-                    }
+                    if (interactive && session.order != order) viewModel.loadComments(order)
                 },
-                commentItem = commentItem,
+                likeNum = (result as? DataResult.Success<CommunityPostDetail>)?.data?.likeNum?.toString().orEmpty(),
+                onImageClick = onImageClick,
             )
         },
     )

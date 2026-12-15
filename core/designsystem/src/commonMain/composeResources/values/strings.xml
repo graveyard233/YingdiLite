@@ -29,4 +29,39 @@
     <string name="reply_editor_sticker">Sticker %1$s</string>
     <string name="reply_sticker_pack_ydw">Camp Frog</string>
     <string name="reply_sticker_pack_tx">Camp Classics</string>
+
+    <!-- Comment item -->
+    <string name="comment_manager">Moderator</string>
+    <string name="comment_deleted">This comment was deleted or is unavailable</string>
+    <string name="comment_reply_to">Replying to @%1$s</string>
+    <string name="comment_view_all_replies">View all %1$d replies</string>
+    <string name="comment_expand">Read more</string>
+    <string name="comment_collapse">Show less</string>
+    <string name="comment_like">Like</string>
+    <string name="comment_dislike">Dislike</string>
+    <string name="comment_more">Comment actions</string>
+    <string name="comment_reply">Reply</string>
+    <string name="comment_avatar">%1$s’s avatar</string>
+    <string name="comment_view_image">View comment image %1$d</string>
+    <string name="comment_like_count">%1$s likes</string>
+    <string name="comment_dislike_count">%1$s dislikes</string>
+    <string name="comment_blocked">Hidden</string>
+    <string name="comment_unblock">Unblock</string>
+    <string name="comment_blocked_user_id">User %1$d</string>
+    <string name="comment_unblock_user_description">Unblock %1$s on this device</string>
+
+    <!-- Comment list -->
+    <string name="comments_title">Comments</string>
+    <string name="comments_hot_section">Top comments</string>
+    <string name="comments_hot_count">%1$d comments</string>
+    <string name="comments_normal_section">Latest discussion</string>
+    <string name="comments_load_failed">Failed to load comments</string>
+    <string name="comments_empty_title">No comments to display</string>
+    <string name="comments_empty_message">Refresh again later</string>
+    <string name="comments_refresh_failed">Refresh failed. Showing previous comments.</string>
+    <string name="comments_loading_more">Loading more...</string>
+    <string name="comments_load_more_failed">Failed to load more</string>
+    <string name="comments_retry">Retry</string>
+    <string name="comments_block_loading">Loading local blocklist…</string>
+    <string name="comments_block_load_failed">Could not load the local blocklist. Please retry.</string>
 </resources>

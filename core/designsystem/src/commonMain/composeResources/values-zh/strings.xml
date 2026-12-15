@@ -29,4 +29,39 @@
     <string name="reply_editor_sticker">表情 %1$s</string>
     <string name="reply_sticker_pack_ydw">营地蛙</string>
     <string name="reply_sticker_pack_tx">营地经典</string>
+
+    <!-- 评论项 -->
+    <string name="comment_manager">版主</string>
+    <string name="comment_deleted">该评论已删除或不可见</string>
+    <string name="comment_reply_to">回复 @%1$s</string>
+    <string name="comment_view_all_replies">查看全部 %1$d 条回复</string>
+    <string name="comment_expand">展开全文</string>
+    <string name="comment_collapse">收起全文</string>
+    <string name="comment_like">赞同</string>
+    <string name="comment_dislike">不喜欢</string>
+    <string name="comment_more">评论操作</string>
+    <string name="comment_reply">回复</string>
+    <string name="comment_avatar">%1$s的头像</string>
+    <string name="comment_view_image">查看第%1$d张评论图片</string>
+    <string name="comment_like_count">%1$s次赞同</string>
+    <string name="comment_dislike_count">%1$s次不喜欢</string>
+    <string name="comment_blocked">已屏蔽</string>
+    <string name="comment_unblock">解除屏蔽</string>
+    <string name="comment_blocked_user_id">用户 %1$d</string>
+    <string name="comment_unblock_user_description">解除对 %1$s 的本地屏蔽</string>
+
+    <!-- 评论列表 -->
+    <string name="comments_title">评论</string>
+    <string name="comments_hot_section">热门评论</string>
+    <string name="comments_hot_count">%1$d条</string>
+    <string name="comments_normal_section">最新讨论</string>
+    <string name="comments_load_failed">评论加载失败</string>
+    <string name="comments_empty_title">暂无可展示的评论</string>
+    <string name="comments_empty_message">稍后刷新再看看</string>
+    <string name="comments_refresh_failed">刷新失败，仍显示上次评论</string>
+    <string name="comments_loading_more">正在加载更多</string>
+    <string name="comments_load_more_failed">加载更多失败</string>
+    <string name="comments_retry">重试</string>
+    <string name="comments_block_loading">正在读取本地黑名单…</string>
+    <string name="comments_block_load_failed">本地黑名单读取失败，请重试。</string>
 </resources>

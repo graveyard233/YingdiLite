@@ -59,6 +59,13 @@
     <string name="community_error_parsing">Could not read post data. Please try again later.</string>
     <string name="community_error_generic">Could not load right now. Please try again later.</string>
     <string name="community_comments">Comments</string>
+    <string name="community_comments_order_hot">Top</string>
+    <string name="community_comments_order_created">Newest</string>
+    <string name="community_comments_order_checked">Check</string>
+    <string name="community_comments_write_short">Comment</string>
+    <string name="community_comments_fire_count">%1$s hype reactions</string>
+    <string name="community_comments_hate">Dislike</string>
+    <string name="community_comments_to_top">Back to top</string>
     <string name="community_back">Back</string>
     <string name="community_post">Post</string>
     <string name="community_poll">Poll</string>
@@ -68,11 +75,6 @@
     <string name="community_play">Open video</string>
     <string name="community_open_failed">Unable to open this link</string>
     <string name="community_detail_error">Unable to load this post</string>
-    <string name="community_comments_error">Unable to load comments</string>
-    <string name="community_comments_empty">No visible comments</string>
-    <string name="community_blocklist_error">Unable to read the blocklist</string>
-    <string name="community_hot_comments">Top comments</string>
-    <string name="community_all_comments">Other comments</string>
     <string name="community_no_votes">No votes yet</string>
     <string name="community_use_original">Open the original post to view this content</string>
     <string name="community_show_export">Show original deck text</string>

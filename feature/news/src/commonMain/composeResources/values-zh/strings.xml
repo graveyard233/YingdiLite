@@ -58,7 +58,6 @@
     <string name="news_error_generic">暂时无法加载，请稍后重试</string>
 
     <!-- 占位页面 -->
-    <string name="article_comments_title">评论</string>
     <string name="article_back_to_detail">返回详情</string>
     <string name="article_more">更多</string>
     <string name="article_refresh">刷新</string>
@@ -76,30 +75,10 @@
     <string name="article_comments_order_hot">综合</string>
     <string name="article_comments_order_created">时间</string>
     <string name="article_comments_order_checked">选中</string>
-    <string name="article_comments_hot_section">热门评论</string>
-    <string name="article_comments_hot_count">%1$d条</string>
-    <string name="article_comments_normal_section">最新讨论</string>
-    <string name="article_comments_load_failed">评论加载失败</string>
-    <string name="article_comments_empty_title">暂无可展示的评论</string>
-    <string name="article_comments_empty_message">稍后刷新再看看</string>
     <string name="article_comments_write_short">写评论</string>
-    <string name="article_comment_manager">版主</string>
-    <string name="article_comment_deleted">该评论已删除或不可见</string>
-    <string name="article_comment_reply_to">回复 @%1$s</string>
     <string name="article_comment_more_replies">还有%1$d条回复</string>
-    <string name="article_comment_view_all_replies">查看全部 %1$d 条回复</string>
-    <string name="article_comment_expand">展开全文</string>
-    <string name="article_comment_collapse">收起全文</string>
-    <string name="article_comment_like">赞同</string>
-    <string name="article_comment_dislike">不喜欢</string>
-    <string name="article_comment_more">评论操作</string>
     <string name="article_comment_reply">回复</string>
-    <string name="article_comment_avatar">%1$s的头像</string>
-    <string name="article_comment_view_image">查看第%1$d张评论图片</string>
     <string name="article_comment_reply_count">%1$s条回复</string>
-    <string name="article_comment_like_count">%1$s次赞同</string>
-    <string name="article_comment_dislike_count">%1$s次不喜欢</string>
-    <string name="article_comments_refresh_failed">刷新失败，仍显示上次评论</string>
     <string name="article_replies_title">全部回复</string>
     <string name="article_replies_back">返回评论列表</string>
     <string name="article_replies_count">全部 %1$d 条回复</string>
@@ -161,8 +140,4 @@
     <string name="local_block_action_failed">本地黑名单保存失败，请重试。</string>
     <string name="local_user_blocked">已在本地屏蔽该用户</string>
     <string name="local_user_unblocked">已解除本地屏蔽</string>
-    <string name="local_comment_blocked">已屏蔽</string>
-    <string name="local_comment_unblock">解除屏蔽</string>
-    <string name="local_block_user_id">用户 %1$d</string>
-    <string name="local_unblock_user_description">解除对 %1$s 的本地屏蔽</string>
 </resources>

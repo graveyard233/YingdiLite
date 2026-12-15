@@ -11,7 +11,6 @@ import com.graveyard.feature.community.navigation.CommunityRoute
 import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.ui.CommunityRouteScreen
 import com.graveyard.feature.community.ui.postDetail.screen.CommunityPostDetailRouteScreen
-import com.graveyard.feature.news.ui.articleDetail.component.ReadOnlyArticleCommentItem
 import com.graveyard.yingdilite.navigation.cards.openCard
 import com.graveyard.yingdilite.navigation.cards.openDeck
 import com.graveyard.yingdilite.navigation.news.openArticleFromCurrentStack
@@ -87,7 +86,6 @@ internal fun CommunityAppNavEntry(
                         navigator.openCard(Game.Hearthstone, card.cardId, source = key)
                     }
                 },
-                commentItem = { ReadOnlyArticleCommentItem(it, ::openImages) },
             )
         }
         else -> error("Unsupported community route: $key")
