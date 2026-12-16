@@ -76,8 +76,8 @@ fun ArticleRepliesRouteScreen(
     val likeMessage = stringResource(Res.string.article_auth_like)
     val dislikeMessage = stringResource(Res.string.article_auth_hate)
     val commentMessage = stringResource(Res.string.article_auth_comment)
-    fun openEditor(comment: Comment, rootId: Long) {
-        if (!commentsInteractive || authState == AuthState.Restoring || authResult != null) return
+    val openEditor: (Comment, Long) -> Unit = open@{ comment, rootId ->
+        if (!commentsInteractive || authState == AuthState.Restoring || authResult != null) return@open
         val target = ReplyTarget(articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size, rootId)
         when (authState) {
             AuthState.Guest -> onRequireLogin(target.toAuthAction(), commentMessage)
@@ -150,7 +150,7 @@ fun ArticleRepliesRouteScreen(
             onMoreClicked = { comment, _ ->
                 if (commentsInteractive) viewModel.openCommentActions(comment)
             },
-            onReplyClick = ::openEditor,
+            onReplyClick = openEditor,
             composerVisible = editorVisible,
             commentActionsVisible = commentActionsVisible,
             voteStates = voteStates, snackbarHostState = snackbarHostState,

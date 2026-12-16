@@ -3,6 +3,8 @@ package com.graveyard.core.designsystem.webview.article
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.RichContentEvent
 import com.graveyard.core.designsystem.webview.RichContentReadingState
@@ -29,6 +31,8 @@ fun ArticleRichContent(
     onScanningCardOpen: (ArticleScanningCardOpen) -> Unit,
     onContentRendered: () -> Unit = {},
     contentController: RichContentController? = null,
+    bottomContentPadding: Dp = 0.dp,
+    onScrollPositionChanged: (Double) -> Unit = {},
 ) {
     RichContentView(
         template = ArticleDetailTemplate,
@@ -40,6 +44,7 @@ fun ArticleRichContent(
         isVisible = contentVisible,
         templateData = buildJsonObject {
             put("typography", ArticleDetailTemplate.typography())
+            if (bottomContentPadding > 0.dp) put("bottomContentPadding", bottomContentPadding.value)
             put("author", buildJsonObject {
                 put("id", author.id)
                 put("username", author.username)
@@ -59,6 +64,7 @@ fun ArticleRichContent(
         onEvent = { event ->
             when (event) {
                 is RichContentEvent.Rendered -> onContentRendered()
+                is RichContentEvent.ScrollPositionChanged -> onScrollPositionChanged(event.scrollY)
                 is RichContentEvent.ImageClick -> onImageClick(event.urls, event.index)
                 is RichContentEvent.TemplateMessage -> {
                     when (event.name) {

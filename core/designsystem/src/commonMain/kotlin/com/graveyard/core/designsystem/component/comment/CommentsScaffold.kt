@@ -53,20 +53,31 @@ import yingdilite.core.designsystem.generated.resources.comments_title
 fun CommentsScaffold(
     listState: LazyListState,
     navigationIcon: @Composable () -> Unit,
-    bottomBar: @Composable (scrollBehavior: BottomAppBarScrollBehavior, onToTopClick: () -> Unit) -> Unit,
+    bottomBar: (@Composable (scrollBehavior: BottomAppBarScrollBehavior, onToTopClick: () -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier,
     bottomBarModifier: Modifier = Modifier,
     snackbarHost: @Composable () -> Unit = {},
+    topBarActions: @Composable () -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val canScroll by remember(listState) {
-        derivedStateOf { listState.canScrollForward || listState.canScrollBackward }
+    val bottomBarScrollBehavior = if (bottomBar != null) {
+        val canScroll by remember(listState) {
+            derivedStateOf { listState.canScrollForward || listState.canScrollBackward }
+        }
+        val behavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(
+            canScroll = { canScroll },
+            snapAnimationSpec = tween(150),
+        )
+        LaunchedEffect(canScroll) {
+            if (!canScroll) {
+                behavior.state.heightOffset = 0f
+                behavior.state.contentOffset = 0f
+            }
+        }
+        behavior
+    } else {
+        null
     }
-    val bottomBarScrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(
-        canScroll = { canScroll },
-        snapAnimationSpec = tween(150),
-    )
     // 顶栏保持小标题高度，仅随内容滚动在 surface / surfaceContainer 之间切换底色。
     val topBarState = rememberSaveable(saver = TopAppBarState.Saver) {
         TopAppBarState(initialHeightOffsetLimit = -Float.MAX_VALUE, initialHeightOffset = 0f, initialContentOffset = 0f)
@@ -84,38 +95,39 @@ fun CommentsScaffold(
         // 排序切换和回到顶部也可能通过程序滚动完成，没有 fling 回调。
         if (atTop) topBarState.contentOffset = 0f
     }
-    LaunchedEffect(canScroll) {
-        if (!canScroll) {
-            bottomBarScrollBehavior.state.heightOffset = 0f
-            bottomBarScrollBehavior.state.contentOffset = 0f
-        }
-    }
+    val bottomBarScrollModifier = bottomBarScrollBehavior?.let {
+        Modifier.nestedScroll(it.nestedScrollConnection)
+    } ?: Modifier
     Scaffold(
         modifier = modifier.fillMaxSize()
-            .nestedScroll(bottomBarScrollBehavior.nestedScrollConnection)
+            .then(bottomBarScrollModifier)
             .nestedScroll(topBarConnection),
         contentWindowInsets = stableSafeDrawing,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(Res.string.comments_title)) },
                 navigationIcon = navigationIcon,
+                actions = { topBarActions() },
                 scrollBehavior = topBarScrollBehavior,
             )
         },
         snackbarHost = snackbarHost,
         bottomBar = {
-            Box(
-                modifier = bottomBarModifier
-                    .fillMaxWidth()
-                    .background(BottomAppBarDefaults.containerColor)
-                    .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                    .clipToBounds(),
-            ) {
-                bottomBar(bottomBarScrollBehavior) {
-                    coroutineScope.launch {
-                        listState.animateScrollToItem(0)
-                        bottomBarScrollBehavior.state.heightOffset = 0f
-                        bottomBarScrollBehavior.state.contentOffset = 0f
+            if (bottomBar != null && bottomBarScrollBehavior != null) {
+                val coroutineScope = rememberCoroutineScope()
+                Box(
+                    modifier = bottomBarModifier
+                        .fillMaxWidth()
+                        .background(BottomAppBarDefaults.containerColor)
+                        .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .clipToBounds(),
+                ) {
+                    bottomBar(bottomBarScrollBehavior) {
+                        coroutineScope.launch {
+                            listState.animateScrollToItem(0)
+                            bottomBarScrollBehavior.state.heightOffset = 0f
+                            bottomBarScrollBehavior.state.contentOffset = 0f
+                        }
                     }
                 }
             }

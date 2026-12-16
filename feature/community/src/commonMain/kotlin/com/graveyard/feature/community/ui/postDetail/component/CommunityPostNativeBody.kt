@@ -31,7 +31,7 @@ internal fun CommunityPostNativeBody(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = list,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp + CommunityPostBottomBarHeight),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (post.rawType == 14 && post.videoUrl.isNotEmpty()) item {
@@ -42,10 +42,6 @@ internal fun CommunityPostNativeBody(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SelectionContainer {
-                    if (post.rawType == 16) CommunityQaTitle(post.title, Int.MAX_VALUE)
-                    else if (post.title.isNotBlank()) Text(post.title, style = MaterialTheme.typography.headlineSmall)
-                }
                 CommunityAuthorHeader(post.author, post.created, Clock.System.now().epochSeconds)
                 Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (tags.isNotEmpty()) Text(tags, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

@@ -29,6 +29,7 @@ data class RichContentTheme(
 sealed interface RichContentEvent {
     data object Rendered : RichContentEvent
     data object Error : RichContentEvent
+    data class ScrollPositionChanged(val scrollY: Double) : RichContentEvent
     data class LinkClick(val url: String) : RichContentEvent
     data class ImageClick(val urls: List<String>, val index: Int) : RichContentEvent
     data class TemplateMessage(val name: String, val payloadJson: String) : RichContentEvent

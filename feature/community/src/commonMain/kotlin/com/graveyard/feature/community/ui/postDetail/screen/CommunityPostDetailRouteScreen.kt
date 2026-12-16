@@ -48,10 +48,21 @@ fun CommunityPostDetailRouteScreen(
     }
     // 只移动平台 WebView，避免在窗口切换时重新加载长文。
     val webContentHost = remember { movableContentOf<@Composable () -> Unit> { content -> content() } }
+    val post = (result as? DataResult.Success<CommunityPostDetail>)?.data
+    var webAtTop by remember(postId) { mutableStateOf(false) }
+    val nativeAtTop by remember(bodyList) { derivedStateOf { !bodyList.canScrollBackward } }
+    val bodyAtTop = post == null || if (post.html != null) webAtTop else nativeAtTop
     CommunityPostPaneHost(
+        postId = postId,
         presentation = presentation,
+        bodyAtTop = bodyAtTop,
+        commentsList = commentsList,
+        commentOrder = session.order,
         onLoadComments = { viewModel.loadComments() },
-        body = { visible, openComments ->
+        replyNum = post?.replyNum,
+        likeNum = post?.likeNum,
+        // 写评论、点火和点踩由社区交互接入后启用。
+        body = { visible ->
             CommunityPostDetailPage(
                 postId = postId,
                 title = title,
@@ -60,7 +71,6 @@ fun CommunityPostDetailRouteScreen(
                 list = bodyList,
                 presentation = presentation,
                 onBack = onBack,
-                openComments = openComments,
                 retry = viewModel::loadDetail,
                 onImageClick = onImageClick,
                 onDeckClick = onDeckClick,
@@ -70,18 +80,20 @@ fun CommunityPostDetailRouteScreen(
                 onScanningCardOpen = onScanningCardOpen,
                 readingState = viewModel.readingState,
                 contentVisible = visible && interactive,
+                onWebScrollPositionChanged = { webAtTop = it <= 0.5 },
                 webContentHost = webContentHost,
             )
         },
-        comments = { backToBody ->
+        comments = { visible, commentsFocus, backToBody ->
             CommunityPostCommentsPage(
                 session.order, comments, metadata, commentsList, blocklist, presentation,
+                contentVisible = visible,
+                commentsFocus = commentsFocus,
                 onBack = backToBody,
                 onRetryBlocklist = { viewModel.retryBlocklist() },
                 onOrder = { order ->
                     if (interactive && session.order != order) viewModel.loadComments(order)
                 },
-                likeNum = (result as? DataResult.Success<CommunityPostDetail>)?.data?.likeNum?.toString().orEmpty(),
                 onImageClick = onImageClick,
             )
         },

@@ -1,20 +1,40 @@
 package com.graveyard.feature.community.ui.postDetail.screen
 
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.BottomAppBarState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.feature.community.navigation.CommunityPresentation
+import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBar
 import kotlinx.coroutines.launch
 
 private const val BODY = 0
@@ -23,11 +43,21 @@ private object PostBackInfo : NavigationEventInfo()
 
 /** 单栏的正文和评论共用同一个返回栈条目。三栏时左侧列表由外层场景负责。 */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun CommunityPostPaneHost(
+    postId: Long,
     presentation: CommunityPresentation,
+    bodyAtTop: Boolean,
+    commentsList: LazyListState,
+    commentOrder: CommentOrder,
     onLoadComments: () -> Unit,
-    body: @Composable (Boolean, () -> Unit) -> Unit,
-    comments: @Composable (() -> Unit) -> Unit,
+    replyNum: Int?,
+    likeNum: Int?,
+    onWriteCommentClick: (() -> Unit)? = null,
+    onFireClick: (() -> Unit)? = null,
+    onHateClick: (() -> Unit)? = null,
+    body: @Composable (contentVisible: Boolean) -> Unit,
+    comments: @Composable (contentVisible: Boolean, commentsFocus: FocusRequester, backToBody: () -> Unit) -> Unit,
 ) {
     val wide = presentation.panesSideBySide
     val scope = rememberCoroutineScope()
@@ -35,6 +65,36 @@ internal fun CommunityPostPaneHost(
     var focus by rememberSaveable { mutableStateOf(BODY) }
     val pager = rememberPagerState(initialPage = focus) { 2 }
     var predicting by remember { mutableStateOf(false) }
+    val commentsFocus = remember { FocusRequester() }
+    // 切页或切换布局时展开。旧页面仍在收尾的 fling 只能更新它持有的旧状态。
+    val toolbarState = rememberSaveable(postId, wide, focus, presentation.interactive, saver = BottomAppBarState.Saver) {
+        BottomAppBarState(-Float.MAX_VALUE, 0f, 0f)
+    }
+    val toolbarCanFollowScroll by rememberUpdatedState(
+        !wide && presentation.interactive && !predicting && !pager.isScrollInProgress,
+    )
+    val toolbarBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(
+        state = toolbarState,
+        canScroll = { toolbarCanFollowScroll },
+        snapAnimationSpec = tween(150),
+    )
+    val commentsAtTop by remember(commentsList) {
+        derivedStateOf { !commentsList.canScrollBackward }
+    }
+    val activeAtTop = if (focus == BODY) bodyAtTop else commentsAtTop
+    LaunchedEffect(toolbarState, activeAtTop) {
+        if (activeAtTop) {
+            toolbarState.heightOffset = 0f
+            toolbarState.contentOffset = 0f
+        }
+    }
+    LaunchedEffect(commentOrder) {
+        if (focus == COMMENTS) {
+            toolbarState.heightOffset = 0f
+            toolbarState.contentOffset = 0f
+        }
+    }
+    val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
     val back = rememberNavigationEventState(
         currentInfo = PostBackInfo, backInfo = listOf(PostBackInfo), forwardInfo = emptyList(),
     )
@@ -79,37 +139,73 @@ internal fun CommunityPostPaneHost(
         onBackCompleted = { settle(BODY) },
     )
     val detailPage: @Composable () -> Unit = {
-        state.SaveableStateProvider(BODY) { body(wide || pager.currentPage == BODY) { settle(COMMENTS) } }
+        state.SaveableStateProvider(BODY) { body(wide || pager.currentPage == BODY) }
     }
     val commentsPage: @Composable () -> Unit = {
-        state.SaveableStateProvider(COMMENTS) { comments { settle(BODY) } }
+        state.SaveableStateProvider(COMMENTS) {
+            comments(wide || pager.settledPage == COMMENTS, commentsFocus) { settle(BODY) }
+        }
     }
-    if (!wide) {
-        HorizontalPager(
-            state = pager,
-            modifier = Modifier.fillMaxSize(),
-            beyondViewportPageCount = 1,
-            userScrollEnabled = presentation.interactive && !predicting,
-        ) { page -> if (page == BODY) detailPage() else commentsPage() }
-        return
-    }
-
-    Layout(
-        modifier = Modifier.fillMaxSize(),
-        content = {
-            Box(Modifier.fillMaxSize()) { detailPage() }
-            Box(Modifier.fillMaxSize()) { commentsPage() }
-        },
-    ) { measurables, constraints ->
-        val detailWidth = (presentation.detailWidth * density).toInt().coerceIn(0, constraints.maxWidth)
-        val commentsX = (presentation.commentsStart * density).toInt().coerceIn(detailWidth, constraints.maxWidth)
-        val detail = measurables[0].measure(Constraints.fixed(detailWidth, constraints.maxHeight))
-        val comments = measurables[1].measure(
-            Constraints.fixed(constraints.maxWidth - commentsX, constraints.maxHeight),
-        )
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            detail.place(0, 0)
-            comments.place(commentsX, 0)
+    Box(Modifier.fillMaxSize().clipToBounds()) {
+        val panesModifier = Modifier.fillMaxSize()
+            .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom))
+        if (!wide) {
+            HorizontalPager(
+                state = pager,
+                modifier = panesModifier,
+                beyondViewportPageCount = 1,
+                userScrollEnabled = presentation.interactive && !predicting,
+            ) { page ->
+                val scrollModifier = if (toolbarCanFollowScroll && page == focus) {
+                    Modifier.nestedScroll(toolbarBehavior.nestedScrollConnection)
+                } else {
+                    Modifier
+                }
+                Box(Modifier.fillMaxSize().then(scrollModifier)) {
+                    if (page == BODY) detailPage() else commentsPage()
+                }
+            }
+        } else {
+            Layout(
+                modifier = panesModifier,
+                content = {
+                    Box(Modifier.fillMaxSize()) { detailPage() }
+                    Box(Modifier.fillMaxSize()) { commentsPage() }
+                },
+            ) { measurables, constraints ->
+                val detailWidth = (presentation.detailWidth * density).toInt().coerceIn(0, constraints.maxWidth)
+                val commentsX = (presentation.commentsStart * density).toInt().coerceIn(detailWidth, constraints.maxWidth)
+                val detail = measurables[0].measure(Constraints.fixed(detailWidth, constraints.maxHeight))
+                val comments = measurables[1].measure(
+                    Constraints.fixed(constraints.maxWidth - commentsX, constraints.maxHeight),
+                )
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    detail.place(0, 0)
+                    comments.place(commentsX, 0)
+                }
+            }
+        }
+        Box(
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(BottomAppBarDefaults.containerColor)
+                .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .clipToBounds(),
+        ) {
+            CommunityPostBottomBar(
+                replyNum = replyNum,
+                likeNum = likeNum,
+                enabled = presentation.interactive,
+                commentsSelected = !wide && focus == COMMENTS,
+                onCommentsClick = {
+                    if (wide || pager.settledPage == COMMENTS) commentsFocus.requestFocus()
+                    else settle(COMMENTS)
+                },
+                onFireClick = onFireClick,
+                onHateClick = onHateClick,
+                onWriteCommentClick = onWriteCommentClick,
+                scrollBehavior = toolbarBehavior.takeIf { !wide && presentation.interactive },
+            )
         }
     }
 }

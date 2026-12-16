@@ -221,7 +221,12 @@ internal class TemplateRuntime(
         val data = message["data"] as? JsonObject ?: JsonObject(emptyMap())
         when (event) {
             "rendered" -> { renderTimeout?.cancel(); callback?.invoke(RichContentEvent.Rendered) }
-            "scroll" -> data.readingPosition()?.let { reading?.update(it) }
+            "scroll" -> data.readingPosition()?.let { position ->
+                reading?.update(position)
+                position.double("scrollY")
+                    ?.takeIf { it.isFinite() }
+                    ?.let { callback?.invoke(RichContentEvent.ScrollPositionChanged(it)) }
+            }
             "linkClick" -> data.text("url")?.let { callback?.invoke(RichContentEvent.LinkClick(it)) }
             "imageClick" -> {
                 data.readingPosition()?.let { reading?.update(it) }
@@ -288,6 +293,7 @@ internal class TemplateRuntime(
 
 private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 private fun JsonObject.number(key: String) = (this[key] as? JsonPrimitive)?.longOrNull
+private fun JsonObject.double(key: String) = (this[key] as? JsonPrimitive)?.doubleOrNull
 private fun JsonObject.readingPosition(): JsonObject? = (this["position"] as? JsonObject)
     ?: (this["y"] as? JsonPrimitive)?.doubleOrNull?.let { y -> buildJsonObject { put("scrollY", y) } }
 private fun themeJson(theme: RichContentTheme) = buildJsonObject {

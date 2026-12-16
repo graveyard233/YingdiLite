@@ -126,10 +126,13 @@ internal fun ArticlePaneHost(
     val currentEditorVisible by rememberUpdatedState(editorVisible)
     val articleReplyAuthor = stringResource(Res.string.article_reply_editor_article)
     val articleReplyPlaceholder = stringResource(Res.string.article_reply_editor_placeholder)
-    fun openArticleEditor() = onOpenEditor(ReplyTarget(uiState.articleId, 0L, articleReplyAuthor, articleReplyPlaceholder))
-    fun openReplyEditor(comment: Comment, rootId: Long) = onOpenEditor(
-        ReplyTarget(uiState.articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size, rootId),
-    )
+    val articleId = uiState.articleId
+    val openArticleEditor = {
+        onOpenEditor(ReplyTarget(articleId, 0L, articleReplyAuthor, articleReplyPlaceholder))
+    }
+    val openReplyEditor: (Comment, Long) -> Unit = { comment, rootId ->
+        onOpenEditor(ReplyTarget(articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size, rootId))
+    }
     val pagerState = rememberPagerState(
         initialPage = singlePaneFocus,
         pageCount = { PAGE_COUNT },
@@ -275,7 +278,7 @@ internal fun ArticlePaneHost(
                 voteEnabled = voteEnabled,
                 isVoteCoolingDown = isVoteCoolingDown,
                 voteCooldownProgress = voteCooldownProgress,
-                onWriteCommentClick = ::openArticleEditor,
+                onWriteCommentClick = openArticleEditor,
                 composerVisible = editorVisible,
                 onFireClick = onFireClick,
                 onHateClick = onHateClick,
@@ -314,10 +317,10 @@ internal fun ArticlePaneHost(
                             voteCooldownProgress = voteCooldownProgress,
                             onFireClick = onFireClick,
                             onHateClick = onHateClick,
-                            onWriteCommentClick = ::openArticleEditor,
+                            onWriteCommentClick = openArticleEditor,
                             composerVisible = editorVisible,
                             commentActionsVisible = commentActionsVisible,
-                            onReplyClick = ::openReplyEditor,
+                            onReplyClick = openReplyEditor,
                             onLoadComments = onLoadComments,
                             onOrderSelected = onCommentOrderSelected,
                             onImageClick = onImageClick,
@@ -376,10 +379,10 @@ internal fun ArticlePaneHost(
                         voteCooldownProgress = voteCooldownProgress,
                         onFireClick = onFireClick,
                         onHateClick = onHateClick,
-                        onWriteCommentClick = ::openArticleEditor,
+                        onWriteCommentClick = openArticleEditor,
                         composerVisible = editorVisible,
                         commentActionsVisible = commentActionsVisible,
-                        onReplyClick = ::openReplyEditor,
+                        onReplyClick = openReplyEditor,
                         onLoadComments = onLoadComments,
                         onOrderSelected = onCommentOrderSelected,
                         onImageClick = onImageClick,

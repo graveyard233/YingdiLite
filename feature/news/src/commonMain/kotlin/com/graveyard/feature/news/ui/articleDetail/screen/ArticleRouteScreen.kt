@@ -121,8 +121,8 @@ fun ArticleRouteScreen(
     val hateMessage = stringResource(Res.string.article_auth_hate)
     val collectMessage = stringResource(Res.string.article_auth_collect)
     val commentMessage = stringResource(Res.string.article_auth_comment)
-    fun openEditor(target: ReplyTarget) {
-        if (!presentation.interactive || authState == AuthState.Restoring || authResult != null) return
+    val openEditor: (ReplyTarget) -> Unit = open@{ target ->
+        if (!presentation.interactive || authState == AuthState.Restoring || authResult != null) return@open
         viewModel.dismissCommentActions()
         when (authState) {
             AuthState.Guest -> onRequireLogin(target.toAuthAction(), commentMessage)
@@ -302,7 +302,7 @@ fun ArticleRouteScreen(
             }
         },
         editor = editor, editorState = editorState, mutations = mutations,
-        onOpenEditor = ::openEditor, editorSnackbarHostState = editorSnackbarHostState,
+        onOpenEditor = openEditor, editorSnackbarHostState = editorSnackbarHostState,
         onFireClick = { snackbarHostState -> submitVote(ArticleVote.Like, snackbarHostState) },
         onHateClick = { snackbarHostState -> submitVote(ArticleVote.Hate, snackbarHostState) },
         onFavoriteClick = { articleId.toLongOrNull()?.let { submit(ArticleAuthAction.SetCollected(it, viewer?.collected != true)) } },

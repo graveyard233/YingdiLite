@@ -1,13 +1,28 @@
 package com.graveyard.feature.community.ui.postDetail.screen
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import com.graveyard.core.data.repository.LocalBlocklistState
@@ -23,15 +38,22 @@ import com.graveyard.core.designsystem.component.comment.CommentsScaffold
 import com.graveyard.core.designsystem.component.comment.HotCommentsHeader
 import com.graveyard.core.designsystem.component.comment.NormalCommentsHeader
 import com.graveyard.core.designsystem.component.comment.commentsListPadding
+import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.core.model.comment.CommentThread
 import com.graveyard.core.model.comment.CommentsMetadata
 import com.graveyard.feature.community.navigation.CommunityPresentation
 import com.graveyard.feature.community.ui.component.communityErrorMessage
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentItem
-import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentsBottomBar
-import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentsBottomBarHeight
+import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarHeight
 import com.graveyard.feature.community.ui.postDetail.component.PostBackButton
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import yingdilite.feature.community.generated.resources.Res
+import yingdilite.feature.community.generated.resources.community_comments_order_checked
+import yingdilite.feature.community.generated.resources.community_comments_order_created
+import yingdilite.feature.community.generated.resources.community_comments_order_hot
+import yingdilite.feature.community.generated.resources.community_comments_to_top
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,33 +64,68 @@ internal fun CommunityPostCommentsPage(
     list: LazyListState,
     blocklist: LocalBlocklistState,
     presentation: CommunityPresentation,
+    contentVisible: Boolean,
+    commentsFocus: FocusRequester,
     onBack: () -> Unit,
     onRetryBlocklist: () -> Unit,
     onOrder: (CommentOrder) -> Unit,
-    likeNum: String,
     onImageClick: (List<String>, Int) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+    val canReturnToTop by remember(list) {
+        derivedStateOf { list.canScrollBackward }
+    }
+    val controlsEnabled = presentation.interactive && contentVisible
+    var orderMenuExpanded by remember(order) { mutableStateOf(false) }
+    LaunchedEffect(controlsEnabled) {
+        if (!controlsEnabled) orderMenuExpanded = false
+    }
+    val hotLabel = stringResource(Res.string.community_comments_order_hot)
+    val createdLabel = stringResource(Res.string.community_comments_order_created)
     CommentsScaffold(
         listState = list,
         navigationIcon = { if (!presentation.panesSideBySide) PostBackButton(onBack) },
-        bottomBar = { scrollBehavior, onToTopClick ->
-            CommunityCommentsBottomBar(
-                likeNum = likeNum,
-                enabled = presentation.interactive,
-                commentOrder = order,
-                onOrderSelected = onOrder,
-                onToTopClick = onToTopClick,
-                onFireClick = {
-                    // TODO 接入社区帖子赞同与取消赞同。
-                },
-                onHateClick = {
-                    // TODO 接入社区帖子不喜欢与取消不喜欢。
-                },
-                onWriteCommentClick = {
-                    // TODO 打开社区帖子一级评论编辑器。
-                },
-                scrollBehavior = scrollBehavior,
-            )
+        topBarActions = {
+            if (canReturnToTop) {
+                IconButton(
+                    onClick = { scope.launch { list.animateScrollToItem(0) } },
+                    enabled = controlsEnabled,
+                ) {
+                    Icon(AppIcon.ToTop.imageVector, stringResource(Res.string.community_comments_to_top))
+                }
+            }
+            Box {
+                TextButton(
+                    onClick = { orderMenuExpanded = true },
+                    enabled = controlsEnabled,
+                    modifier = Modifier.focusRequester(commentsFocus),
+                ) {
+                    Text(if (order == CommentOrder.Hot) hotLabel else createdLabel)
+                    Icon(AppIcon.ExpandMore.imageVector, contentDescription = null)
+                }
+                DropdownMenu(
+                    expanded = orderMenuExpanded && controlsEnabled,
+                    onDismissRequest = { orderMenuExpanded = false },
+                ) {
+                    CommentOrder.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(if (option == CommentOrder.Hot) hotLabel else createdLabel) },
+                            onClick = {
+                                orderMenuExpanded = false
+                                if (option != order) onOrder(option)
+                            },
+                            leadingIcon = {
+                                if (option == order) {
+                                    Icon(
+                                        AppIcon.Check.imageVector,
+                                        stringResource(Res.string.community_comments_order_checked),
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
+            }
         },
     ) { contentModifier ->
         CommentBlocklistGate(
@@ -136,7 +193,7 @@ private fun ColumnScope.CommentList(
         isRefreshing = hasContent && refresh is LoadState.Loading,
         onRefresh = if (interactive) comments::refresh else null,
         modifier = Modifier.weight(1f),
-        contentPadding = commentsListPadding(CommunityCommentsBottomBarHeight),
+        contentPadding = commentsListPadding(CommunityPostBottomBarHeight),
         header = {
             if (hot.isNotEmpty()) {
                 item(key = "hot-comments-heading", contentType = "hot-heading") {

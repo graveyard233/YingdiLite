@@ -26,6 +26,11 @@
          follow them. */
       --article-font-size: 18px;
       --article-line-height: 1.7;
+      /* Base inset around the article body. */
+      --content-padding: 16px;
+      /* Extra bottom space set by the host through templateData.bottomContentPadding so the end of
+         the article can scroll clear of a native bottom bar. */
+      --content-bottom-inset: 0px;
     }
 
     @media (prefers-color-scheme: dark) {
@@ -58,7 +63,8 @@
 
     body {
       margin: 0;
-      padding: 16px;
+      padding: var(--content-padding);
+      padding-bottom: calc(var(--content-padding) + var(--content-bottom-inset));
       font: var(--article-font-size)/var(--article-line-height) system-ui, sans-serif;
       letter-spacing: 0;
     }
@@ -1121,6 +1127,18 @@
         }
       };
 
+      // Extra bottom space from templateData.bottomContentPadding, in CSS px. The base padding stays
+      // in the stylesheet; only the host-supplied addition lives on the root element.
+      const clearBottomInset = () =>
+        document.documentElement.style.removeProperty('--content-bottom-inset');
+
+      const applyBottomInset = (value) => {
+        clearBottomInset();
+        if (Number.isFinite(value) && value > 0) {
+          document.documentElement.style.setProperty('--content-bottom-inset', `${value}px`);
+        }
+      };
+
       const blockSelector = 'p,h1,h2,h3,h4,h5,h6,li,img,blockquote,pre,table,figure,video,iframe';
 
       const markerOf = (element) => {
@@ -1970,6 +1988,7 @@
         content.replaceChildren();
         clearAuthor();
         clearTypography();
+        clearBottomInset();
         window.scrollTo(0, 0);
       };
 
@@ -2064,6 +2083,7 @@
           updateTheme(payload.theme);
           // Type is set before the article is inserted so the restored anchor measures final layout.
           applyTypography(payload.templateData?.typography);
+          applyBottomInset(payload.templateData?.bottomContentPadding);
           renderAuthor(payload.templateData?.author);
 
           restoreTarget = normalizePosition(payload.position || { scrollY: payload.scrollY });

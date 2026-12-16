@@ -1,23 +1,28 @@
 package com.graveyard.feature.community.ui.postDetail.screen
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import com.graveyard.core.data.result.DataResult
@@ -28,8 +33,10 @@ import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.community.CommunityPostDetail
 import com.graveyard.feature.community.navigation.CommunityPresentation
 import com.graveyard.feature.community.ui.component.CommunityErrorState
+import com.graveyard.feature.community.ui.component.CommunityQaTitle
 import com.graveyard.feature.community.ui.component.communityErrorMessage
 import com.graveyard.feature.community.ui.component.relativeCommunityTime
+import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarHeight
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostNativeBody
 import com.graveyard.feature.community.ui.postDetail.component.PostBackButton
 import com.graveyard.feature.community.ui.postDetail.toArticleAuthor
@@ -49,7 +56,6 @@ internal fun CommunityPostDetailPage(
     list: LazyListState,
     presentation: CommunityPresentation,
     onBack: () -> Unit,
-    openComments: () -> Unit,
     retry: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
     onDeckClick: (Game, Long) -> Unit,
@@ -59,6 +65,7 @@ internal fun CommunityPostDetailPage(
     onScanningCardOpen: (ArticleScanningCardOpen) -> Unit,
     readingState: RichContentReadingState,
     contentVisible: Boolean,
+    onWebScrollPositionChanged: (Double) -> Unit,
     webContentHost: @Composable (@Composable () -> Unit) -> Unit,
 ) {
     val post = (result as? DataResult.Success<CommunityPostDetail>)?.data
@@ -83,28 +90,39 @@ internal fun CommunityPostDetailPage(
         17 -> Res.string.community_deck
         else -> Res.string.community_post
     }
+    val postTitle = post?.title?.takeIf { it.isNotBlank() }
+        ?: title.takeIf { it.isNotBlank() }
+        ?: stringResource(heading)
+    val topBarState = rememberSaveable(postId, saver = TopAppBarState.Saver) {
+        TopAppBarState(-Float.MAX_VALUE, 0f, 0f)
+    }
+    val topBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(state = topBarState)
     Scaffold(
+        modifier = Modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
+                scrollBehavior = topBarScrollBehavior,
                 navigationIcon = { PostBackButton(onBack) },
                 title = {
-                    // 路由快照仅用于加载期间，最终以服务端帖子为准。
-                    val label = if (post == null && title.isNotBlank()) title else stringResource(heading)
-                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    if ((post?.rawType ?: rawType) == 16) {
+                        CommunityQaTitle(postTitle, maxLines = 2)
+                    } else {
+                        Text(postTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 },
                 actions = {
                     TextButton(onClick = { openUrl(post?.originalUrl ?: "https://mob.iyingdi.com/post/$postId") }) {
                         Text(stringResource(Res.string.community_original))
                     }
-                    if (!presentation.panesSideBySide) TextButton(onClick = openComments) {
-                        Text(stringResource(Res.string.community_comments))
-                    }
                 },
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).clipToBounds(),
+            contentAlignment = Alignment.Center,
+        ) {
             when (result) {
                 null -> CircularProgressIndicator()
                 is DataResult.Failure -> CommunityErrorState(
@@ -117,10 +135,9 @@ internal fun CommunityPostDetailPage(
                     val meta = listOfNotNull(time, detail.ipHome, counts).filter { it.isNotBlank() }.joinToString(" · ")
                     val tags = detail.tags.joinToString("  ") { "#$it" }
                     if (detail.html != null) {
-                        // 标题和标签跟随长文滚动，新闻模板已有作者栏。
+                        // The title is shown in the collapsing app bar. Keep metadata in the document.
                         val html = remember(detail, meta, tags) {
                             buildString {
-                                if (detail.title.isNotEmpty()) append("<h1>").append(detail.title.escaped()).append("</h1>")
                                 append("<p>").append(meta.escaped()).append("</p>")
                                 if (tags.isNotEmpty()) append("<p>").append(tags.escaped()).append("</p>")
                                 append(detail.html)
@@ -134,6 +151,8 @@ internal fun CommunityPostDetailPage(
                                 author = detail.author.toArticleAuthor(),
                                 readingState = readingState,
                                 contentVisible = contentVisible,
+                                bottomContentPadding = CommunityPostBottomBarHeight,
+                                onScrollPositionChanged = onWebScrollPositionChanged,
                                 onImageClick = onImageClick,
                                 onCopyCode = copyCode,
                                 onDeckLinkClick = onDeckLinkClick,
