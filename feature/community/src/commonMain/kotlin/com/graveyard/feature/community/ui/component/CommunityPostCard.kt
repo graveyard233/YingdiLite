@@ -28,10 +28,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,10 +48,14 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.takeOrElse
 import com.graveyard.core.designsystem.component.AuthorLevelBadge
 import com.graveyard.core.designsystem.component.AuthorNameLine
 import com.graveyard.core.designsystem.icons.AppIcon
@@ -92,6 +98,10 @@ private const val PostTypePkVote = 15
 private const val PostTypeQa = 16
 
 private const val InlineQaBadgeId = "qa_badge"
+private const val QaBadgePaddingH = 6f
+private const val QaBadgePaddingV = 1f
+private const val QaBadgeGapDp = 6f
+private const val QaBadgeBaselineFontSize = 11f
 private const val MaxVisibleTags = 3
 private const val MaxVisiblePostImages = 3
 
@@ -425,46 +435,121 @@ internal fun CommunityQaTitle(
     maxLines: Int,
 ) {
     val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
     val qaLabel = stringResource(Res.string.community_qa_badge)
-    val annotated = buildAnnotatedString {
-        appendInlineContent(InlineQaBadgeId, "[$qaLabel]")
-        append(" ")
-        append(title)
+    val badgeStyle = MaterialTheme.typography.labelSmall
+    val titleStyle = MaterialTheme.typography.titleMedium
+    val measurer = rememberTextMeasurer()
+    val annotated = remember(qaLabel, title) {
+        buildAnnotatedString {
+            appendInlineContent(InlineQaBadgeId, "[$qaLabel]")
+            append(title)
+        }
     }
-    val badgeWidthEm = (qaLabel.length * 1.15f + 1.2f).em
-    val inlineContent = mapOf(
-        InlineQaBadgeId to InlineTextContent(
-            Placeholder(
-                width = badgeWidthEm,
-                height = 1.35.em,
-                placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
-            ),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(end = 2.dp),
-                contentAlignment = Alignment.CenterStart,
+    // 占位宽度 = 角标实测文字宽 + 左右内边距 + 与标题的间距，再换算成外层标题字号的 em，
+    // 避免旧公式（按字符数 ×1.15em 估）在中英文下都偏宽、把标题顶得很远。
+    val badgeWidthEm = remember(qaLabel, badgeStyle, titleStyle, measurer, density) {
+        val textWidthPx = measurer.measure(
+            text = qaLabel,
+            style = badgeStyle,
+            maxLines = 1,
+            softWrap = false,
+        ).size.width
+        val chipWidthDp = with(density) {
+            textWidthPx.toDp() + (QaBadgePaddingH * 2 + QaBadgeGapDp).dp
+        }
+        val titleFontSizeDp = with(density) { titleStyle.fontSize.toDp() }
+        (chipWidthDp / titleFontSizeDp).em
+    }
+    val inlineContent = remember(qaLabel, badgeStyle, badgeWidthEm) {
+        mapOf(
+            InlineQaBadgeId to InlineTextContent(
+                Placeholder(
+                    width = badgeWidthEm,
+                    height = 1.35.em,
+                    placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
+                ),
             ) {
-                Text(
-                    text = qaLabel,
-                    modifier = Modifier
-                        .background(colors.tertiaryFixed, MaterialTheme.shapes.extraSmall)
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onTertiaryFixedVariant,
-                    maxLines = 1,
-                )
-            }
-        },
-    )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    QaBadge(fontSize = badgeStyle.fontSize)
+                }
+            },
+        )
+    }
     Text(
         text = annotated,
         inlineContent = inlineContent,
-        style = MaterialTheme.typography.titleMedium,
+        style = titleStyle,
         color = colors.onSurface,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/**
+ * 详情页 TopAppBar 标题（`type = 16`）：
+ * 标题 `Text` 不设置 `style` / `color`，完整继承 AppBar 下发的 `LocalTextStyle`
+ * （展开 `headlineMedium`、折叠 `titleLarge`）与 `LocalContentColor`，与其它类型帖子标题排版一致；
+ * 仅在标题前放一个问答角标，角标字号按标题字号折算并夹在 11sp~14sp（展开 14sp / 折叠 11sp）。
+ */
+@Composable
+internal fun CommunityQaTopBarTitle(
+    title: String,
+    maxLines: Int,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val titleFontSize = LocalTextStyle.current.fontSize.takeOrElse { 24.sp }
+    // 角标不跟随折叠等比缩小：本项目 titleLarge 只有 18sp，×0.5 = 9sp 太小，
+    // 因此夹在 labelSmall(11sp)~14sp：展开 headlineMedium 24sp → 14sp，折叠 titleLarge 18sp → 11sp（与卡片内角标同尺寸）。
+    val badgeFontSize = if (titleFontSize.isSp) {
+        (titleFontSize.value * 0.6f).coerceIn(11f, 14f).sp
+    } else {
+        MaterialTheme.typography.labelSmall.fontSize
+    }
+    val badgeGap = with(density) { badgeFontSize.toDp() * 0.4f }
+
+    Row(modifier = modifier) {
+        QaBadge(
+            fontSize = badgeFontSize,
+            modifier = Modifier.alignByBaseline().padding(end = badgeGap),
+        )
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 问答角标（卡片内联版与详情页 AppBar 版共用同一份视觉，仅字号不同）。 */
+@Composable
+private fun QaBadge(
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    // 内边距以 labelSmall(11sp) 为基准等比缩放，卡片内（11sp）保持 6dp / 1dp 不变。
+    val scale = if (fontSize.isSp) fontSize.value / QaBadgeBaselineFontSize else 1f
+    Text(
+        text = stringResource(Res.string.community_qa_badge),
+        modifier = modifier
+            .background(colors.tertiaryFixed, MaterialTheme.shapes.extraSmall)
+            .padding(
+                horizontal = (QaBadgePaddingH * scale).dp,
+                vertical = (QaBadgePaddingV * scale).dp,
+            ),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = fontSize,
+            lineHeight = fontSize * 1.25f,
+        ),
+        color = colors.onTertiaryFixedVariant,
+        maxLines = 1,
+        softWrap = false,
     )
 }
 

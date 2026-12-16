@@ -1,5 +1,13 @@
 package com.graveyard.feature.community.ui.postDetail.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +46,7 @@ import com.graveyard.core.designsystem.component.comment.CommentsScaffold
 import com.graveyard.core.designsystem.component.comment.HotCommentsHeader
 import com.graveyard.core.designsystem.component.comment.NormalCommentsHeader
 import com.graveyard.core.designsystem.component.comment.commentsListPadding
+import com.graveyard.core.designsystem.icons.AnimatedToTopIcon
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.core.model.comment.CommentThread
@@ -54,6 +63,16 @@ import yingdilite.feature.community.generated.resources.community_comments_order
 import yingdilite.feature.community.generated.resources.community_comments_order_created
 import yingdilite.feature.community.generated.resources.community_comments_order_hot
 import yingdilite.feature.community.generated.resources.community_comments_to_top
+
+/** 回顶箭头在滚过这么多条评论内滑完全部竖直行程，之后停在最低处（离顶部最远）。 */
+private const val ToTopArrowTravelItems = 2f
+
+// 位移由箭头承担，容器只做淡入淡出：不再动 layout 宽度，actions 行不会每帧重排。
+// 退场快于进场，离场元素不阻碍用户。
+private val ToTopEnterTransition: EnterTransition =
+    fadeIn(tween(150, easing = LinearOutSlowInEasing))
+private val ToTopExitTransition: ExitTransition =
+    fadeOut(tween(120, easing = FastOutLinearInEasing))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,8 +91,23 @@ internal fun CommunityPostCommentsPage(
     onImageClick: (List<String>, Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    // 首项整项滚出视口才出现回顶按钮：既和顶栏底色切换点（精确到顶，!canScrollBackward）错开，
+    // 也让下拉刷新回弹和顶部 overscroll 不会把按钮抖出来。
     val canReturnToTop by remember(list) {
-        derivedStateOf { list.canScrollBackward }
+        derivedStateOf { list.firstVisibleItemIndex > 0 }
+    }
+    // 以「滚过的评论条数」（首项索引 + 首项偏移比例）为行程驱动箭头，分页列表不能用总条数归一化。
+    val toTopProgress = remember(list) {
+        derivedStateOf {
+            val itemSize = list.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 0
+            if (itemSize <= 0) {
+                0f
+            } else {
+                val offsetFraction = list.firstVisibleItemScrollOffset.toFloat() / itemSize
+                val scrolled = (list.firstVisibleItemIndex - 1) + offsetFraction
+                (scrolled / ToTopArrowTravelItems).coerceIn(0f, 1f)
+            }
+        }
     }
     val controlsEnabled = presentation.interactive && contentVisible
     var orderMenuExpanded by remember(order) { mutableStateOf(false) }
@@ -86,12 +120,20 @@ internal fun CommunityPostCommentsPage(
         listState = list,
         navigationIcon = { if (!presentation.panesSideBySide) PostBackButton(onBack) },
         topBarActions = {
-            if (canReturnToTop) {
+            // 可用性用 enabled 表达而非 visible：分栏拖拽导致 controlsEnabled 翻转时按钮不会反复伸缩。
+            AnimatedVisibility(
+                visible = canReturnToTop,
+                enter = ToTopEnterTransition,
+                exit = ToTopExitTransition,
+            ) {
                 IconButton(
                     onClick = { scope.launch { list.animateScrollToItem(0) } },
                     enabled = controlsEnabled,
                 ) {
-                    Icon(AppIcon.ToTop.imageVector, stringResource(Res.string.community_comments_to_top))
+                    AnimatedToTopIcon(
+                        progress = { toTopProgress.value },
+                        contentDescription = stringResource(Res.string.community_comments_to_top),
+                    )
                 }
             }
             Box {

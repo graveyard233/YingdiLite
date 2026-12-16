@@ -33,7 +33,7 @@ import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.community.CommunityPostDetail
 import com.graveyard.feature.community.navigation.CommunityPresentation
 import com.graveyard.feature.community.ui.component.CommunityErrorState
-import com.graveyard.feature.community.ui.component.CommunityQaTitle
+import com.graveyard.feature.community.ui.component.CommunityQaTopBarTitle
 import com.graveyard.feature.community.ui.component.communityErrorMessage
 import com.graveyard.feature.community.ui.component.relativeCommunityTime
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarHeight
@@ -45,6 +45,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.*
 import kotlin.time.Clock
+
+private const val PostDetailTypeQa = 16
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,7 +88,7 @@ internal fun CommunityPostDetailPage(
         12, 13 -> Res.string.community_article_badge
         14 -> Res.string.community_video_badge
         15 -> Res.string.community_poll
-        16 -> Res.string.community_qa_badge
+        PostDetailTypeQa -> Res.string.community_qa_badge
         17 -> Res.string.community_deck
         else -> Res.string.community_post
     }
@@ -105,8 +107,8 @@ internal fun CommunityPostDetailPage(
                 scrollBehavior = topBarScrollBehavior,
                 navigationIcon = { PostBackButton(onBack) },
                 title = {
-                    if ((post?.rawType ?: rawType) == 16) {
-                        CommunityQaTitle(postTitle, maxLines = 2)
+                    if ((post?.rawType ?: rawType) == PostDetailTypeQa) {
+                        CommunityQaTopBarTitle(postTitle, maxLines = 2)
                     } else {
                         Text(postTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
