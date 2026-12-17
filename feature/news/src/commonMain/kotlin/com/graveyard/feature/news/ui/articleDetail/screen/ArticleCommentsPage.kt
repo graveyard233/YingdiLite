@@ -8,6 +8,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
@@ -80,6 +83,10 @@ internal fun ArticleCommentsPage(
     snackbarHostState: SnackbarHostState,
 ) {
     val blockedUserIds = localBlocklist.snapshot?.blockedUserIds.orEmpty()
+    // 与社区评论页一致：首项整项滚出视口才显示回顶按钮，避开下拉刷新回弹和顶部 overscroll。
+    val canReturnToTop by remember(listState) {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 }
+    }
     CommentsScaffold(
         modifier = Modifier.blur(if (commentActionsVisible) 24.dp else 0.dp),
         listState = listState,
@@ -90,7 +97,7 @@ internal fun ArticleCommentsPage(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBarModifier = Modifier.alpha(if (composerVisible) 0f else 1f),
-        bottomBar = { scrollBehavior, onToTopClick ->
+        bottomBar = { scrollBehavior ->
             ArticleCommentsBottomBar(
                 likeNum = likeNum,
                 vote = vote,
@@ -99,7 +106,9 @@ internal fun ArticleCommentsPage(
                 voteCooldownProgress = voteCooldownProgress,
                 commentOrder = commentsState.order,
                 onOrderSelected = { if (!composerVisible) onOrderSelected(it) },
-                onToTopClick = { if (!composerVisible) onToTopClick() },
+                listState = listState,
+                toTopVisible = canReturnToTop,
+                toTopEnabled = !composerVisible,
                 onFireClick = { if (!composerVisible) onFireClick(snackbarHostState) },
                 onHateClick = { if (!composerVisible) onHateClick(snackbarHostState) },
                 onWriteCommentClick = onWriteCommentClick,

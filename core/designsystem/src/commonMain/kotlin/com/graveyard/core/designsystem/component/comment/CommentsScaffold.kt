@@ -32,7 +32,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -42,18 +41,20 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Velocity
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.core.designsystem.generated.resources.Res
 import yingdilite.core.designsystem.generated.resources.comments_title
 
-/** 统一评论页的滚动行为和安全区。底栏由各页面提供，回顶时同步展开底栏。 */
+/**
+ * 统一评论页的滚动行为和安全区。底栏由各页面提供；列表一到顶（无论回顶按钮、排序切换还是手动滚动）就展开底栏。
+ * 回顶由底栏内的 [com.graveyard.core.designsystem.component.BackToTopButton] 自己驱动，这里不再提供回顶回调。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommentsScaffold(
     listState: LazyListState,
     navigationIcon: @Composable () -> Unit,
-    bottomBar: (@Composable (scrollBehavior: BottomAppBarScrollBehavior, onToTopClick: () -> Unit) -> Unit)? = null,
+    bottomBar: (@Composable (scrollBehavior: BottomAppBarScrollBehavior) -> Unit)? = null,
     modifier: Modifier = Modifier,
     bottomBarModifier: Modifier = Modifier,
     snackbarHost: @Composable () -> Unit = {},
@@ -93,7 +94,14 @@ fun CommentsScaffold(
     val atTop by remember(listState) { derivedStateOf { !listState.canScrollBackward } }
     LaunchedEffect(atTop) {
         // 排序切换和回到顶部也可能通过程序滚动完成，没有 fling 回调。
-        if (atTop) topBarState.contentOffset = 0f
+        // 程序滚动（scrollBy / animateScrollToItem）不经过 nestedScroll，底栏也要在这里手动展开。
+        if (atTop) {
+            topBarState.contentOffset = 0f
+            bottomBarScrollBehavior?.state?.let { state ->
+                state.heightOffset = 0f
+                state.contentOffset = 0f
+            }
+        }
     }
     val bottomBarScrollModifier = bottomBarScrollBehavior?.let {
         Modifier.nestedScroll(it.nestedScrollConnection)
@@ -114,7 +122,6 @@ fun CommentsScaffold(
         snackbarHost = snackbarHost,
         bottomBar = {
             if (bottomBar != null && bottomBarScrollBehavior != null) {
-                val coroutineScope = rememberCoroutineScope()
                 Box(
                     modifier = bottomBarModifier
                         .fillMaxWidth()
@@ -122,13 +129,7 @@ fun CommentsScaffold(
                         .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                         .clipToBounds(),
                 ) {
-                    bottomBar(bottomBarScrollBehavior) {
-                        coroutineScope.launch {
-                            listState.animateScrollToItem(0)
-                            bottomBarScrollBehavior.state.heightOffset = 0f
-                            bottomBarScrollBehavior.state.contentOffset = 0f
-                        }
-                    }
+                    bottomBar(bottomBarScrollBehavior)
                 }
             }
         },

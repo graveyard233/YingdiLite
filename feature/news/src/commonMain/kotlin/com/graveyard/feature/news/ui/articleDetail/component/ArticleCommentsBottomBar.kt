@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.designsystem.component.BackToTopButton
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.comment.CommentOrder
 import org.jetbrains.compose.resources.stringResource
@@ -68,7 +70,9 @@ internal fun ArticleCommentsBottomBar(
     voteCooldownProgress: () -> Float,
     commentOrder: CommentOrder,
     onOrderSelected: (CommentOrder) -> Unit,
-    onToTopClick: () -> Unit,
+    listState: LazyListState,
+    toTopVisible: Boolean,
+    toTopEnabled: Boolean,
     onFireClick: () -> Unit,
     onHateClick: () -> Unit,
     onWriteCommentClick: () -> Unit = {},
@@ -102,8 +106,14 @@ internal fun ArticleCommentsBottomBar(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onToTopClick, enabled = interactive, modifier = Modifier.size(48.dp)) {
-                    Icon(AppIcon.ToTop.imageVector, stringResource(Res.string.article_to_top))
+                // 固定 48dp 占位：回顶按钮在格子内淡入淡出，排序菜单不会随之左右跳动。
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    BackToTopButton(
+                        listState = listState,
+                        visible = toTopVisible,
+                        contentDescription = stringResource(Res.string.article_to_top),
+                        enabled = interactive && toTopEnabled,
+                    )
                 }
                 Spacer(Modifier.width(gap))
                 CommentOrderMenu(
