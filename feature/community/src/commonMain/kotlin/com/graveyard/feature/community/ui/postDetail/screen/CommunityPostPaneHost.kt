@@ -10,14 +10,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.BottomAppBarState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -28,6 +32,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -35,6 +40,8 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.feature.community.navigation.CommunityPresentation
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBar
+import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarActions
+import com.graveyard.feature.community.ui.postDetail.component.CommunityPostToolsMenu
 import kotlinx.coroutines.launch
 
 private const val BODY = 0
@@ -53,9 +60,12 @@ internal fun CommunityPostPaneHost(
     onLoadComments: () -> Unit,
     replyNum: Int?,
     likeNum: Int?,
+    snackbarHostState: SnackbarHostState,
     onWriteCommentClick: (() -> Unit)? = null,
     onFireClick: (() -> Unit)? = null,
     onHateClick: (() -> Unit)? = null,
+    onBodyReturnToTop: () -> Unit,
+    onOpenWeb: () -> Unit,
     body: @Composable (contentVisible: Boolean) -> Unit,
     comments: @Composable (contentVisible: Boolean, commentsFocus: FocusRequester, backToBody: () -> Unit) -> Unit,
 ) {
@@ -65,6 +75,7 @@ internal fun CommunityPostPaneHost(
     var focus by rememberSaveable { mutableStateOf(BODY) }
     val pager = rememberPagerState(initialPage = focus) { 2 }
     var predicting by remember { mutableStateOf(false) }
+    var toolsExpanded by remember(postId) { mutableStateOf(false) }
     val commentsFocus = remember { FocusRequester() }
     // 切页或切换布局时展开。旧页面仍在收尾的 fling 只能更新它持有的旧状态。
     val toolbarState = rememberSaveable(postId, wide, focus, presentation.interactive, saver = BottomAppBarState.Saver) {
@@ -78,6 +89,10 @@ internal fun CommunityPostPaneHost(
         canScroll = { toolbarCanFollowScroll },
         snapAnimationSpec = tween(150),
     )
+    val toolbarVisible = wide || !presentation.interactive || toolbarState.collapsedFraction < 1f
+    LaunchedEffect(presentation.interactive, toolbarVisible) {
+        if (!presentation.interactive || !toolbarVisible) toolsExpanded = false
+    }
     val commentsAtTop by remember(commentsList) {
         derivedStateOf { !commentsList.canScrollBackward }
     }
@@ -134,9 +149,9 @@ internal fun CommunityPostPaneHost(
     }
     NavigationBackHandler(
         state = back,
-        isBackEnabled = presentation.interactive && returnToBody,
-        onBackCancelled = { settle(COMMENTS) },
-        onBackCompleted = { settle(BODY) },
+        isBackEnabled = presentation.interactive && (toolsExpanded || returnToBody),
+        onBackCancelled = { if (returnToBody && !toolsExpanded) settle(COMMENTS) },
+        onBackCompleted = { if (toolsExpanded) toolsExpanded = false else settle(BODY) },
     )
     val detailPage: @Composable () -> Unit = {
         state.SaveableStateProvider(BODY) { body(wide || pager.currentPage == BODY) }
@@ -194,17 +209,56 @@ internal fun CommunityPostPaneHost(
         ) {
             CommunityPostBottomBar(
                 replyNum = replyNum,
-                likeNum = likeNum,
                 enabled = presentation.interactive,
                 commentsSelected = !wide && focus == COMMENTS,
                 onCommentsClick = {
                     if (wide || pager.settledPage == COMMENTS) commentsFocus.requestFocus()
                     else settle(COMMENTS)
                 },
-                onFireClick = onFireClick,
-                onHateClick = onHateClick,
                 onWriteCommentClick = onWriteCommentClick,
                 scrollBehavior = toolbarBehavior.takeIf { !wide && presentation.interactive },
+            )
+        }
+        CommunityPostToolsMenu(
+            expanded = toolsExpanded,
+            enabled = presentation.interactive,
+            onDismiss = { toolsExpanded = false },
+            onReturnToTop = {
+                if (!wide && focus == COMMENTS) scope.launch { commentsList.animateScrollToItem(0) }
+                else onBodyReturnToTop()
+            },
+            onJumpToComments = {
+                if (wide || pager.settledPage == COMMENTS) commentsFocus.requestFocus()
+                else settle(COMMENTS)
+            },
+            onOpenWeb = onOpenWeb,
+            onHateClick = onHateClick,
+        )
+        Box(
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
+        ) {
+            CommunityPostBottomBarActions(
+                likeNum = likeNum,
+                enabled = presentation.interactive,
+                visible = toolbarVisible,
+                collapsedFraction = if (wide || !presentation.interactive) 0f else toolbarState.collapsedFraction,
+                menuExpanded = toolsExpanded,
+                onFireClick = onFireClick,
+                onToolsClick = { toolsExpanded = !toolsExpanded },
+            )
+        }
+        Box(
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom))
+                .padding(bottom = 72.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
             )
         }
     }

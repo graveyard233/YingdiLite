@@ -21,7 +21,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,22 +41,18 @@ import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_comments
 import yingdilite.feature.community.generated.resources.community_comments_count
-import yingdilite.feature.community.generated.resources.community_comments_fire_count
-import yingdilite.feature.community.generated.resources.community_comments_hate
 import yingdilite.feature.community.generated.resources.community_comments_write_short
 
 internal val CommunityPostBottomBarHeight = 56.dp
+internal val CommunityPostBottomBarActionsWidth = 128.dp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CommunityPostBottomBar(
     replyNum: Int?,
-    likeNum: Int?,
     enabled: Boolean,
     commentsSelected: Boolean,
     onCommentsClick: () -> Unit,
-    onFireClick: (() -> Unit)?,
-    onHateClick: (() -> Unit)?,
     onWriteCommentClick: (() -> Unit)?,
     scrollBehavior: BottomAppBarScrollBehavior?,
 ) {
@@ -65,8 +60,6 @@ internal fun CommunityPostBottomBar(
     val interactive = enabled && visible
     val repliesDescription = if (replyNum == null) stringResource(Res.string.community_comments)
     else stringResource(Res.string.community_comments_count, replyNum)
-    val likes = likeNum?.toString() ?: "—"
-    val fireDescription = stringResource(Res.string.community_comments_fire_count, likes)
     FlexibleBottomAppBar(
         modifier = Modifier.fillMaxWidth().then(if (visible) Modifier else Modifier.clearAndSetSemantics {}),
         expandedHeight = CommunityPostBottomBarHeight,
@@ -124,36 +117,7 @@ internal fun CommunityPostBottomBar(
                         modifier = Modifier.clearAndSetSemantics {},
                     )
                 }
-                TextButton(
-                    onClick = { onFireClick?.invoke() },
-                    enabled = interactive && onFireClick != null,
-                    modifier = Modifier
-                        .widthIn(min = 48.dp, max = 84.dp)
-                        .heightIn(min = 48.dp)
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = fireDescription
-                            selected = false
-                        },
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
-                ) {
-                    Icon(AppIcon.Fire.imageVector, contentDescription = null, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = likes,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clearAndSetSemantics {},
-                    )
-                }
-                IconButton(
-                    onClick = { onHateClick?.invoke() },
-                    enabled = interactive && onHateClick != null,
-                    modifier = Modifier.size(48.dp).semantics { selected = false },
-                ) {
-                    Icon(AppIcon.ThumbDown.imageVector, stringResource(Res.string.community_comments_hate))
-                }
+                Spacer(Modifier.width(CommunityPostBottomBarActionsWidth))
             }
         }
     }
@@ -222,14 +186,21 @@ private fun CommunityPostBottomBarPreviewContent(
         ) {
             CommunityPostBottomBar(
                 replyNum = replyNum,
-                likeNum = likeNum,
                 enabled = enabled,
                 commentsSelected = commentsSelected,
                 onCommentsClick = {},
-                onFireClick = {},
-                onHateClick = {},
                 onWriteCommentClick = {},
                 scrollBehavior = null,
+            )
+            CommunityPostBottomBarActions(
+                likeNum = likeNum,
+                enabled = enabled,
+                visible = true,
+                collapsedFraction = 0f,
+                menuExpanded = false,
+                onFireClick = {},
+                onToolsClick = {},
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }

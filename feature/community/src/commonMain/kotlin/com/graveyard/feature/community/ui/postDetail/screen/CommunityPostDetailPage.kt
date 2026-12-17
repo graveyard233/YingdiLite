@@ -9,7 +9,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +25,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import com.graveyard.core.data.result.DataResult
+import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.webview.article.ArticleRichContent
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
@@ -57,6 +57,9 @@ internal fun CommunityPostDetailPage(
     result: DataResult<CommunityPostDetail>?,
     list: LazyListState,
     presentation: CommunityPresentation,
+    snackbarHostState: SnackbarHostState,
+    webContentController: RichContentController,
+    onOpenOriginal: () -> Unit,
     onBack: () -> Unit,
     retry: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
@@ -71,7 +74,7 @@ internal fun CommunityPostDetailPage(
     webContentHost: @Composable (@Composable () -> Unit) -> Unit,
 ) {
     val post = (result as? DataResult.Success<CommunityPostDetail>)?.data
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = snackbarHostState
     val copyCode = rememberDeckCopyAction(presentation.interactive, snackbar)
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
@@ -101,7 +104,6 @@ internal fun CommunityPostDetailPage(
     val topBarScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(state = topBarState)
     Scaffold(
         modifier = Modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection),
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             LargeTopAppBar(
                 scrollBehavior = topBarScrollBehavior,
@@ -114,7 +116,7 @@ internal fun CommunityPostDetailPage(
                     }
                 },
                 actions = {
-                    TextButton(onClick = { openUrl(post?.originalUrl ?: "https://mob.iyingdi.com/post/$postId") }) {
+                    TextButton(onClick = onOpenOriginal) {
                         Text(stringResource(Res.string.community_original))
                     }
                 },
@@ -152,6 +154,7 @@ internal fun CommunityPostDetailPage(
                                 baseUrl = detail.originalUrl,
                                 author = detail.author.toArticleAuthor(),
                                 readingState = readingState,
+                                contentController = webContentController,
                                 contentVisible = contentVisible,
                                 bottomContentPadding = CommunityPostBottomBarHeight,
                                 onScrollPositionChanged = onWebScrollPositionChanged,

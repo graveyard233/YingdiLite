@@ -64,4 +64,5 @@ enum class AppIcon(val imageVector: ImageVector) {
     Clock(clockIcon),
     SwapVert(swapVertIcon),
     ArcaneDust(arcaneDustIcon),
+    Filter(filter_list),
 }
