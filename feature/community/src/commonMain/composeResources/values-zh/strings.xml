@@ -66,6 +66,7 @@
     <string name="community_comments_write_short">写评论</string>
     <string name="community_comments_fire_count">%1$s 点火</string>
     <string name="community_comments_hate">点踩</string>
+    <string name="community_comments_favorite">收藏</string>
     <string name="community_comments_to_top">回到顶部</string>
     <string name="community_tool_menu_open">打开帖子工具</string>
     <string name="community_tool_menu_close">关闭帖子工具</string>

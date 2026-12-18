@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,13 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,8 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.graveyard.core.designsystem.icons.AppIcon
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
-import yingdilite.feature.community.generated.resources.community_comments_fire_count
-import yingdilite.feature.community.generated.resources.community_comments_hate
+import yingdilite.feature.community.generated.resources.community_comments_favorite
 import yingdilite.feature.community.generated.resources.community_comments_to_top
 import yingdilite.feature.community.generated.resources.community_tool_jump_comments
 import yingdilite.feature.community.generated.resources.community_tool_menu_close
@@ -59,12 +59,12 @@ private val MenuMotionEasing = CubicBezierEasing(.2f, .78f, .22f, 1f)
 
 @Composable
 internal fun CommunityPostBottomBarActions(
-    likeNum: Int?,
+    collected: Boolean,
     enabled: Boolean,
     visible: Boolean,
     collapsedFraction: Float,
     menuExpanded: Boolean,
-    onFireClick: (() -> Unit)?,
+    onFavoriteClick: (() -> Unit)?,
     onToolsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -74,8 +74,7 @@ internal fun CommunityPostBottomBarActions(
         label = "community bottom actions visibility",
     )
     val colors = MaterialTheme.colorScheme
-    val likes = likeNum?.toString() ?: "—"
-    val fireDescription = stringResource(Res.string.community_comments_fire_count, likes)
+    val favoriteLabel = stringResource(Res.string.community_comments_favorite)
     val openLabel = stringResource(Res.string.community_tool_menu_open)
     val closeLabel = stringResource(Res.string.community_tool_menu_close)
     val menuProgress by animateFloatAsState(
@@ -83,10 +82,12 @@ internal fun CommunityPostBottomBarActions(
         animationSpec = tween(430, easing = MenuMotionEasing),
         label = "community tool icon rotation",
     )
-    Box(modifier.fillMaxWidth().height(CommunityPostBottomBarHeight)) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(CommunityPostBottomBarHeight)) {
+        val compact = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.3f
+        val gutter = if (compact) 8.dp else 16.dp
         Row(
             modifier = Modifier.align(Alignment.Center)
-                .widthIn(max = 406.dp).fillMaxWidth().padding(horizontal = 8.dp)
+                .widthIn(max = 406.dp).fillMaxWidth().padding(horizontal = gutter)
                 .graphicsLayer {
                     alpha = shown
                     translationY = CommunityPostBottomBarHeight.toPx() * collapsedFraction.coerceIn(0f, 1f)
@@ -95,19 +96,18 @@ internal fun CommunityPostBottomBarActions(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(
-                onClick = { onFireClick?.invoke() },
-                enabled = enabled && visible && onFireClick != null,
-                modifier = Modifier.widthIn(min = 48.dp, max = 80.dp).height(48.dp)
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = fireDescription
-                        selected = false
-                    },
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
-                colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+            IconButton(
+                onClick = { onFavoriteClick?.invoke() },
+                enabled = enabled && visible && onFavoriteClick != null,
+                modifier = Modifier.size(48.dp).semantics { selected = collected },
+                colors = IconButtonDefaults.iconButtonColors(
+                    contentColor = if (collected) colors.primary else colors.onSurfaceVariant,
+                ),
             ) {
-                Icon(AppIcon.Fire.imageVector, contentDescription = null, modifier = Modifier.size(24.dp))
-                Text(likes, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(
+                    imageVector = (if (collected) AppIcon.FavoriteFill else AppIcon.Favorite).imageVector,
+                    contentDescription = favoriteLabel,
+                )
             }
             Box {
                 IconButton(
@@ -154,7 +154,6 @@ internal fun CommunityPostToolsMenu(
     onReturnToTop: () -> Unit,
     onJumpToComments: () -> Unit,
     onOpenWeb: () -> Unit,
-    onHateClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val transition = updateTransition(targetState = expanded, label = "community post tools menu")
@@ -231,15 +230,7 @@ internal fun CommunityPostToolsMenu(
                     ) { onDismiss(); onOpenWeb() }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    MenuTile(
-                        icon = AppIcon.ThumbDown,
-                        label = stringResource(Res.string.community_comments_hate),
-                        enabled = expanded && enabled && onHateClick != null,
-                        contentAlpha = contentAlpha,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onHateClick?.let { onDismiss(); it() } },
-                    )
-                    repeat(3) { index ->
+                    repeat(4) {
                         MenuTile(
                             icon = AppIcon.Add,
                             label = stringResource(Res.string.community_tool_placeholder),

@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.designsystem.component.BackToTopButton
+import com.graveyard.core.designsystem.component.CountActionContent
+import com.graveyard.core.designsystem.component.VoteCooldownIcon
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.comment.CommentOrder
 import org.jetbrains.compose.resources.stringResource

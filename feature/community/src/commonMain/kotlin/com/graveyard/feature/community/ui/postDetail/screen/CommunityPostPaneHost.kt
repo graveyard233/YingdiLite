@@ -58,12 +58,17 @@ internal fun CommunityPostPaneHost(
     commentsList: LazyListState,
     commentOrder: CommentOrder,
     onLoadComments: () -> Unit,
-    replyNum: Int?,
     likeNum: Int?,
     snackbarHostState: SnackbarHostState,
+    liked: Boolean = false,
+    hated: Boolean = false,
+    collected: Boolean = false,
+    isVoteCoolingDown: Boolean = false,
+    voteCooldownProgress: () -> Float = { 1f },
     onWriteCommentClick: (() -> Unit)? = null,
     onFireClick: (() -> Unit)? = null,
     onHateClick: (() -> Unit)? = null,
+    onFavoriteClick: (() -> Unit)? = null,
     onBodyReturnToTop: () -> Unit,
     onOpenWeb: () -> Unit,
     body: @Composable (contentVisible: Boolean) -> Unit,
@@ -208,14 +213,15 @@ internal fun CommunityPostPaneHost(
                 .clipToBounds(),
         ) {
             CommunityPostBottomBar(
-                replyNum = replyNum,
+                likeNum = likeNum,
+                liked = liked,
+                hated = hated,
                 enabled = presentation.interactive,
-                commentsSelected = !wide && focus == COMMENTS,
-                onCommentsClick = {
-                    if (wide || pager.settledPage == COMMENTS) commentsFocus.requestFocus()
-                    else settle(COMMENTS)
-                },
+                isVoteCoolingDown = isVoteCoolingDown,
+                voteCooldownProgress = voteCooldownProgress,
                 onWriteCommentClick = onWriteCommentClick,
+                onFireClick = onFireClick,
+                onHateClick = onHateClick,
                 scrollBehavior = toolbarBehavior.takeIf { !wide && presentation.interactive },
             )
         }
@@ -232,7 +238,6 @@ internal fun CommunityPostPaneHost(
                 else settle(COMMENTS)
             },
             onOpenWeb = onOpenWeb,
-            onHateClick = onHateClick,
         )
         Box(
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -240,12 +245,12 @@ internal fun CommunityPostPaneHost(
                 .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
         ) {
             CommunityPostBottomBarActions(
-                likeNum = likeNum,
+                collected = collected,
                 enabled = presentation.interactive,
                 visible = toolbarVisible,
                 collapsedFraction = if (wide || !presentation.interactive) 0f else toolbarState.collapsedFraction,
                 menuExpanded = toolsExpanded,
-                onFireClick = onFireClick,
+                onFavoriteClick = onFavoriteClick,
                 onToolsClick = { toolsExpanded = !toolsExpanded },
             )
         }

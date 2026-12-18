@@ -2,18 +2,14 @@ package com.graveyard.feature.news.ui.articleDetail.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ButtonDefaults
@@ -25,23 +21,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.designsystem.component.CountActionContent
+import com.graveyard.core.designsystem.component.VoteCooldownIcon
 import com.graveyard.core.designsystem.icons.AppIcon
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.news.generated.resources.Res
@@ -228,87 +221,3 @@ private fun CountAction(
     }
 }
 
-@Composable
-internal fun RowScope.CountActionContent(
-    icon: AppIcon,
-    count: String,
-    tint: Color = LocalContentColor.current,
-    countTint: Color = LocalContentColor.current,
-    voteCoolingDown: Boolean = false,
-    cooldownProgress: () -> Float = { 1f },
-    activeTint: Color = tint,
-    disabledTint: Color = activeTint.copy(alpha = activeTint.alpha * 0.38f),
-) {
-    if (!voteCoolingDown) {
-        CountActionLabel(icon = icon, count = count, tint = tint, countTint = countTint)
-        return
-    }
-    Box(Modifier.weight(1f, fill = false)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CountActionLabel(icon = icon, count = count, tint = disabledTint, countTint = disabledTint)
-        }
-        Row(
-            modifier = Modifier
-                .matchParentSize()
-                .clearAndSetSemantics {}
-                .voteCooldownReveal(cooldownProgress),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CountActionLabel(icon = icon, count = count, tint = activeTint, countTint = activeTint)
-        }
-    }
-}
-
-@Composable
-private fun RowScope.CountActionLabel(
-    icon: AppIcon,
-    count: String,
-    tint: Color,
-    countTint: Color,
-) {
-    Icon(icon.imageVector, null, Modifier.size(24.dp), tint = tint)
-    Spacer(Modifier.width(4.dp))
-    Text(
-        text = count,
-        color = countTint,
-        style = MaterialTheme.typography.labelMedium,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {},
-    )
-}
-
-@Composable
-internal fun VoteCooldownIcon(
-    icon: AppIcon,
-    isCoolingDown: Boolean,
-    progress: () -> Float,
-    activeTint: Color,
-    disabledTint: Color,
-    contentDescription: String? = null,
-    modifier: Modifier = Modifier.size(24.dp),
-) {
-    if (!isCoolingDown) {
-        Icon(icon.imageVector, contentDescription, modifier)
-        return
-    }
-    Box(modifier) {
-        Icon(icon.imageVector, contentDescription, Modifier.fillMaxSize(), tint = disabledTint)
-        Icon(
-            imageVector = icon.imageVector,
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize().voteCooldownReveal(progress),
-            tint = activeTint,
-        )
-    }
-}
-
-// Read progress only during drawing so animation frames do not recompose or measure the content.
-private fun Modifier.voteCooldownReveal(progress: () -> Float): Modifier = drawWithContent {
-    val visibleFraction = progress().coerceIn(0f, 1f)
-    if (visibleFraction > 0f) {
-        clipRect(bottom = size.height * visibleFraction) {
-            this@drawWithContent.drawContent()
-        }
-    }
-}

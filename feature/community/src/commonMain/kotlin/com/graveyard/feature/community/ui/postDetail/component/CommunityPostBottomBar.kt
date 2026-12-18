@@ -3,6 +3,7 @@ package com.graveyard.feature.community.ui.postDetail.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,13 +22,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FlexibleBottomAppBar
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -35,31 +38,40 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.graveyard.core.designsystem.component.CountActionContent
+import com.graveyard.core.designsystem.component.VoteCooldownIcon
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.designsystem.theme.AppTheme
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
-import yingdilite.feature.community.generated.resources.community_comments
-import yingdilite.feature.community.generated.resources.community_comments_count
+import yingdilite.feature.community.generated.resources.community_comments_fire_count
+import yingdilite.feature.community.generated.resources.community_comments_hate
 import yingdilite.feature.community.generated.resources.community_comments_write_short
 
 internal val CommunityPostBottomBarHeight = 56.dp
-internal val CommunityPostBottomBarActionsWidth = 128.dp
+
+/** 右侧叠加层（收藏 + 工具菜单）占用的宽度，主栏用等宽占位把正文动作让开。 */
+internal val CommunityPostBottomBarActionsWidth = 96.dp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CommunityPostBottomBar(
-    replyNum: Int?,
+    likeNum: Int?,
+    liked: Boolean,
+    hated: Boolean,
     enabled: Boolean,
-    commentsSelected: Boolean,
-    onCommentsClick: () -> Unit,
+    isVoteCoolingDown: Boolean,
+    voteCooldownProgress: () -> Float,
     onWriteCommentClick: (() -> Unit)?,
+    onFireClick: (() -> Unit)?,
+    onHateClick: (() -> Unit)?,
     scrollBehavior: BottomAppBarScrollBehavior?,
 ) {
     val visible = (scrollBehavior?.state?.collapsedFraction ?: 0f) < 1f
     val interactive = enabled && visible
-    val repliesDescription = if (replyNum == null) stringResource(Res.string.community_comments)
-    else stringResource(Res.string.community_comments_count, replyNum)
+    val likes = likeNum?.toString() ?: "—"
+    val fireDescription = stringResource(Res.string.community_comments_fire_count, likes)
+    val hateDescription = stringResource(Res.string.community_comments_hate)
     FlexibleBottomAppBar(
         modifier = Modifier.fillMaxWidth().then(if (visible) Modifier else Modifier.clearAndSetSemantics {}),
         expandedHeight = CommunityPostBottomBarHeight,
@@ -68,13 +80,18 @@ internal fun CommunityPostBottomBar(
         windowInsets = WindowInsets(0, 0, 0, 0),
         scrollBehavior = scrollBehavior,
     ) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val compact = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.3f
+            val gutter = if (compact) 8.dp else 16.dp
+            val gap = if (compact) 0.dp else 4.dp
+            val colors = MaterialTheme.colorScheme
+            val fireTint = if (liked) colors.error else colors.onSurfaceVariant
+            val hateTint = colors.onSurfaceVariant
             Row(
-                modifier = Modifier.widthIn(max = 406.dp).fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.widthIn(max = 406.dp).fillMaxWidth().padding(horizontal = gutter),
+                horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val colors = MaterialTheme.colorScheme
                 TextButton(
                     onClick = { onWriteCommentClick?.invoke() },
                     enabled = interactive && onWriteCommentClick != null,
@@ -94,27 +111,39 @@ internal fun CommunityPostBottomBar(
                     Spacer(Modifier.weight(1f))
                 }
                 TextButton(
-                    onClick = onCommentsClick,
-                    enabled = interactive,
-                    modifier = Modifier.widthIn(min = 48.dp, max = 84.dp).heightIn(min = 48.dp)
+                    onClick = { onFireClick?.invoke() },
+                    enabled = interactive && onFireClick != null,
+                    modifier = Modifier.widthIn(min = 48.dp, max = 80.dp).heightIn(min = 48.dp)
                         .semantics(mergeDescendants = true) {
-                            contentDescription = repliesDescription
-                            selected = commentsSelected
+                            contentDescription = fireDescription
+                            selected = liked
                         },
-                    colors = ButtonDefaults.textButtonColors(
-                        containerColor = Color.Transparent,
-                        contentColor = colors.onSurfaceVariant,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    // TextButton 默认用 primary；未点火时跟底栏其他图标一致。
+                    colors = ButtonDefaults.textButtonColors(contentColor = fireTint),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                 ) {
-                    Icon(AppIcon.Comment.imageVector, contentDescription = null, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        replyNum?.toString() ?: "—",
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clearAndSetSemantics {},
+                    CountActionContent(
+                        icon = if (liked) AppIcon.FireFill else AppIcon.Fire,
+                        count = likes,
+                        voteCoolingDown = isVoteCoolingDown,
+                        cooldownProgress = voteCooldownProgress,
+                        activeTint = fireTint,
+                        disabledTint = fireTint.copy(alpha = fireTint.alpha * 0.38f),
+                    )
+                }
+                IconButton(
+                    onClick = { onHateClick?.invoke() },
+                    enabled = interactive && onHateClick != null,
+                    modifier = Modifier.size(48.dp).semantics { selected = hated },
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = colors.onSurfaceVariant),
+                ) {
+                    VoteCooldownIcon(
+                        icon = if (hated) AppIcon.ThumbDownFill else AppIcon.ThumbDown,
+                        isCoolingDown = isVoteCoolingDown,
+                        progress = voteCooldownProgress,
+                        activeTint = hateTint,
+                        disabledTint = hateTint.copy(alpha = hateTint.alpha * 0.38f),
+                        contentDescription = hateDescription,
                     )
                 }
                 Spacer(Modifier.width(CommunityPostBottomBarActionsWidth))
@@ -129,21 +158,35 @@ internal fun CommunityPostBottomBar(
 @Composable
 private fun CommunityPostBottomBarPreview() {
     CommunityPostBottomBarPreviewContent(
-        replyNum = 128,
         likeNum = 2_340,
+        liked = false,
+        hated = false,
+        collected = false,
         enabled = true,
-        commentsSelected = false,
     )
 }
 
-@Preview(name = "Comments selected", widthDp = 360, showBackground = true, locale = "zh")
+@Preview(name = "Liked and saved", widthDp = 360, showBackground = true, locale = "zh")
 @Composable
-private fun CommunityPostBottomBarCommentsSelectedPreview() {
+private fun CommunityPostBottomBarLikedPreview() {
     CommunityPostBottomBarPreviewContent(
-        replyNum = 128,
         likeNum = 2_340,
+        liked = true,
+        hated = false,
+        collected = true,
         enabled = true,
-        commentsSelected = true,
+    )
+}
+
+@Preview(name = "Hated", widthDp = 360, showBackground = true, locale = "zh")
+@Composable
+private fun CommunityPostBottomBarHatedPreview() {
+    CommunityPostBottomBarPreviewContent(
+        likeNum = 2_340,
+        liked = false,
+        hated = true,
+        collected = false,
+        enabled = true,
     )
 }
 
@@ -151,10 +194,11 @@ private fun CommunityPostBottomBarCommentsSelectedPreview() {
 @Composable
 private fun CommunityPostBottomBarDisabledPreview() {
     CommunityPostBottomBarPreviewContent(
-        replyNum = 128,
         likeNum = 2_340,
+        liked = false,
+        hated = false,
+        collected = false,
         enabled = false,
-        commentsSelected = false,
     )
 }
 
@@ -162,20 +206,22 @@ private fun CommunityPostBottomBarDisabledPreview() {
 @Composable
 private fun CommunityPostBottomBarEmptyPreview() {
     CommunityPostBottomBarPreviewContent(
-        replyNum = null,
         likeNum = null,
+        liked = false,
+        hated = false,
+        collected = false,
         enabled = true,
-        commentsSelected = false,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CommunityPostBottomBarPreviewContent(
-    replyNum: Int?,
     likeNum: Int?,
+    liked: Boolean,
+    hated: Boolean,
+    collected: Boolean,
     enabled: Boolean,
-    commentsSelected: Boolean,
 ) {
     AppTheme {
         Box(
@@ -185,20 +231,24 @@ private fun CommunityPostBottomBarPreviewContent(
             contentAlignment = Alignment.BottomCenter,
         ) {
             CommunityPostBottomBar(
-                replyNum = replyNum,
+                likeNum = likeNum,
+                liked = liked,
+                hated = hated,
                 enabled = enabled,
-                commentsSelected = commentsSelected,
-                onCommentsClick = {},
+                isVoteCoolingDown = false,
+                voteCooldownProgress = { 1f },
                 onWriteCommentClick = {},
+                onFireClick = {},
+                onHateClick = {},
                 scrollBehavior = null,
             )
             CommunityPostBottomBarActions(
-                likeNum = likeNum,
+                collected = collected,
                 enabled = enabled,
                 visible = true,
                 collapsedFraction = 0f,
                 menuExpanded = false,
-                onFireClick = {},
+                onFavoriteClick = {},
                 onToolsClick = {},
                 modifier = Modifier.align(Alignment.BottomCenter),
             )

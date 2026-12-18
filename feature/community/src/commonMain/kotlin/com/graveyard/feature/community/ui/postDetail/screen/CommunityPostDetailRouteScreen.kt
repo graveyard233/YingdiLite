@@ -79,7 +79,6 @@ fun CommunityPostDetailRouteScreen(
         commentsList = commentsList,
         commentOrder = session.order,
         onLoadComments = { viewModel.loadComments() },
-        replyNum = post?.replyNum,
         likeNum = post?.likeNum,
         snackbarHostState = snackbar,
         onBodyReturnToTop = {
@@ -87,7 +86,7 @@ fun CommunityPostDetailRouteScreen(
             else scope.launch { bodyList.animateScrollToItem(0) }
         },
         onOpenWeb = ::openOriginal,
-        // 写评论、点火和点踩由社区交互接入后启用。
+        // 写评论、点火、点踩和收藏由社区交互接入后启用。
         body = { visible ->
             CommunityPostDetailPage(
                 postId = postId,

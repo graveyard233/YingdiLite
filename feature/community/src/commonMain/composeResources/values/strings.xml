@@ -66,6 +66,7 @@
     <string name="community_comments_write_short">Comment</string>
     <string name="community_comments_fire_count">%1$s hype reactions</string>
     <string name="community_comments_hate">Dislike</string>
+    <string name="community_comments_favorite">Favorite</string>
     <string name="community_comments_to_top">Back to top</string>
     <string name="community_tool_menu_open">Open post tools</string>
     <string name="community_tool_menu_close">Close post tools</string>
