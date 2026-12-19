@@ -248,6 +248,7 @@ private fun CommunityPostBottomBarPreviewContent(
                 visible = true,
                 collapsedFraction = 0f,
                 menuExpanded = false,
+                menuTransition = rememberPostToolsTransition(expanded = false, backProgress = null),
                 onFavoriteClick = {},
                 onToolsClick = {},
                 modifier = Modifier.align(Alignment.BottomCenter),

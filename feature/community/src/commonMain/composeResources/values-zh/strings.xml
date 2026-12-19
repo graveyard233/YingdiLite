@@ -71,6 +71,8 @@
     <string name="community_tool_menu_open">打开帖子工具</string>
     <string name="community_tool_menu_close">关闭帖子工具</string>
     <string name="community_tool_jump_comments">跳转评论</string>
+    <string name="community_tool_return_to_body_top">回到正文顶部</string>
+    <string name="community_tool_open_comments">打开独立评论页</string>
     <string name="community_tool_open_web">网页打开</string>
     <string name="community_tool_placeholder">功能预留</string>
     <string name="community_back">返回</string>

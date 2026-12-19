@@ -112,11 +112,12 @@ fun CommunityPostDetailRouteScreen(
                 webContentHost = webContentHost,
             )
         },
-        comments = { visible, commentsFocus, backToBody ->
+        comments = { visible, commentsFocus, toolbarCollapsedFraction, backToBody ->
             CommunityPostCommentsPage(
                 session.order, comments, metadata, commentsList, blocklist, presentation,
                 contentVisible = visible,
                 commentsFocus = commentsFocus,
+                toolbarCollapsedFraction = toolbarCollapsedFraction,
                 onBack = backToBody,
                 onRetryBlocklist = { viewModel.retryBlocklist() },
                 onOrder = { order ->

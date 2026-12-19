@@ -2,13 +2,20 @@ package com.graveyard.feature.community.ui.postDetail.screen
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,9 +25,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import com.graveyard.core.data.repository.LocalBlocklistState
@@ -64,6 +73,7 @@ internal fun CommunityPostCommentsPage(
     presentation: CommunityPresentation,
     contentVisible: Boolean,
     commentsFocus: FocusRequester,
+    toolbarCollapsedFraction: Float,
     onBack: () -> Unit,
     onRetryBlocklist: () -> Unit,
     onOrder: (CommentOrder) -> Unit,
@@ -85,13 +95,6 @@ internal fun CommunityPostCommentsPage(
         listState = list,
         navigationIcon = { if (!presentation.panesSideBySide) PostBackButton(onBack) },
         topBarActions = {
-            // 可用性用 enabled 表达而非 visible：分栏拖拽导致 controlsEnabled 翻转时按钮不会反复伸缩。
-            BackToTopButton(
-                listState = list,
-                visible = canReturnToTop,
-                contentDescription = stringResource(Res.string.community_comments_to_top),
-                enabled = controlsEnabled,
-            )
             Box {
                 TextButton(
                     onClick = { orderMenuExpanded = true },
@@ -126,24 +129,46 @@ internal fun CommunityPostCommentsPage(
             }
         },
     ) { contentModifier ->
-        CommentBlocklistGate(
-            loaded = blocklist.isLoaded,
-            failed = blocklist.error != null,
-            onRetry = onRetryBlocklist,
-            modifier = contentModifier,
-        ) {
-            if (comments == null) {
-                // 单栏预组合评论页时尚未创建分页，等 PaneHost 通知实际进入。
-                CommentsLoading(Modifier.fillMaxSize())
-            } else {
-                CommentList(
-                    order = order,
-                    comments = comments,
-                    metadata = metadata,
-                    blockedUserIds = blocklist.snapshot?.blockedUserIds.orEmpty(),
-                    list = list,
-                    interactive = presentation.interactive,
-                    onImageClick = onImageClick,
+        Box(contentModifier) {
+            CommentBlocklistGate(
+                loaded = blocklist.isLoaded,
+                failed = blocklist.error != null,
+                onRetry = onRetryBlocklist,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (comments == null) {
+                    // 单栏预组合评论页时尚未创建分页，等 PaneHost 通知实际进入。
+                    CommentsLoading(Modifier.fillMaxSize())
+                } else {
+                    CommentList(
+                        order = order,
+                        comments = comments,
+                        metadata = metadata,
+                        blockedUserIds = blocklist.snapshot?.blockedUserIds.orEmpty(),
+                        list = list,
+                        interactive = presentation.interactive,
+                        onImageClick = onImageClick,
+                    )
+                }
+            }
+            // Host 已消费底部安全区。只移动浮层，避免底栏伸缩时改变列表视口。
+            val visibleBarHeight = CommunityPostBottomBarHeight * (1f - toolbarCollapsedFraction)
+            Surface(
+                modifier = Modifier.align(Alignment.BottomEnd)
+                    .padding(bottom = visibleBarHeight)
+                    .consumeWindowInsets(PaddingValues(bottom = visibleBarHeight))
+                    .imePadding()
+                    .padding(end = 16.dp, bottom = 16.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shadowElevation = 6.dp,
+            ) {
+                BackToTopButton(
+                    listState = list,
+                    visible = canReturnToTop,
+                    contentDescription = stringResource(Res.string.community_comments_to_top),
+                    enabled = controlsEnabled,
                 )
             }
         }

@@ -1,10 +1,13 @@
 package com.graveyard.feature.community.ui.postDetail.component
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +34,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,17 +50,41 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.graveyard.core.designsystem.icons.AppIcon
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_comments_favorite
-import yingdilite.feature.community.generated.resources.community_comments_to_top
-import yingdilite.feature.community.generated.resources.community_tool_jump_comments
 import yingdilite.feature.community.generated.resources.community_tool_menu_close
 import yingdilite.feature.community.generated.resources.community_tool_menu_open
+import yingdilite.feature.community.generated.resources.community_tool_open_comments
 import yingdilite.feature.community.generated.resources.community_tool_open_web
-import yingdilite.feature.community.generated.resources.community_tool_placeholder
+import yingdilite.feature.community.generated.resources.community_tool_return_to_body_top
 
 private val MenuMotionEasing = CubicBezierEasing(.2f, .78f, .22f, 1f)
+
+/** 遮罩、面板、菜单项和工具图标共用时间轴，各自保留原来的时长和缓动。 */
+@Composable
+internal fun rememberPostToolsTransition(expanded: Boolean, backProgress: Float?): Transition<Boolean> {
+    val state = remember { SeekableTransitionState(expanded) }
+    val transition = rememberTransition(state, label = "community post tools menu")
+    LaunchedEffect(expanded, backProgress) {
+        when {
+            backProgress != null -> state.seekTo(backProgress.coerceIn(0f, 1f), targetState = false)
+            expanded && state.currentState && !state.targetState -> {
+                // 取消手势时沿关闭时间轴倒放，避免重播入场动画导致内容和图标跳变。
+                val from = state.fraction
+                animate(from, 0f, animationSpec = tween((220 * from).toInt())) { value, _ ->
+                    launch {
+                        if (value == 0f) state.snapTo(true) else state.seekTo(value)
+                    }
+                }
+            }
+            // 点击和按键直接播放，提交预测返回时从已拖动的位置继续关闭。
+            else -> state.animateTo(expanded)
+        }
+    }
+    return transition
+}
 
 @Composable
 internal fun CommunityPostBottomBarActions(
@@ -64,6 +93,7 @@ internal fun CommunityPostBottomBarActions(
     visible: Boolean,
     collapsedFraction: Float,
     menuExpanded: Boolean,
+    menuTransition: Transition<Boolean>,
     onFavoriteClick: (() -> Unit)?,
     onToolsClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -77,11 +107,10 @@ internal fun CommunityPostBottomBarActions(
     val favoriteLabel = stringResource(Res.string.community_comments_favorite)
     val openLabel = stringResource(Res.string.community_tool_menu_open)
     val closeLabel = stringResource(Res.string.community_tool_menu_close)
-    val menuProgress by animateFloatAsState(
-        targetValue = if (menuExpanded) 1f else 0f,
-        animationSpec = tween(430, easing = MenuMotionEasing),
+    val menuProgress by menuTransition.animateFloat(
+        transitionSpec = { tween(430, easing = MenuMotionEasing) },
         label = "community tool icon rotation",
-    )
+    ) { if (it) 1f else 0f }
     BoxWithConstraints(modifier.fillMaxWidth().height(CommunityPostBottomBarHeight)) {
         val compact = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.3f
         val gutter = if (compact) 8.dp else 16.dp
@@ -149,6 +178,7 @@ internal fun CommunityPostBottomBarActions(
 @Composable
 internal fun CommunityPostToolsMenu(
     expanded: Boolean,
+    transition: Transition<Boolean>,
     enabled: Boolean,
     onDismiss: () -> Unit,
     onReturnToTop: () -> Unit,
@@ -156,7 +186,6 @@ internal fun CommunityPostToolsMenu(
     onOpenWeb: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val transition = updateTransition(targetState = expanded, label = "community post tools menu")
     val scrimProgress by transition.animateFloat(
         transitionSpec = { tween(if (targetState) 300 else 620, easing = MenuMotionEasing) },
         label = "scrim opacity",
@@ -182,7 +211,7 @@ internal fun CommunityPostToolsMenu(
             Box(
                 Modifier.fillMaxSize()
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = .38f * scrimProgress))
-                    .clickable(enabled = expanded, onClick = onDismiss),
+                    .clickable(enabled = expanded && enabled, onClick = onDismiss),
             )
         }
         if (expanded || sheetAlpha > 0f) {
@@ -209,14 +238,14 @@ internal fun CommunityPostToolsMenu(
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     MenuTile(
                         icon = AppIcon.ToTop,
-                        label = stringResource(Res.string.community_comments_to_top),
+                        label = stringResource(Res.string.community_tool_return_to_body_top),
                         enabled = expanded && enabled,
                         contentAlpha = contentAlpha,
                         modifier = Modifier.weight(1f),
                     ) { onDismiss(); onReturnToTop() }
                     MenuTile(
                         icon = AppIcon.Comment,
-                        label = stringResource(Res.string.community_tool_jump_comments),
+                        label = stringResource(Res.string.community_tool_open_comments),
                         enabled = expanded && enabled,
                         contentAlpha = contentAlpha,
                         modifier = Modifier.weight(1f),
@@ -228,17 +257,6 @@ internal fun CommunityPostToolsMenu(
                         contentAlpha = contentAlpha,
                         modifier = Modifier.weight(1f),
                     ) { onDismiss(); onOpenWeb() }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    repeat(4) {
-                        MenuTile(
-                            icon = AppIcon.Add,
-                            label = stringResource(Res.string.community_tool_placeholder),
-                            enabled = false,
-                            contentAlpha = contentAlpha,
-                            modifier = Modifier.weight(1f),
-                        ) { }
-                    }
                 }
             }
         }

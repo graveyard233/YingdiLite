@@ -42,6 +42,7 @@ import com.graveyard.feature.community.navigation.CommunityPresentation
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBar
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarActions
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostToolsMenu
+import com.graveyard.feature.community.ui.postDetail.component.rememberPostToolsTransition
 import kotlinx.coroutines.launch
 
 private const val BODY = 0
@@ -72,7 +73,12 @@ internal fun CommunityPostPaneHost(
     onBodyReturnToTop: () -> Unit,
     onOpenWeb: () -> Unit,
     body: @Composable (contentVisible: Boolean) -> Unit,
-    comments: @Composable (contentVisible: Boolean, commentsFocus: FocusRequester, backToBody: () -> Unit) -> Unit,
+    comments: @Composable (
+        contentVisible: Boolean,
+        commentsFocus: FocusRequester,
+        toolbarCollapsedFraction: Float,
+        backToBody: () -> Unit,
+    ) -> Unit,
 ) {
     val wide = presentation.panesSideBySide
     val scope = rememberCoroutineScope()
@@ -82,19 +88,26 @@ internal fun CommunityPostPaneHost(
     var predicting by remember { mutableStateOf(false) }
     var toolsExpanded by remember(postId) { mutableStateOf(false) }
     val commentsFocus = remember { FocusRequester() }
-    // 切页或切换布局时展开。旧页面仍在收尾的 fling 只能更新它持有的旧状态。
-    val toolbarState = rememberSaveable(postId, wide, focus, presentation.interactive, saver = BottomAppBarState.Saver) {
+    // 打开菜单时也隔离底栏状态，避免上一段 fling 收起底栏并连带关闭菜单。
+    val toolbarState = rememberSaveable(
+        postId, wide, focus, presentation.interactive, toolsExpanded, saver = BottomAppBarState.Saver,
+    ) {
         BottomAppBarState(-Float.MAX_VALUE, 0f, 0f)
     }
     val toolbarCanFollowScroll by rememberUpdatedState(
-        !wide && presentation.interactive && !predicting && !pager.isScrollInProgress,
+        !wide && presentation.interactive && !toolsExpanded && !predicting && !pager.isScrollInProgress,
     )
     val toolbarBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(
         state = toolbarState,
         canScroll = { toolbarCanFollowScroll },
         snapAnimationSpec = tween(150),
     )
-    val toolbarVisible = wide || !presentation.interactive || toolbarState.collapsedFraction < 1f
+    val toolbarCollapsedFraction = if (wide || !presentation.interactive) {
+        0f
+    } else {
+        toolbarState.collapsedFraction.coerceIn(0f, 1f)
+    }
+    val toolbarVisible = toolbarCollapsedFraction < 1f
     LaunchedEffect(presentation.interactive, toolbarVisible) {
         if (!presentation.interactive || !toolbarVisible) toolsExpanded = false
     }
@@ -118,6 +131,11 @@ internal fun CommunityPostPaneHost(
     val back = rememberNavigationEventState(
         currentInfo = PostBackInfo, backInfo = listOf(PostBackInfo), forwardInfo = emptyList(),
     )
+    // 菜单在单栏和并排布局下都能接管返回，直到手势提交才改变展开状态。
+    val toolsBackProgress = if (toolsExpanded) {
+        (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress
+    } else null
+    val toolsTransition = rememberPostToolsTransition(toolsExpanded, toolsBackProgress)
     // 预组合相邻页是为了保留长文，只有真正进入评论才启动分页。
     LaunchedEffect(wide, focus, presentation.interactive) {
         if (presentation.interactive && (wide || focus == COMMENTS)) onLoadComments()
@@ -130,7 +148,9 @@ internal fun CommunityPostPaneHost(
             snapshotFlow { pager.settledPage }.collect { if (!predicting) focus = it }
         }
         snapshotFlow {
-            (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent
+            // 菜单手势不能写入 Pager，也不能将 predicting 留在 true。
+            if (toolsExpanded) null
+            else (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent
         }.collect { event ->
             if (event == null) return@collect
             predicting = true
@@ -163,7 +183,9 @@ internal fun CommunityPostPaneHost(
     }
     val commentsPage: @Composable () -> Unit = {
         state.SaveableStateProvider(COMMENTS) {
-            comments(wide || pager.settledPage == COMMENTS, commentsFocus) { settle(BODY) }
+            comments(wide || pager.settledPage == COMMENTS, commentsFocus, toolbarCollapsedFraction) {
+                settle(BODY)
+            }
         }
     }
     Box(Modifier.fillMaxSize().clipToBounds()) {
@@ -174,7 +196,7 @@ internal fun CommunityPostPaneHost(
                 state = pager,
                 modifier = panesModifier,
                 beyondViewportPageCount = 1,
-                userScrollEnabled = presentation.interactive && !predicting,
+                userScrollEnabled = presentation.interactive && !toolsExpanded && !predicting,
             ) { page ->
                 val scrollModifier = if (toolbarCanFollowScroll && page == focus) {
                     Modifier.nestedScroll(toolbarBehavior.nestedScrollConnection)
@@ -227,12 +249,12 @@ internal fun CommunityPostPaneHost(
         }
         CommunityPostToolsMenu(
             expanded = toolsExpanded,
-            enabled = presentation.interactive,
+            transition = toolsTransition,
+            enabled = presentation.interactive && toolsBackProgress == null,
             onDismiss = { toolsExpanded = false },
-            onReturnToTop = {
-                if (!wide && focus == COMMENTS) scope.launch { commentsList.animateScrollToItem(0) }
-                else onBodyReturnToTop()
-            },
+            // The menu action always targets the post body. The standalone comments list
+            // has its own floating return-to-top control on the comments page.
+            onReturnToTop = onBodyReturnToTop,
             onJumpToComments = {
                 if (wide || pager.settledPage == COMMENTS) commentsFocus.requestFocus()
                 else settle(COMMENTS)
@@ -248,10 +270,15 @@ internal fun CommunityPostPaneHost(
                 collected = collected,
                 enabled = presentation.interactive,
                 visible = toolbarVisible,
-                collapsedFraction = if (wide || !presentation.interactive) 0f else toolbarState.collapsedFraction,
+                collapsedFraction = toolbarCollapsedFraction,
                 menuExpanded = toolsExpanded,
+                menuTransition = toolsTransition,
                 onFavoriteClick = onFavoriteClick,
-                onToolsClick = { toolsExpanded = !toolsExpanded },
+                onToolsClick = {
+                    if (!predicting && toolsBackProgress == null && !pager.isScrollInProgress) {
+                        toolsExpanded = !toolsExpanded
+                    }
+                },
             )
         }
         Box(

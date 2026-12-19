@@ -71,6 +71,8 @@
     <string name="community_tool_menu_open">Open post tools</string>
     <string name="community_tool_menu_close">Close post tools</string>
     <string name="community_tool_jump_comments">Jump to comments</string>
+    <string name="community_tool_return_to_body_top">Back to post top</string>
+    <string name="community_tool_open_comments">Open comments page</string>
     <string name="community_tool_open_web">Open in browser</string>
     <string name="community_tool_placeholder">Reserved</string>
     <string name="community_back">Back</string>
