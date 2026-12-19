@@ -60,6 +60,9 @@
     <string name="community_error_generic">暂时无法加载，请稍后重试</string>
     <string name="community_comments">评论</string>
     <string name="community_comments_count">%1$d 条评论</string>
+    <string name="community_comments_hot_section">热门评论</string>
+    <string name="community_comments_normal_section">最新讨论</string>
+    <string name="community_comments_view_all">查看全部评论</string>
     <string name="community_comments_order_hot">综合</string>
     <string name="community_comments_order_created">时间</string>
     <string name="community_comments_order_checked">选中</string>
@@ -72,7 +75,8 @@
     <string name="community_tool_menu_close">关闭帖子工具</string>
     <string name="community_tool_jump_comments">跳转评论</string>
     <string name="community_tool_return_to_body_top">回到正文顶部</string>
-    <string name="community_tool_open_comments">打开独立评论页</string>
+    <string name="community_tool_jump_to_inline_comments">跳到评论区</string>
+    <string name="community_tool_return_to_comments_top">评论回顶</string>
     <string name="community_tool_open_web">网页打开</string>
     <string name="community_tool_placeholder">功能预留</string>
     <string name="community_back">返回</string>

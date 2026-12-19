@@ -47,11 +47,13 @@ Snapshots are isolated by template ID/revision/protocol and content key. Persist
 in an entry-scoped `SavedStateHandle`, not the HTML or WebView. `isVisible = false` and lifecycle
 pause/stop request supplemental checkpoints; normal scroll events are the primary source.
 
-Pass a remembered `RichContentController` to `RichContentView` to call `scrollToTop()` on the visible
-mounted view. The template may implement an optional `scrollToTop()` hook to clear its restore target,
-scroll the document, and report the new reading position. The runtime stops native/Compose inertia
-before dispatching this command; calls after unmount do nothing. Programmatic scrolling does not drive
-Compose parents, so callers should expand app bars themselves when returning to the top.
+Pass a remembered `RichContentController` to `RichContentView` to call `scrollToTop()` or
+`scrollToBottom()` on the visible mounted view. The template may implement optional top and bottom
+hooks to clear its restore target, scroll the document, and report the new reading position. The bottom
+command first uses the mounted platform view's current maximum offset, then lets the template settle
+the document position. Calls after unmount do nothing.
+Programmatic scrolling does not drive Compose parents, so callers should expand app bars themselves
+when returning to the top.
 
 Local templates retain their shell: handle links in the caller and return `Block`, or return
 `OpenExternal`. Use `WebPageView` when navigation should replace the displayed page.

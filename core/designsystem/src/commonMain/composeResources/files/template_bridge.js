@@ -45,6 +45,11 @@
                 key => message[key] === bound.identity[key]
               )) await renderer.scrollToTop?.();
               break;
+            case 'scrollToBottom':
+              if (bound?.isCurrent() && ['lease', 'version', 'contentKey'].every(
+                key => message[key] === bound.identity[key]
+              )) await renderer.scrollToBottom?.();
+              break;
             case 'captureState':
               send(message, 'state', await renderer.captureState());
               break;

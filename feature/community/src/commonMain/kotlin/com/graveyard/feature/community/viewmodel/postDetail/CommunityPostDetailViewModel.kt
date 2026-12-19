@@ -54,7 +54,7 @@ internal class CommunityPostDetailViewModel(
 
     fun retryBlocklist() = settings.retryLocalBlocklist()
 
-    /** 只有评论窗格实际可见时才创建分页。切换排序先释放旧缓存，避免两个游标同时请求。 */
+    /** 正文与独立评论页复用同一排序的分页。切换排序先释放旧缓存，避免两个游标同时请求。 */
     fun loadComments(order: CommentOrder = session.value.order) {
         if (session.value.order == order && session.value.feed != null) return
         pagingJob?.cancel()

@@ -56,9 +56,10 @@ import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_comments_favorite
 import yingdilite.feature.community.generated.resources.community_tool_menu_close
 import yingdilite.feature.community.generated.resources.community_tool_menu_open
-import yingdilite.feature.community.generated.resources.community_tool_open_comments
+import yingdilite.feature.community.generated.resources.community_tool_jump_to_inline_comments
 import yingdilite.feature.community.generated.resources.community_tool_open_web
 import yingdilite.feature.community.generated.resources.community_tool_return_to_body_top
+import yingdilite.feature.community.generated.resources.community_tool_return_to_comments_top
 
 private val MenuMotionEasing = CubicBezierEasing(.2f, .78f, .22f, 1f)
 
@@ -182,6 +183,8 @@ internal fun CommunityPostToolsMenu(
     enabled: Boolean,
     onDismiss: () -> Unit,
     onReturnToTop: () -> Unit,
+    commentsActionIsInline: Boolean,
+    commentsActionEnabled: Boolean,
     onJumpToComments: () -> Unit,
     onOpenWeb: () -> Unit,
     modifier: Modifier = Modifier,
@@ -245,9 +248,12 @@ internal fun CommunityPostToolsMenu(
                     ) { onDismiss(); onReturnToTop() }
                     MenuTile(
                         icon = AppIcon.Comment,
-                        label = stringResource(Res.string.community_tool_open_comments),
-                        enabled = expanded && enabled,
-                        contentAlpha = contentAlpha,
+                        label = stringResource(
+                            if (commentsActionIsInline) Res.string.community_tool_jump_to_inline_comments
+                            else Res.string.community_tool_return_to_comments_top,
+                        ),
+                        enabled = expanded && enabled && commentsActionEnabled,
+                        contentAlpha = if (commentsActionEnabled) contentAlpha else contentAlpha * .38f,
                         modifier = Modifier.weight(1f),
                     ) { onDismiss(); onJumpToComments() }
                     MenuTile(

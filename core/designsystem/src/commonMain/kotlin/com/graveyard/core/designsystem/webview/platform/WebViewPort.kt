@@ -32,6 +32,14 @@ internal sealed interface WebLoadEvent {
     data object ProcessTerminated : WebLoadEvent
 }
 
+/** Signed Compose pixels consumed and the document boundary observed in that same frame. */
+data class ParentScrollResult(val consumed: Float, val atTop: Boolean) {
+    internal companion object {
+        // A missing view or a native gesture cannot confirm that the document is at the top.
+        val Unavailable = ParentScrollResult(0f, atTop = false)
+    }
+}
+
 internal interface WebViewPort {
     var onMessage: ((String) -> Unit)?
     var onLoad: ((WebLoadEvent) -> Unit)?
@@ -40,6 +48,8 @@ internal interface WebViewPort {
     fun loadUrl(url: String)
     fun evaluate(script: String)
     fun stopScroll()
+    /** Consume a parent drag or decay frame in Compose pixels, positive toward the document top. */
+    fun scrollFromParent(delta: Float): ParentScrollResult = ParentScrollResult.Unavailable
     fun reload()
     fun goBack()
     fun goForward()

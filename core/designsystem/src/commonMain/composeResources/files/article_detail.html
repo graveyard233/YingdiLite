@@ -2076,6 +2076,18 @@
           reportPosition();
         },
 
+        scrollToBottom() {
+          if (!current) return;
+          stopRestore();
+          cancelAnimationFrame(scrollFrame);
+          const bottom = Math.max(
+            document.documentElement.scrollHeight,
+            document.body?.scrollHeight || 0,
+          );
+          window.scrollTo({ top: bottom, left: 0, behavior: 'instant' });
+          reportPosition();
+        },
+
         render(payload, context) {
           reset();
           current = context;

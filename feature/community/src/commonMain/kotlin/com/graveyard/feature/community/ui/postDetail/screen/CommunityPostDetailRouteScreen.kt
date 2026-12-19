@@ -11,7 +11,10 @@ import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.community.CommunityPostDetail
+import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.feature.community.navigation.LocalCommunityPresentation
+import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
+import com.graveyard.feature.community.ui.postDetail.component.nativePostSections
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -36,19 +39,38 @@ fun CommunityPostDetailRouteScreen(
     onScanningCardOpen: (ArticleScanningCardOpen) -> Unit = {},
 ) {
     val viewModel = koinViewModel<CommunityPostDetailViewModel> { parametersOf(postId) }
-    val result by viewModel.result.collectAsState()
-    val session by viewModel.comments.collectAsState()
+    val result = viewModel.result.collectAsState().value
+    val session = viewModel.comments.collectAsState().value
     val blocklist by viewModel.blocklist.collectAsState()
     val presentation = LocalCommunityPresentation.current.copy(interactive = interactive)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
     val openFailed = stringResource(Res.string.community_open_failed)
-    // 分页收集器和两个滚动位置留在布局分支之外，展开或折叠窗口时不会重建请求。
-    val comments = session.feed?.comments?.collectAsLazyPagingItems()
-    val metadata = session.feed?.state?.collectAsState()?.value?.metadata
-    val bodyList = rememberLazyListState()
+    // 换排序时同时切换分页和元数据，避免新列表短暂使用上一份热评。追加快照只在列表内读取。
+    val sections = session.feed?.let { feed ->
+        key(feed) {
+            val comments = feed.comments.collectAsLazyPagingItems()
+            val metadata = feed.state.collectAsState().value.metadata
+            remember(comments, session.order, metadata) {
+                CommunityCommentSections(comments, session.order, metadata)
+            }
+        }
+    }
+    // 并排时正文不含评论。独立保存两种布局的位置，避免短列表把单栏的评论索引截断。
+    val inlineBodyList = rememberLazyListState()
+    val wideBodyList = rememberLazyListState()
+    val bodyList = if (presentation.panesSideBySide) wideBodyList else inlineBodyList
     val commentsList = rememberLazyListState()
+    val post = (result as? DataResult.Success<CommunityPostDetail>)?.data
+    val nativeSections = remember(post) {
+        if (post != null && post.html == null) post.nativePostSections() else emptyList()
+    }
+    // 单栏在详情就绪时启动共享分页，避免首次滑入评论区时集中请求和组合。
+    LaunchedEffect(post?.id, interactive, presentation.panesSideBySide) {
+        if (post == null || !interactive || presentation.panesSideBySide) return@LaunchedEffect
+        viewModel.loadComments()
+    }
     var lastOrder by rememberSaveable { mutableStateOf(session.order.name) }
     LaunchedEffect(session.order) {
         // 等新排序生效后再回顶，返回详情或切换窗格时保留原位置。
@@ -60,7 +82,6 @@ fun CommunityPostDetailRouteScreen(
     // 只移动平台 WebView，避免在窗口切换时重新加载长文。
     val webContentHost = remember { movableContentOf<@Composable () -> Unit> { content -> content() } }
     val webContentController = remember(postId) { RichContentController() }
-    val post = (result as? DataResult.Success<CommunityPostDetail>)?.data
     fun openOriginal() {
         if (!presentation.interactive) return
         try {
@@ -70,30 +91,56 @@ fun CommunityPostDetailRouteScreen(
         }
     }
     var webAtTop by remember(postId) { mutableStateOf(false) }
-    val nativeAtTop by remember(bodyList) { derivedStateOf { !bodyList.canScrollBackward } }
-    val bodyAtTop = post == null || if (post.html != null) webAtTop else nativeAtTop
+    var htmlRendered by remember(postId, post?.html) { mutableStateOf(false) }
+    val bodyListAtTop by remember(bodyList) { derivedStateOf { !bodyList.canScrollBackward } }
+    val bodyAtTop = post == null || if (post.html != null) webAtTop && bodyListAtTop else bodyListAtTop
+    val changeOrder: (CommentOrder) -> Unit = { order ->
+        if (interactive && session.order != order) viewModel.loadComments(order)
+    }
     CommunityPostPaneHost(
         postId = postId,
         presentation = presentation,
         bodyAtTop = bodyAtTop,
+        canJumpToBodyComments = post != null && (post.html == null || htmlRendered),
         commentsList = commentsList,
         commentOrder = session.order,
         onLoadComments = { viewModel.loadComments() },
         likeNum = post?.likeNum,
         snackbarHostState = snackbar,
         onBodyReturnToTop = {
-            if (post?.html != null) webContentController.scrollToTop()
-            else scope.launch { bodyList.animateScrollToItem(0) }
+            scope.launch {
+                if (post?.html != null) webContentController.stopScroll()
+                bodyList.animateScrollToItem(0)
+                if (post?.html != null) webContentController.scrollToTop()
+            }
+        },
+        onJumpToBodyComments = {
+            scope.launch {
+                if (post == null) return@launch
+                val commentHeaderIndex = if (post.html != null) {
+                    webContentController.stopScroll()
+                    webContentController.scrollToBottom()
+                    HtmlCommentsDividerIndex
+                } else {
+                    nativeSections.size
+                }
+                bodyList.animateScrollToItem(commentHeaderIndex)
+            }
         },
         onOpenWeb = ::openOriginal,
         // 写评论、点火、点踩和收藏由社区交互接入后启用。
-        body = { visible ->
+        body = { visible, openComments ->
             CommunityPostDetailPage(
                 postId = postId,
                 title = title,
                 rawType = rawType,
                 result = result,
                 list = bodyList,
+                nativeSections = nativeSections,
+                commentOrder = session.order,
+                commentSections = sections,
+                blocklist = blocklist,
+                includeInlineComments = !presentation.panesSideBySide,
                 presentation = presentation,
                 snackbarHostState = snackbar,
                 webContentController = webContentController,
@@ -108,21 +155,23 @@ fun CommunityPostDetailRouteScreen(
                 onScanningCardOpen = onScanningCardOpen,
                 readingState = viewModel.readingState,
                 contentVisible = visible && interactive,
+                onContentRendered = { htmlRendered = true },
                 onWebScrollPositionChanged = { webAtTop = it <= 0.5 },
+                onRetryBlocklist = { viewModel.retryBlocklist() },
+                onCommentOrder = changeOrder,
+                onOpenComments = openComments,
                 webContentHost = webContentHost,
             )
         },
         comments = { visible, commentsFocus, toolbarCollapsedFraction, backToBody ->
             CommunityPostCommentsPage(
-                session.order, comments, metadata, commentsList, blocklist, presentation,
+                session.order, sections, commentsList, blocklist, presentation,
                 contentVisible = visible,
                 commentsFocus = commentsFocus,
                 toolbarCollapsedFraction = toolbarCollapsedFraction,
                 onBack = backToBody,
                 onRetryBlocklist = { viewModel.retryBlocklist() },
-                onOrder = { order ->
-                    if (interactive && session.order != order) viewModel.loadComments(order)
-                },
+                onOrder = changeOrder,
                 onImageClick = onImageClick,
             )
         },

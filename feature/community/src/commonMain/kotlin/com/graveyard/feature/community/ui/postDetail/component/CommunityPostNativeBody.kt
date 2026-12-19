@@ -1,9 +1,13 @@
 package com.graveyard.feature.community.ui.postDetail.component
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,53 +21,74 @@ import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.*
 import kotlin.time.Clock
 
-@Composable
-internal fun CommunityPostNativeBody(
+internal enum class NativePostSection(val key: String) {
+    Video("post-video"),
+    Meta("post-meta"),
+    Text("post-text"),
+    Images("post-images"),
+    Vote("post-vote"),
+    Deck("post-deck"),
+    Empty("post-empty"),
+}
+
+/** 内容顺序与评论标题索引共用这份定义，新增条目时无需再维护一套计数条件。 */
+internal fun CommunityPostDetail.nativePostSections(): List<NativePostSection> = buildList {
+    if (rawType == 14 && videoUrl.isNotEmpty()) add(NativePostSection.Video)
+    add(NativePostSection.Meta)
+    if (text.isNotEmpty()) add(NativePostSection.Text)
+    if (imageUrls.isNotEmpty()) add(NativePostSection.Images)
+    if (rawType == 15 && voteOptions.size == 2) add(NativePostSection.Vote)
+    if (deck != null) add(NativePostSection.Deck)
+    if (text.isEmpty() && imageUrls.isEmpty() && deck == null && voteOptions.isEmpty() && videoUrl.isEmpty()) {
+        add(NativePostSection.Empty)
+    }
+}
+
+internal fun LazyListScope.communityPostNativeItems(
+    sections: List<NativePostSection>,
     post: CommunityPostDetail,
     meta: String,
     tags: String,
-    list: LazyListState,
     openUrl: (String) -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
     onDeckClick: (Game, Long) -> Unit,
     copyCode: (String) -> Unit,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        state = list,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp + CommunityPostBottomBarHeight),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        if (post.rawType == 14 && post.videoUrl.isNotEmpty()) item {
-            val play = stringResource(Res.string.community_play)
-            Box(Modifier.clickable(onClickLabel = play) { openUrl(post.videoUrl) }) {
-                CommunityVideoCover(post.cover, wideLayout = false)
+    items(sections, key = { it.key }, contentType = { it }) { section ->
+        val padded = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        when (section) {
+            NativePostSection.Video -> {
+                val play = stringResource(Res.string.community_play)
+                Box(padded.clickable(onClickLabel = play) { openUrl(post.videoUrl) }) {
+                    CommunityVideoCover(post.cover, wideLayout = false)
+                }
             }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            NativePostSection.Meta -> Column(padded, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 CommunityAuthorHeader(post.author, post.created, Clock.System.now().epochSeconds)
                 Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (tags.isNotEmpty()) Text(tags, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-        }
-        if (post.text.isNotEmpty()) item { PostText(post) }
-        if (post.imageUrls.isNotEmpty()) item { CommunityPostImageGrid(post.imageUrls, onImageClick) }
-        if (post.rawType == 15 && post.voteOptions.size == 2) item {
-            val (first, second) = post.voteOptions
-            if (first.voteCount == 0 && second.voteCount == 0) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(first.content + "  " + stringResource(Res.string.community_pk_vs) + "  " + second.content)
-                    Text(stringResource(Res.string.community_no_votes), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            NativePostSection.Text -> Box(padded) { PostText(post) }
+            NativePostSection.Images -> Box(padded) { CommunityPostImageGrid(post.imageUrls, onImageClick) }
+            NativePostSection.Vote -> Column(padded) {
+                val (first, second) = post.voteOptions
+                if (first.voteCount == 0 && second.voteCount == 0) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(first.content + "  " + stringResource(Res.string.community_pk_vs) + "  " + second.content)
+                        Text(stringResource(Res.string.community_no_votes), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else CommunityPkVoteBox(first, second, maxOptionLines = Int.MAX_VALUE)
+            }
+            NativePostSection.Deck -> post.deck?.let { deck ->
+                Box(padded) {
+                    CommunityDeckPanel(deck, largeText = true, onDeckClick = onDeckClick, onCopyCode = copyCode)
                 }
-            } else CommunityPkVoteBox(first, second, maxOptionLines = Int.MAX_VALUE)
+            }
+            NativePostSection.Empty -> Text(
+                stringResource(Res.string.community_use_original),
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
-        post.deck?.let { deck ->
-            item { CommunityDeckPanel(deck, largeText = true, onDeckClick = onDeckClick, onCopyCode = copyCode) }
-        }
-        if (post.text.isEmpty() && post.imageUrls.isEmpty() && post.deck == null &&
-            post.voteOptions.isEmpty() && post.videoUrl.isEmpty()
-        ) item { Text(stringResource(Res.string.community_use_original)) }
     }
 }
 

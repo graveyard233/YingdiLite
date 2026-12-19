@@ -60,6 +60,9 @@
     <string name="community_error_generic">Could not load right now. Please try again later.</string>
     <string name="community_comments">Comments</string>
     <string name="community_comments_count">Comments: %1$d</string>
+    <string name="community_comments_hot_section">Top comments</string>
+    <string name="community_comments_normal_section">Latest discussion</string>
+    <string name="community_comments_view_all">View all comments</string>
     <string name="community_comments_order_hot">Top</string>
     <string name="community_comments_order_created">Newest</string>
     <string name="community_comments_order_checked">Check</string>
@@ -72,7 +75,8 @@
     <string name="community_tool_menu_close">Close post tools</string>
     <string name="community_tool_jump_comments">Jump to comments</string>
     <string name="community_tool_return_to_body_top">Back to post top</string>
-    <string name="community_tool_open_comments">Open comments page</string>
+    <string name="community_tool_jump_to_inline_comments">To comments</string>
+    <string name="community_tool_return_to_comments_top">Top of comments</string>
     <string name="community_tool_open_web">Open in browser</string>
     <string name="community_tool_placeholder">Reserved</string>
     <string name="community_back">Back</string>

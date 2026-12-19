@@ -1,0 +1,85 @@
+package com.graveyard.feature.community.ui.postDetail.component
+
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import com.graveyard.core.designsystem.component.comment.CommentsAppendError
+import com.graveyard.core.designsystem.component.comment.CommentsAppendLoading
+import com.graveyard.core.model.comment.CommentOrder
+import com.graveyard.core.model.comment.CommentThread
+import com.graveyard.core.model.comment.CommentsMetadata
+import com.graveyard.feature.community.ui.component.communityErrorMessage
+
+/** 两个入口共享分区结果。快照读取留在列表内部，追加分页不触发整个 Route 重组。 */
+internal class CommunityCommentSections(
+    val comments: LazyPagingItems<CommentThread>,
+    order: CommentOrder,
+    metadata: CommentsMetadata?,
+) {
+    val hot = if (order == CommentOrder.Hot) {
+        metadata?.hotComments.orEmpty().filter { it.mainComment.isVisible }.distinctBy { it.mainComment.id }
+    } else emptyList()
+    val hotIds: Set<Long> = hot.mapTo(mutableSetOf()) { it.mainComment.id }
+    val hasNormal by derivedStateOf {
+        comments.itemSnapshotList.items.any { it.mainComment.id !in hotIds }
+    }
+    val hasContent get() = hot.isNotEmpty() || hasNormal
+
+    private val hasMetadata = metadata != null
+
+    val initialError: LoadState.Error?
+        get() {
+            val refresh = comments.loadState.refresh
+            return when (refresh) {
+                is LoadState.Error -> refresh
+                is LoadState.NotLoading -> comments.loadState.append as? LoadState.Error
+                LoadState.Loading -> null
+            }
+        }
+
+    val exhausted: Boolean
+        get() {
+            val append = comments.loadState.append
+            return hasMetadata && comments.loadState.refresh is LoadState.NotLoading &&
+                append is LoadState.NotLoading && append.endOfPaginationReached
+        }
+}
+
+internal fun LazyListScope.normalCommentItems(
+    sections: CommunityCommentSections,
+    keyPrefix: String,
+    prefetch: Boolean,
+    blockedUserIds: Set<Long>,
+    onImageClick: (List<String>, Int) -> Unit,
+) {
+    val comments = sections.comments
+    val snapshot = comments.itemSnapshotList
+    val rowType = "${keyPrefix}comment"
+    items(
+        count = snapshot.size,
+        key = { index ->
+            snapshot[index]?.mainComment?.id?.let { "${keyPrefix}normal-$it" } ?: "${keyPrefix}placeholder-$index"
+        },
+        contentType = { rowType },
+    ) { index ->
+        // 预组合的隐藏页只读快照。可见页先提交原始索引，再去重，整页热评重复也能继续加载。
+        if (prefetch && comments.itemSnapshotList === snapshot) comments[index]
+        val thread = snapshot[index] ?: return@items
+        if (thread.mainComment.id !in sections.hotIds) {
+            CommunityCommentItem(thread, blockedUserIds, onImageClick)
+        }
+    }
+}
+
+internal fun LazyListScope.commentAppendItems(sections: CommunityCommentSections, keyPrefix: String) {
+    val comments = sections.comments
+    when (val append = comments.loadState.append) {
+        LoadState.Loading -> item(key = "${keyPrefix}comments-append-loading") { CommentsAppendLoading() }
+        is LoadState.Error -> item(key = "${keyPrefix}comments-append-error") {
+            CommentsAppendError(append.error.communityErrorMessage(), comments::retry)
+        }
+        is LoadState.NotLoading -> Unit
+    }
+}

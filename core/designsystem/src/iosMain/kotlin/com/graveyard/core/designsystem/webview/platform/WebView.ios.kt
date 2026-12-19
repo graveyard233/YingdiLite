@@ -8,6 +8,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -83,10 +84,9 @@ internal actual fun NativeWebView(port: WebViewPort, bindingId: Long, interactio
                 iosPort.attach()
                 IosWebViewContainer(view, coordinator, density, interaction)
             },
-            modifier = if (interaction == WebViewInteraction.NestedScroll) modifier.nestedScroll(
-                connection = connection,
-                dispatcher = dispatcher,
-            ) else modifier,
+            modifier = if (interaction == WebViewInteraction.NestedScroll) {
+                modifier.clipToBounds().nestedScroll(connection, dispatcher)
+            } else modifier,
             onReset = { container ->
                 // Moving the article must preserve WebKit's view and native media presentation.
                 container.stopScroll()
@@ -112,6 +112,7 @@ private class IosWebViewContainer(
         (content.superview as? IosWebViewContainer)?.dispose()
         content.removeFromSuperview()
         scrollCoordinator = if (interaction == WebViewInteraction.NestedScroll) {
+            clipsToBounds = true
             IosScrollCoordinator(content.scrollView, coordinator, density)
         } else null
         addSubview(content)
@@ -128,6 +129,9 @@ private class IosWebViewContainer(
         super.layoutSubviews()
         if (content.superview === this) content.setFrame(bounds)
     }
+
+    fun scrollFromParent(delta: Float): ParentScrollResult =
+        scrollCoordinator?.scrollFromParent(delta) ?: ParentScrollResult.Unavailable
 
     fun stopScroll() {
         coordinator.cancel()
@@ -263,6 +267,20 @@ private class IosScrollCoordinator(
         // Native scrolling may run before or after the pan target; always keep its result equal
         // to the allocated document position. Recursive didScroll callbacks are suppressed.
         setContentY(contentY)
+    }
+
+    fun scrollFromParent(delta: Float): ParentScrollResult {
+        if (disposed || tracking || coordinator.isFlinging || scrollView.window == null) {
+            return ParentScrollResult.Unavailable
+        }
+        // tracking 只覆盖协调器接管的拖动。按下尚未起拖或多指交给 UIKit 时也要保护原生手势。
+        if (scrollView.tracking || scrollView.dragging || scrollView.zooming) return ParentScrollResult.Unavailable
+        val actual = scrollView.contentOffset.useContents { y }
+        if (abs(actual - contentY) * density > 0.5) contentY = boundedY(actual)
+        val consumed = scrollContent(delta)
+        // scrollContent 已按实际偏移校正 contentY，UIKit 的文首还需计入顶部 inset。
+        val top = scrollView.adjustedContentInset.useContents { -top }
+        return ParentScrollResult(consumed, atTop = contentY <= top)
     }
 
     private fun scrollContent(delta: Float): Float {
@@ -538,6 +556,9 @@ private class IosWebViewPort(private val configuration: WebViewConfiguration) : 
             if (!destroyed && error != null) onLoad?.invoke(WebLoadEvent.Failed(navigationId, error.localizedDescription))
         }
     }
+
+    override fun scrollFromParent(delta: Float): ParentScrollResult =
+        (view.superview as? IosWebViewContainer)?.scrollFromParent(delta) ?: ParentScrollResult.Unavailable
 
     override fun stopScroll() {
         if (destroyed) return

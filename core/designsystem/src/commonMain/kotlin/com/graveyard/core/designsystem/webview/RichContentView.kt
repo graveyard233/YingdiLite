@@ -105,9 +105,24 @@ fun RichContentView(
     DisposableEffect(lease, controller, isVisible) {
         val runtime = (lease?.entry as? TemplateRuntime)?.takeIf { isVisible }
         val command = runtime?.let { { it.scrollToTop() } }
+        val bottomCommand = runtime?.let { content ->
+            {
+                // Move the native view synchronously before the template command settles restore state.
+                content.port.scrollFromParent(-Float.MAX_VALUE)
+                content.scrollToBottom()
+            }
+        }
         controller?.scrollToTopCommand = command
+        controller?.scrollToBottomCommand = bottomCommand
+        controller?.stopScrollCommand = runtime?.port?.let { it::stopScroll }
+        controller?.scrollFromParentCommand = runtime?.port?.let { it::scrollFromParent }
         onDispose {
-            if (controller?.scrollToTopCommand === command) controller?.scrollToTopCommand = null
+            if (controller != null && controller.scrollToTopCommand === command) {
+                controller.scrollToTopCommand = null
+                controller.scrollToBottomCommand = null
+                controller.stopScrollCommand = null
+                controller.scrollFromParentCommand = null
+            }
         }
     }
     DisposableEffect(lease, lifecycleOwner, isVisible) {

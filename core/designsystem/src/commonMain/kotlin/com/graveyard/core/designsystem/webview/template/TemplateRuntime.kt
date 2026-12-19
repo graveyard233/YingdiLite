@@ -170,6 +170,12 @@ internal class TemplateRuntime(
         send("scrollToTop")
     }
 
+    fun scrollToBottom() {
+        if (leaseId == 0L || !ready.isCompleted || broken || destroyed || document == null) return
+        port.stopScroll()
+        send("scrollToBottom")
+    }
+
     fun captureReadingPosition() {
         if (leaseId == 0L || !ready.isCompleted || broken || destroyed || document == null || checkpoint?.isActive == true) return
         val result = request("captureState", reading)

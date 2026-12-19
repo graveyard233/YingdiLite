@@ -56,6 +56,7 @@ internal fun CommunityPostPaneHost(
     postId: Long,
     presentation: CommunityPresentation,
     bodyAtTop: Boolean,
+    canJumpToBodyComments: Boolean,
     commentsList: LazyListState,
     commentOrder: CommentOrder,
     onLoadComments: () -> Unit,
@@ -71,8 +72,9 @@ internal fun CommunityPostPaneHost(
     onHateClick: (() -> Unit)? = null,
     onFavoriteClick: (() -> Unit)? = null,
     onBodyReturnToTop: () -> Unit,
+    onJumpToBodyComments: () -> Unit,
     onOpenWeb: () -> Unit,
-    body: @Composable (contentVisible: Boolean) -> Unit,
+    body: @Composable (contentVisible: Boolean, openComments: () -> Unit) -> Unit,
     comments: @Composable (
         contentVisible: Boolean,
         commentsFocus: FocusRequester,
@@ -136,7 +138,7 @@ internal fun CommunityPostPaneHost(
         (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress
     } else null
     val toolsTransition = rememberPostToolsTransition(toolsExpanded, toolsBackProgress)
-    // 预组合相邻页是为了保留长文，只有真正进入评论才启动分页。
+    // 单栏详情就绪后由 Route 启动分页。提前进入评论页或宽屏并排时由 Host 补充触发。
     LaunchedEffect(wide, focus, presentation.interactive) {
         if (presentation.interactive && (wide || focus == COMMENTS)) onLoadComments()
     }
@@ -179,11 +181,15 @@ internal fun CommunityPostPaneHost(
         onBackCompleted = { if (toolsExpanded) toolsExpanded = false else settle(BODY) },
     )
     val detailPage: @Composable () -> Unit = {
-        state.SaveableStateProvider(BODY) { body(wide || pager.currentPage == BODY) }
+        state.SaveableStateProvider(BODY) {
+            body(wide || pager.currentPage == BODY) { settle(COMMENTS) }
+        }
     }
     val commentsPage: @Composable () -> Unit = {
         state.SaveableStateProvider(COMMENTS) {
-            comments(wide || pager.settledPage == COMMENTS, commentsFocus, toolbarCollapsedFraction) {
+            // 返回途中 currentPage 会先变为正文，此时两个列表不能同时向同一份分页提交索引。
+            val visible = wide || (pager.currentPage == COMMENTS && pager.settledPage == COMMENTS)
+            comments(visible, commentsFocus, toolbarCollapsedFraction) {
                 settle(BODY)
             }
         }
@@ -247,17 +253,23 @@ internal fun CommunityPostPaneHost(
                 scrollBehavior = toolbarBehavior.takeIf { !wide && presentation.interactive },
             )
         }
+        val commentsActionIsInline = !wide && pager.settledPage != COMMENTS
         CommunityPostToolsMenu(
             expanded = toolsExpanded,
             transition = toolsTransition,
             enabled = presentation.interactive && toolsBackProgress == null,
             onDismiss = { toolsExpanded = false },
-            // The menu action always targets the post body. The standalone comments list
-            // has its own floating return-to-top control on the comments page.
+            // 评论入口按当前窗格定位，正文回顶沿用原有回调。
             onReturnToTop = onBodyReturnToTop,
+            commentsActionIsInline = commentsActionIsInline,
+            commentsActionEnabled = !commentsActionIsInline || canJumpToBodyComments,
             onJumpToComments = {
-                if (wide || pager.settledPage == COMMENTS) commentsFocus.requestFocus()
-                else settle(COMMENTS)
+                if (commentsActionIsInline) {
+                    onJumpToBodyComments()
+                } else {
+                    commentsFocus.requestFocus()
+                    scope.launch { commentsList.animateScrollToItem(0) }
+                }
             },
             onOpenWeb = onOpenWeb,
         )

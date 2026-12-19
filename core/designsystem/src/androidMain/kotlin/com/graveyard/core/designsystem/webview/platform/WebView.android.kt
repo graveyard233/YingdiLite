@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -82,7 +83,9 @@ internal actual fun NativeWebView(port: WebViewPort, bindingId: Long, interactio
                         addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                     }
                 },
-                modifier = if (interaction == WebViewInteraction.NestedScroll) Modifier.nestedScroll(connection, dispatcher) else Modifier,
+                modifier = if (interaction == WebViewInteraction.NestedScroll) {
+                    Modifier.clipToBounds().nestedScroll(connection, dispatcher)
+                } else Modifier,
                 onReset = { container ->
                     // Reparenting keeps the live WebView and fullscreen session; only stop input.
                     if (container is WebViewScrollContainer) container.stopScroll()
@@ -193,6 +196,10 @@ private class WebViewScrollContainer(
     private var velocityTracker: VelocityTracker? = null
 
     init {
+        // Keep Chromium's native drawing inside the AndroidView viewport while its Compose
+        // LazyColumn item moves past neighboring Compose comment items.
+        clipChildren = true
+        clipToPadding = true
         (webView.parent as? ViewGroup)?.removeView(webView)
         addView(webView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         webView.setOnScrollChangeListener { _, _, _, _, _ ->
@@ -297,6 +304,14 @@ private class WebViewScrollContainer(
     override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
         // WebView's own requests must not override the direction chosen for this gesture.
         super.requestDisallowInterceptTouchEvent(touching && (nativeGesture || dragAxis == DragAxis.Vertical))
+    }
+
+    fun scrollFromParent(delta: Float): ParentScrollResult {
+        if (touching || coordinator.isFlinging || !isAttachedToWindow) return ParentScrollResult.Unavailable
+        // 从评论列表接手时优先使用实际位置，连续帧保留不足一像素的余量。
+        if (contentY?.roundToInt() != webView.scrollY) contentY = webView.scrollY.toDouble()
+        val consumed = scrollContent(delta)
+        return ParentScrollResult(consumed, atTop = webView.scrollY == 0)
     }
 
     private fun scrollContent(delta: Float): Float {
@@ -526,6 +541,9 @@ private class AndroidWebViewPort(context: Context, configuration: WebViewConfigu
             onLoad?.invoke(WebLoadEvent.Failed(navigation, "JavaScript evaluation failed"))
         }
     }
+    override fun scrollFromParent(delta: Float): ParentScrollResult =
+        (view.parent as? WebViewScrollContainer)?.scrollFromParent(delta) ?: ParentScrollResult.Unavailable
+
     override fun stopScroll() {
         if (destroyed) return
         val container = view.parent as? WebViewScrollContainer
