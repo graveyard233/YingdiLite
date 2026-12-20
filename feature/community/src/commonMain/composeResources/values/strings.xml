@@ -92,4 +92,6 @@
     <string name="community_use_original">Open the original post to view this content</string>
     <string name="community_show_export">Show original deck text</string>
     <string name="community_hide_export">Collapse deck text</string>
+    <string name="community_replies_load_failed">Failed to load replies</string>
+    <string name="community_replies_refresh_failed">Refresh failed. Showing previous replies.</string>
 </resources>

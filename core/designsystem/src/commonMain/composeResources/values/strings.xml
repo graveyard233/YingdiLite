@@ -64,4 +64,13 @@
     <string name="comments_retry">Retry</string>
     <string name="comments_block_loading">Loading local blocklist…</string>
     <string name="comments_block_load_failed">Could not load the local blocklist. Please retry.</string>
+
+    <string name="replies_title">All replies</string>
+    <string name="replies_back">Back to comments</string>
+    <string name="replies_count">All %1$d replies</string>
+    <string name="replies_order_ascending">Oldest first</string>
+    <string name="replies_order_descending">Newest first</string>
+    <string name="replies_order_switch">Switch to %1$s</string>
+    <string name="replies_loading">Loading replies</string>
+    <string name="replies_empty">No replies to display</string>
 </resources>

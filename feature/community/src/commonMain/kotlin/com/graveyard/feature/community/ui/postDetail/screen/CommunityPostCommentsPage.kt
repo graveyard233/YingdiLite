@@ -64,6 +64,7 @@ internal fun CommunityPostCommentsPage(
     onRetryBlocklist: () -> Unit,
     onOrder: (CommentOrder) -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
+    onViewReplies: (Long) -> Unit,
 ) {
     // 首项整项滚出视口才出现回顶按钮：既和顶栏底色切换点（精确到顶，!canScrollBackward）错开，
     // 也让下拉刷新回弹和顶部 overscroll 不会把按钮抖出来。
@@ -101,6 +102,7 @@ internal fun CommunityPostCommentsPage(
                         list = list,
                         interactive = presentation.interactive,
                         onImageClick = onImageClick,
+                        onViewReplies = onViewReplies.takeIf { controlsEnabled },
                     )
                 }
             }
@@ -136,6 +138,7 @@ private fun ColumnScope.CommentList(
     list: LazyListState,
     interactive: Boolean,
     onImageClick: (List<String>, Int) -> Unit,
+    onViewReplies: ((Long) -> Unit)?,
 ) {
     val comments = sections.comments
     val hot = sections.hot
@@ -160,7 +163,7 @@ private fun ColumnScope.CommentList(
                 }
                 items(hot, key = { "hot-${it.mainComment.id}" }, contentType = { "comment" }) { thread ->
                     CommunityCommentItem(
-                        thread, blockedUserIds, onImageClick,
+                        thread, blockedUserIds, onImageClick, onViewReplies,
                         showDivider = !hasNormal || thread.mainComment.id != hot.last().mainComment.id,
                     )
                 }
@@ -173,7 +176,7 @@ private fun ColumnScope.CommentList(
         },
         content = {
             when {
-                hasContent -> normalCommentItems(sections, "", prefetch, blockedUserIds, onImageClick)
+                hasContent -> normalCommentItems(sections, "", prefetch, blockedUserIds, onImageClick, onViewReplies)
                 initialError != null -> item(key = "comments-initial-error") {
                     CommentsInitialError(
                         message = initialError.error.communityErrorMessage(),

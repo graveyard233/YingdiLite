@@ -89,6 +89,7 @@ internal fun CommunityPostDetailPage(
     onBack: () -> Unit,
     retry: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
+    onViewReplies: (Long) -> Unit,
     onDeckClick: (Game, Long) -> Unit,
     onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit,
     onCardOpen: (id: String, title: String) -> Unit,
@@ -276,6 +277,7 @@ internal fun CommunityPostDetailPage(
                                 controlsEnabled = presentation.interactive && contentVisible,
                                 onRetryBlocklist = onRetryBlocklist,
                                 onImageClick = onImageClick,
+                                onViewReplies = onViewReplies.takeIf { presentation.interactive && contentVisible },
                                 onOrder = onCommentOrder,
                                 onOpenAll = onOpenComments,
                             )

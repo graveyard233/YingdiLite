@@ -32,6 +32,7 @@ fun CommunityPostDetailRouteScreen(
     interactive: Boolean,
     onBack: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
+    onViewReplies: (Long) -> Unit,
     onDeckClick: (Game, Long) -> Unit,
     onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit = { _, _, _ -> },
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
@@ -105,6 +106,7 @@ fun CommunityPostDetailRouteScreen(
         commentsList = commentsList,
         commentOrder = session.order,
         onLoadComments = { viewModel.loadComments() },
+        onViewReplies = onViewReplies,
         likeNum = post?.likeNum,
         snackbarHostState = snackbar,
         onBodyReturnToTop = {
@@ -148,6 +150,7 @@ fun CommunityPostDetailRouteScreen(
                 onBack = onBack,
                 retry = viewModel::loadDetail,
                 onImageClick = onImageClick,
+                onViewReplies = onViewReplies,
                 onDeckClick = onDeckClick,
                 onDeckLinkClick = onDeckLinkClick,
                 onCardOpen = onCardOpen,
@@ -163,7 +166,7 @@ fun CommunityPostDetailRouteScreen(
                 webContentHost = webContentHost,
             )
         },
-        comments = { visible, commentsFocus, toolbarCollapsedFraction, backToBody ->
+        comments = { visible, commentsFocus, toolbarCollapsedFraction, backToBody, viewReplies ->
             CommunityPostCommentsPage(
                 session.order, sections, commentsList, blocklist, presentation,
                 contentVisible = visible,
@@ -173,6 +176,7 @@ fun CommunityPostDetailRouteScreen(
                 onRetryBlocklist = { viewModel.retryBlocklist() },
                 onOrder = changeOrder,
                 onImageClick = onImageClick,
+                onViewReplies = viewReplies,
             )
         },
     )

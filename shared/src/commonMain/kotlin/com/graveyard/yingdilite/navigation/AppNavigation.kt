@@ -45,6 +45,7 @@ import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.DialogSceneStrategy
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.graveyard.core.data.network.yingdiOriginalImageUrl
@@ -74,6 +75,7 @@ import com.graveyard.feature.cards.ui.cardDetail.screen.CardDetailRouteScreen
 import com.graveyard.feature.cards.ui.deckDetail.screen.DeckDetailRouteScreen
 import com.graveyard.feature.community.navigation.CommunityChildRoute
 import com.graveyard.feature.community.navigation.CommunityRoute
+import com.graveyard.feature.community.navigation.CommunityPostRepliesRoute
 import com.graveyard.feature.community.navigation.CommunityPostRoute
 import com.graveyard.feature.community.ui.CommunityChildScreen
 import com.graveyard.feature.mine.navigation.MineLoginRoute
@@ -122,7 +124,7 @@ import com.graveyard.yingdilite.navigation.community.CommunityAppNavEntry
 import com.graveyard.yingdilite.navigation.community.createCommunitySceneStrategy
 import com.graveyard.yingdilite.navigation.community.contentKey
 import com.graveyard.yingdilite.navigation.community.openCommunityPostFromCurrentStack
-import com.graveyard.yingdilite.navigation.community.selectCommunityPost
+import com.graveyard.yingdilite.navigation.community.isCommunityRepliesPaneChange
 import com.graveyard.yingdilite.navigation.cards.CardDetailSceneStrategy
 import com.graveyard.yingdilite.navigation.cards.openCard
 import com.graveyard.yingdilite.navigation.cards.openDeck
@@ -154,8 +156,14 @@ private val hiddenNavigationRouteTypes = listOf(
     ArticleRoute::class,
     ArticleRepliesRoute::class,
     CommunityPostRoute::class,
+    CommunityPostRepliesRoute::class,
     ImageGalleryRoute::class,
 )
+
+/** 进入、返回和预测返回必须采用相同的局部窗格切换规则。 */
+private fun isPaneChange(initial: Scene<NavKey>, target: Scene<NavKey>): Boolean =
+    isRepliesPaneChange(initial, target) || isCommunityRepliesPaneChange(initial, target) ||
+        isLoginAgreementPaneChange(initial, target)
 
 @OptIn(ExperimentalMaterial3AdaptiveNavigationSuiteApi::class)
 @Suppress("DEPRECATION") // 与 NavigationSuite 的默认自适应布局计算保持一致。
@@ -173,6 +181,7 @@ fun AppNavigation(
                 subclass(CommunityRoute::class, CommunityRoute.serializer())
                 subclass(CommunityChildRoute::class, CommunityChildRoute.serializer())
                 subclass(CommunityPostRoute::class, CommunityPostRoute.serializer())
+                subclass(CommunityPostRepliesRoute::class, CommunityPostRepliesRoute.serializer())
                 subclass(CardsRoute::class, CardsRoute.serializer())
                 subclass(CardsChildRoute::class, CardsChildRoute.serializer())
                 subclass(DeckDetailRoute::class, DeckDetailRoute.serializer())
@@ -264,6 +273,7 @@ fun AppNavigation(
                 is ArticleRoute -> key.articleContentKey()
                 is ArticleRepliesRoute -> "article-replies:${key.instanceId}"
                 is CommunityPostRoute -> key.contentKey()
+                is CommunityPostRepliesRoute -> "community-post-replies:${key.instanceId}"
                 is DeckDetailRoute -> "deck-detail:${key.instanceId}"
                 is CardDetailRoute -> "card-detail:${key.instanceId}"
                 else -> key.toString()
@@ -276,7 +286,8 @@ fun AppNavigation(
         ) {
             val handlesInsets = key == NewsRoute || key == CommunityRoute || key == MineRoute || key == LocalBlocklistRoute ||
                 key == ReadHistoryRoute || key is ArticleRoute || key is ArticleRepliesRoute ||
-                key is CommunityPostRoute || key is DeckDetailRoute || key is ImageGalleryRoute
+                key is CommunityPostRoute || key is CommunityPostRepliesRoute ||
+                key is DeckDetailRoute || key is ImageGalleryRoute
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -462,7 +473,7 @@ fun AppNavigation(
                     sceneStrategies = listOf(galleryStrategy, authStrategy, newsStrategy, communityStrategy, cardDetailStrategy),
                     sharedTransitionScope = this,
                     transitionSpec = {
-                        if (isRepliesPaneChange(initialState, targetState) || isLoginAgreementPaneChange(initialState, targetState)) {
+                        if (isPaneChange(initialState, targetState)) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else slideInHorizontally(
                             initialOffsetX = { it },
@@ -473,7 +484,7 @@ fun AppNavigation(
                         )
                     },
                     popTransitionSpec = {
-                        if (isRepliesPaneChange(initialState, targetState) || isLoginAgreementPaneChange(initialState, targetState)) {
+                        if (isPaneChange(initialState, targetState)) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else slideInHorizontally(
                             initialOffsetX = { -it },
@@ -484,7 +495,7 @@ fun AppNavigation(
                         )
                     },
                     predictivePopTransitionSpec = {
-                        if (isRepliesPaneChange(initialState, targetState) || isLoginAgreementPaneChange(initialState, targetState)) {
+                        if (isPaneChange(initialState, targetState)) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else slideInHorizontally(
                             initialOffsetX = { -it },
@@ -650,7 +661,7 @@ private fun AppNavEntry(
             },
             resolveOriginalUrl = ::yingdiOriginalImageUrl,
         )
-        CommunityRoute, is CommunityPostRoute -> CommunityAppNavEntry(
+        CommunityRoute, is CommunityPostRoute, is CommunityPostRepliesRoute -> CommunityAppNavEntry(
             key = key,
             categories = contentTags,
             selectedTagId = selectedContentTagId,

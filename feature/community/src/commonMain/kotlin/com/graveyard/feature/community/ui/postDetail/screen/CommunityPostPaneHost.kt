@@ -60,6 +60,7 @@ internal fun CommunityPostPaneHost(
     commentsList: LazyListState,
     commentOrder: CommentOrder,
     onLoadComments: () -> Unit,
+    onViewReplies: (Long) -> Unit,
     likeNum: Int?,
     snackbarHostState: SnackbarHostState,
     liked: Boolean = false,
@@ -80,6 +81,7 @@ internal fun CommunityPostPaneHost(
         commentsFocus: FocusRequester,
         toolbarCollapsedFraction: Float,
         backToBody: () -> Unit,
+        viewReplies: (Long) -> Unit,
     ) -> Unit,
 ) {
     val wide = presentation.panesSideBySide
@@ -139,8 +141,10 @@ internal fun CommunityPostPaneHost(
     } else null
     val toolsTransition = rememberPostToolsTransition(toolsExpanded, toolsBackProgress)
     // 单栏详情就绪后由 Route 启动分页。提前进入评论页或宽屏并排时由 Host 补充触发。
-    LaunchedEffect(wide, focus, presentation.interactive) {
-        if (presentation.interactive && (wide || focus == COMMENTS)) onLoadComments()
+    LaunchedEffect(wide, focus, presentation.interactive, presentation.repliesVisible) {
+        if (presentation.interactive && !presentation.repliesVisible && (wide || focus == COMMENTS)) {
+            onLoadComments()
+        }
     }
     LaunchedEffect(wide) {
         predicting = false
@@ -189,8 +193,10 @@ internal fun CommunityPostPaneHost(
         state.SaveableStateProvider(COMMENTS) {
             // 返回途中 currentPage 会先变为正文，此时两个列表不能同时向同一份分页提交索引。
             val visible = wide || (pager.currentPage == COMMENTS && pager.settledPage == COMMENTS)
-            comments(visible, commentsFocus, toolbarCollapsedFraction) {
-                settle(BODY)
+            comments(visible, commentsFocus, toolbarCollapsedFraction, { settle(BODY) }) { commentId ->
+                // 从并排评论打开后若窗口收窄，返回仍应落到独立评论页。
+                if (wide) focus = COMMENTS
+                onViewReplies(commentId)
             }
         }
     }
@@ -218,18 +224,19 @@ internal fun CommunityPostPaneHost(
                 modifier = panesModifier,
                 content = {
                     Box(Modifier.fillMaxSize()) { detailPage() }
-                    Box(Modifier.fillMaxSize()) { commentsPage() }
+                    if (!presentation.repliesVisible) Box(Modifier.fillMaxSize()) { commentsPage() }
                 },
             ) { measurables, constraints ->
-                val detailWidth = (presentation.detailWidth * density).toInt().coerceIn(0, constraints.maxWidth)
+                val detailWidth = if (measurables.size == 1) constraints.maxWidth
+                else (presentation.detailWidth * density).toInt().coerceIn(0, constraints.maxWidth)
                 val commentsX = (presentation.commentsStart * density).toInt().coerceIn(detailWidth, constraints.maxWidth)
                 val detail = measurables[0].measure(Constraints.fixed(detailWidth, constraints.maxHeight))
-                val comments = measurables[1].measure(
+                val comments = measurables.getOrNull(1)?.measure(
                     Constraints.fixed(constraints.maxWidth - commentsX, constraints.maxHeight),
                 )
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     detail.place(0, 0)
-                    comments.place(commentsX, 0)
+                    comments?.place(commentsX, 0)
                 }
             }
         }
@@ -262,11 +269,11 @@ internal fun CommunityPostPaneHost(
             // 评论入口按当前窗格定位，正文回顶沿用原有回调。
             onReturnToTop = onBodyReturnToTop,
             commentsActionIsInline = commentsActionIsInline,
-            commentsActionEnabled = !commentsActionIsInline || canJumpToBodyComments,
+            commentsActionEnabled = !presentation.repliesVisible && (!commentsActionIsInline || canJumpToBodyComments),
             onJumpToComments = {
                 if (commentsActionIsInline) {
                     onJumpToBodyComments()
-                } else {
+                } else if (!presentation.repliesVisible) {
                     commentsFocus.requestFocus()
                     scope.launch { commentsList.animateScrollToItem(0) }
                 }

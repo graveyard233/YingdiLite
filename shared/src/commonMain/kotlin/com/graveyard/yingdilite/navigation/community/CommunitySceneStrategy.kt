@@ -8,6 +8,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
+import com.graveyard.feature.community.navigation.CommunityLayoutMode
+import com.graveyard.feature.community.navigation.CommunityPostRepliesRoute
 import com.graveyard.feature.community.navigation.CommunityPostRoute
 import com.graveyard.feature.community.navigation.CommunityPresentation
 import com.graveyard.feature.community.navigation.CommunityRoute
@@ -54,6 +56,20 @@ internal fun createCommunitySceneStrategy(
 
 private const val COMMUNITY_READING_WORKSPACE_KEY = "community-reading-workspace"
 
+private const val COMMUNITY_LAYOUT_MODE_KEY = "com.graveyard.yingdilite.community.layoutMode"
+
+internal fun isCommunityRepliesPaneChange(initial: Scene<NavKey>, target: Scene<NavKey>): Boolean {
+    fun Scene<NavKey>.isWide() = when (metadata[COMMUNITY_LAYOUT_MODE_KEY]) {
+        CommunityLayoutMode.ReadingDual, CommunityLayoutMode.ReadingTriple -> true
+        else -> false
+    }
+    if (!initial.isWide() || !target.isWide()) return false
+    val from = initial.entries.lastOrNull()?.metadata?.get(APP_ROUTE_KEY)
+    val to = target.entries.lastOrNull()?.metadata?.get(APP_ROUTE_KEY)
+    return (from is CommunityPostRepliesRoute && from.post == to) ||
+        (to is CommunityPostRepliesRoute && to.post == from)
+}
+
 internal data class CommunitySceneStrategy(
     val feedLayout: CommunityLayout,
     val readingLayout: CommunityLayout,
@@ -65,104 +81,85 @@ internal data class CommunitySceneStrategy(
     fun createScene(entries: List<NavEntry<NavKey>>): Scene<NavKey>? {
         val last = entries.lastOrNull() ?: return null
         val route = last.metadata[APP_ROUTE_KEY]
-        return if (last.metadata[APP_TOP_LEVEL_KEY] == CommunityRoute) {
-            createCommunityScene(entries, route)
-        } else {
-            createHostedPostScene(entries, route)
+        val owner = last.metadata[APP_TOP_LEVEL_KEY] as? NavKey ?: return null
+        if (route == CommunityRoute && owner == CommunityRoute) {
+            return CommunityScene(feedLayout, owner, last, null, null, emptyList())
         }
-    }
-
-    private fun createCommunityScene(entries: List<NavEntry<NavKey>>, route: Any?): Scene<NavKey>? {
-        val last = entries.lastOrNull() ?: return null
-        if (route == CommunityRoute) return CommunityScene(feedLayout, last, null, emptyList())
-        if (route !is CommunityPostRoute) return null
-        val listIndex = entries.indexOfLast { it.metadata[APP_ROUTE_KEY] == CommunityRoute }
-        if (listIndex < 0) return null
-        val segment = entries.subList(listIndex, entries.size)
-        if (segment.any { it.metadata[APP_TOP_LEVEL_KEY] != CommunityRoute } ||
-            segment.drop(1).any { it.metadata[APP_ROUTE_KEY] !is CommunityPostRoute }
-        ) return null
-        return CommunityScene(readingLayout, entries[listIndex], last, entries.dropLast(1))
-    }
-
-    private fun createHostedPostScene(entries: List<NavEntry<NavKey>>, route: Any?): Scene<NavKey>? {
-        val last = entries.lastOrNull() ?: return null
-        if (route !is CommunityPostRoute) return null
-        val ownerTopLevel = last.metadata[APP_TOP_LEVEL_KEY] as? NavKey ?: return null
-        return CommunityPostReadingScene(hostedReadingLayout, last, entries.dropLast(1), ownerTopLevel)
+        val post = when (route) {
+            is CommunityPostRoute -> last
+            is CommunityPostRepliesRoute -> entries.getOrNull(entries.lastIndex - 1)?.takeIf {
+                it.metadata[APP_TOP_LEVEL_KEY] == owner && it.metadata[APP_ROUTE_KEY] == route.post
+            } ?: return null
+            else -> return null
+        }
+        // 只有连续的社区阅读栈可以带上列表。从新闻、历史或其他流程进入时沿用来源 Tab。
+        val list = entries.firstOrNull()?.takeIf {
+            owner == CommunityRoute && it.metadata[APP_ROUTE_KEY] == CommunityRoute &&
+                entries.drop(1).all { entry ->
+                    val key = entry.metadata[APP_ROUTE_KEY]
+                    entry.metadata[APP_TOP_LEVEL_KEY] == owner &&
+                        (key is CommunityPostRoute || key is CommunityPostRepliesRoute)
+                }
+        }
+        return CommunityScene(
+            layout = if (list != null) readingLayout else hostedReadingLayout,
+            owner = owner,
+            listEntry = list,
+            postEntry = post,
+            repliesEntry = last.takeIf { route is CommunityPostRepliesRoute },
+            previousEntries = entries.dropLast(1),
+        )
     }
 }
 
 private data class CommunityScene(
     val layout: CommunityLayout,
-    val listEntry: NavEntry<NavKey>,
+    val owner: NavKey,
+    val listEntry: NavEntry<NavKey>?,
     val postEntry: NavEntry<NavKey>?,
+    val repliesEntry: NavEntry<NavKey>?,
     override val previousEntries: List<NavEntry<NavKey>>,
 ) : Scene<NavKey> {
     private val selectedPost = postEntry?.metadata?.get(APP_ROUTE_KEY) as? CommunityPostRoute
-    override val key: Any = if (selectedPost == null) "community-feed"
-    else selectedPost.instanceId.ifBlank { COMMUNITY_READING_WORKSPACE_KEY }
-    override val entries = buildList {
-        if (layout.list != null) add(listEntry)
-        if (postEntry != null && layout.post != null) add(postEntry)
+    override val key: Any = repliesEntry?.contentKey ?: when {
+        selectedPost == null -> "community-feed"
+        listEntry == null -> "hosted-community-post" to selectedPost.instanceId.ifBlank { selectedPost.postId.toString() }
+        else -> selectedPost.instanceId.ifBlank { COMMUNITY_READING_WORKSPACE_KEY }
     }
+
+    // 普通阅读由帖子内部拆分正文与评论。打开回复后仅给父帖分配正文宽度，单栏只绘制回复。
+    private val panes = buildList<Pair<NavEntry<NavKey>, PaneBounds>> {
+        if (listEntry != null) layout.list?.let { add(listEntry to it) }
+        if (postEntry != null) {
+            if (repliesEntry == null) {
+                layout.post?.let { add(postEntry to it) }
+            } else {
+                if (layout.comments != null) layout.detail?.let { add(postEntry to it) }
+                (layout.comments ?: layout.detail)?.let { add(repliesEntry to it) }
+            }
+        }
+    }
+    override val entries = panes.map { it.first }
     private val presentation = AppScenePresentation(
         showsApplicationNavigation = layout.showsNavigation,
         visibleEntryKeys = entries.mapNotNull { it.metadata[APP_ROUTE_KEY] as? NavKey }.toSet(),
-        interactiveEntryKeys = entries.mapNotNull { it.metadata[APP_ROUTE_KEY] as? NavKey }.toSet(),
     )
     override val metadata = mapOf(
         APP_PRESENTATION_KEY to presentation,
-        "com.graveyard.yingdilite.community.layoutMode" to layout.mode,
+        COMMUNITY_LAYOUT_MODE_KEY to layout.mode,
+        APP_TOP_LEVEL_KEY to owner,
     )
     override val content: @Composable () -> Unit = {
         val communityPresentation = CommunityPresentation(
             layoutMode = layout.mode,
             selectedPostId = selectedPost?.postId,
             listVisible = layout.list != null,
+            repliesVisible = repliesEntry != null,
             detailWidth = layout.detail?.width ?: 0f,
             commentsStart = (layout.comments?.left ?: 0f) - (layout.detail?.left ?: 0f),
         )
         CompositionLocalProvider(LocalCommunityPresentation provides communityPresentation) {
-            val panes = buildList {
-                layout.list?.let { add(listEntry to it) }
-                if (postEntry != null) layout.post?.let { add(postEntry to it) }
-            }
             AdaptivePaneLayout(panes = panes)
-        }
-    }
-}
-
-private data class CommunityPostReadingScene(
-    val layout: CommunityLayout,
-    val postEntry: NavEntry<NavKey>,
-    override val previousEntries: List<NavEntry<NavKey>>,
-    val ownerTopLevel: NavKey,
-) : Scene<NavKey> {
-    private val route = postEntry.metadata[APP_ROUTE_KEY] as CommunityPostRoute
-    override val key: Any = route.instanceId.ifBlank { route.postId.toString() }
-        .let { "hosted-community-post" to it }
-    override val entries = listOf(postEntry)
-    private val presentation = AppScenePresentation(
-        showsApplicationNavigation = layout.showsNavigation,
-        visibleEntryKeys = setOf(route),
-        interactiveEntryKeys = setOf(route),
-    )
-    override val metadata = mapOf(
-        APP_PRESENTATION_KEY to presentation,
-        "com.graveyard.yingdilite.community.layoutMode" to layout.mode,
-        APP_TOP_LEVEL_KEY to ownerTopLevel,
-    )
-    override val content: @Composable () -> Unit = {
-        val communityPresentation = CommunityPresentation(
-            layoutMode = layout.mode,
-            selectedPostId = route.postId,
-            listVisible = false,
-            detailWidth = layout.detail?.width ?: 0f,
-            commentsStart = (layout.comments?.left ?: 0f) - (layout.detail?.left ?: 0f),
-        )
-        CompositionLocalProvider(LocalCommunityPresentation provides communityPresentation) {
-            AdaptivePaneLayout(listOfNotNull(layout.post?.let { postEntry to it }))
         }
     }
 }

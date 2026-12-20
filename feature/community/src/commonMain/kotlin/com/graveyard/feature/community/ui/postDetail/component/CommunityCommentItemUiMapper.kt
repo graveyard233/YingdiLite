@@ -13,7 +13,7 @@ import kotlin.time.ExperimentalTime
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun Comment.toCommentUi(): CommentUi {
+internal fun Comment.toCommentUi(): CommentUi {
     val time = relativeCommunityTime(created, Clock.System.now().epochSeconds)
     val location = ipHome.takeUnless {
         it.isBlank() || it.equals("未知地点", ignoreCase = true) || it.equals("unknown", ignoreCase = true)

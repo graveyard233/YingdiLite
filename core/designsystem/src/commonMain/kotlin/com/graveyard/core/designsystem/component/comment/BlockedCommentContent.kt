@@ -40,7 +40,7 @@ internal fun BlockedCommentContent(
     userId: Long,
     username: String,
     pending: Boolean,
-    onUnblock: (Long) -> Unit,
+    onUnblock: ((Long) -> Unit)?,
     compact: Boolean = false,
 ) {
     val name = username.ifBlank { stringResource(Res.string.comment_blocked_user_id, userId) }
@@ -91,7 +91,7 @@ internal fun BlockedCommentContent(
             }
         }
         TextButton(
-            onClick = { onUnblock(userId) }, enabled = !pending,
+            onClick = { onUnblock?.invoke(userId) }, enabled = !pending && onUnblock != null,
             modifier = Modifier.heightIn(min = 48.dp)
                 .semantics { contentDescription = unblockDescription },
         ) {

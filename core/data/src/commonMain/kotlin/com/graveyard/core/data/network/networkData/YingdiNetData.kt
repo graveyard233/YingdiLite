@@ -363,7 +363,9 @@ internal class YingdiNetData(
         if (!response.status.isSuccess()) throw DataException(DataError.Http(statusCode = response.status.value))
         val body = response.bodyAsText()
         return withContext(Dispatchers.Default) {
-            parseCommunityPostPage(Ksoup.parse(html = body, baseUri = url), postId, json)
+            // 投票帖用 NUL 分段，HTML 分词后这些边界会丢失。脚本中的转义序列仍由 NuxtPageReader 处理。
+            val document = Ksoup.parse(html = body.replace('\u0000', '\n'), baseUri = url)
+            parseCommunityPostPage(document, postId, json)
         }
     }
 }

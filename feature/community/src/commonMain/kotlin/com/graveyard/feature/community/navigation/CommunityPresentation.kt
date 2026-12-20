@@ -9,6 +9,7 @@ data class CommunityPresentation(
     val layoutMode: CommunityLayoutMode = CommunityLayoutMode.Feed,
     val selectedPostId: Long? = null,
     val listVisible: Boolean = true,
+    val repliesVisible: Boolean = false,
     val interactive: Boolean = true,
     val detailWidth: Float = 0f,
     val commentsStart: Float = 0f,

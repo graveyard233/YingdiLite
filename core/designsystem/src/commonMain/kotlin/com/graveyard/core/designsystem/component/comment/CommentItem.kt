@@ -113,7 +113,7 @@ fun CommentItem(
     voteStates: Map<Long, CommentVoteVisualState> = emptyMap(),
     blockedUserIds: Set<Long> = emptySet(),
     pendingUnblockUserIds: Set<Long> = emptySet(),
-    onUnblockUser: (Long) -> Unit = {},
+    onUnblockUser: ((Long) -> Unit)? = null,
 ) {
     val comment = thread.mainComment
     val replies = if (showReplies) thread.replies.take(ReplyPreviewLimit) else emptyList()
@@ -151,7 +151,8 @@ fun CommentItem(
                     if (actions != null && replyCount > replies.size) {
                         val onViewReplies = actions.onViewReplies
                         TextButton(
-                            onClick = { onViewReplies(comment.id) },
+                            onClick = { onViewReplies?.invoke(comment.id) },
+                            enabled = onViewReplies != null,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                         ) {
@@ -184,7 +185,7 @@ fun CommentThreadItem(
     voteStates: Map<Long, CommentVoteVisualState> = emptyMap(),
     blockedUserIds: Set<Long> = emptySet(),
     pendingUnblockUserIds: Set<Long> = emptySet(),
-    onUnblockUser: (Long) -> Unit = {},
+    onUnblockUser: ((Long) -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
@@ -212,7 +213,7 @@ private fun CommentBody(
     voteStates: Map<Long, CommentVoteVisualState>,
     isBlocked: Boolean = false,
     unblockPending: Boolean = false,
-    onUnblockUser: (Long) -> Unit = {},
+    onUnblockUser: ((Long) -> Unit)? = null,
 ) {
     if (isBlocked) {
         BlockedCommentContent(comment.author.id, comment.author.username, unblockPending, onUnblockUser)
@@ -221,7 +222,10 @@ private fun CommentBody(
     val onMoreClicked: (() -> Unit)? = actions?.onMoreClicked?.let { more ->
         { more(comment.id, parentCommentId) }
     }
-    CommentItemHeader(comment, isManager, showLevel = showLevel, onMoreClicked = onMoreClicked)
+    CommentItemHeader(
+        comment, isManager, showLevel = showLevel, onMoreClicked = onMoreClicked,
+        moreEnabled = actions?.interactionsEnabled == true,
+    )
     CommentItemContent(comment, Modifier.padding(top = 6.dp), collapsible = collapsible)
     if (!comment.isDeleted) {
         CommentItemImages(comment.imageUrls, onImageClick)
@@ -240,7 +244,7 @@ private fun ReplyPreview(
     voteStates: Map<Long, CommentVoteVisualState>,
     isBlocked: Boolean = false,
     unblockPending: Boolean = false,
-    onUnblockUser: (Long) -> Unit = {},
+    onUnblockUser: ((Long) -> Unit)? = null,
 ) {
     Column(modifier = Modifier.padding(top = 8.dp)) {
         if (isBlocked) {
@@ -264,6 +268,7 @@ fun CommentItemHeader(
     isManager: Boolean,
     onMoreClicked: (() -> Unit)?,
     showLevel: Boolean = true,
+    moreEnabled: Boolean = true,
 ) {
     val author = comment.author
     Row(
@@ -307,6 +312,7 @@ fun CommentItemHeader(
             icon = AppIcon.MoreVert,
             label = stringResource(Res.string.comment_more),
             onClick = onMoreClicked,
+            enabled = moreEnabled,
         )
     }
 }
@@ -579,7 +585,7 @@ private fun CommentActions(
                     icon = AppIcon.Reply,
                     label = stringResource(Res.string.comment_reply),
                     onClick = { actions.onReplyClick(comment.id, parentCommentId) },
-                    enabled = true,
+                    enabled = actions.interactionsEnabled,
                 )
                 Spacer(Modifier.weight(1f))
                 CommentAction(
@@ -591,7 +597,7 @@ private fun CommentActions(
                     onClick = { actions.onLikeClicked(comment.id, parentCommentId) },
                     selected = liked,
                     tint = if (liked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    enabled = !pending && !coolingDown && likeAllowed,
+                    enabled = actions.interactionsEnabled && !pending && !coolingDown && likeAllowed,
                     coolingDown = coolingDown && likeAllowed,
                     cooldownProgress = { cooldownProgress.value },
                 )
@@ -603,7 +609,7 @@ private fun CommentActions(
                     countLabel = stringResource(Res.string.comment_dislike_count, hateNum.toString()),
                     onClick = { actions.onDislikeClicked(comment.id, parentCommentId) },
                     selected = disliked,
-                    enabled = !pending && !coolingDown && dislikeAllowed,
+                    enabled = actions.interactionsEnabled && !pending && !coolingDown && dislikeAllowed,
                     coolingDown = coolingDown && dislikeAllowed,
                     cooldownProgress = { cooldownProgress.value },
                 )
@@ -615,6 +621,7 @@ private fun CommentActions(
                     icon = AppIcon.MoreVert,
                     label = stringResource(Res.string.comment_more),
                     onClick = { onMoreClick(comment.id, parentCommentId) },
+                    enabled = actions.interactionsEnabled,
                 )
             }
         }

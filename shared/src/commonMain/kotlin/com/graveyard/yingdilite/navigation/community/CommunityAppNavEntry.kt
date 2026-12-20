@@ -6,11 +6,13 @@ import androidx.navigation3.runtime.NavKey
 import com.graveyard.core.designsystem.navigation.Navigator
 import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.news.TagInfo
+import com.graveyard.feature.community.navigation.CommunityPostRepliesRoute
 import com.graveyard.feature.community.navigation.CommunityPostRoute
 import com.graveyard.feature.community.navigation.CommunityRoute
 import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.ui.CommunityRouteScreen
 import com.graveyard.feature.community.ui.postDetail.screen.CommunityPostDetailRouteScreen
+import com.graveyard.feature.community.ui.postDetail.screen.CommunityPostRepliesRouteScreen
 import com.graveyard.yingdilite.navigation.cards.openCard
 import com.graveyard.yingdilite.navigation.cards.openDeck
 import com.graveyard.yingdilite.navigation.news.openArticleFromCurrentStack
@@ -53,7 +55,7 @@ internal fun CommunityAppNavEntry(
             LocalCommunityPresentation provides LocalCommunityPresentation.current.copy(interactive = interactive),
         ) {
             // 旧窗格在转场中可能仍收到 WebView 消息，跳转前再确认当前条目。
-            fun active() = interactive && canInteractNow() && navigator.state.currentKey == key
+            fun active() = interactive && canInteractNow() && navigator.isCurrentOrParentPost(key)
             fun openImages(urls: List<String>, index: Int) {
                 if (active()) navigator.openImages(urls, index, source = key)
             }
@@ -67,6 +69,9 @@ internal fun CommunityAppNavEntry(
                 interactive = interactive,
                 onBack = { if (active()) navigator.goBack() },
                 onImageClick = ::openImages,
+                onViewReplies = { commentId ->
+                    if (active()) navigator.openCommunityPostReplies(key, commentId)
+                },
                 onDeckClick = ::openDeck,
                 onDeckLinkClick = { type, game, id ->
                     if (type.equals("old", true) && game.equals("hearthstone", true)) {
@@ -85,6 +90,17 @@ internal fun CommunityAppNavEntry(
                     if (active() && card.game == "hearthstone") {
                         navigator.openCard(Game.Hearthstone, card.cardId, source = key)
                     }
+                },
+            )
+        }
+        is CommunityPostRepliesRoute -> {
+            fun active() = interactive && canInteractNow() && navigator.state.currentKey == key
+            CommunityPostRepliesRouteScreen(
+                commentId = key.commentId,
+                interactive = interactive,
+                onBack = { if (active()) navigator.goBack() },
+                onImageClick = { urls, index ->
+                    if (active()) navigator.openImages(urls, index, source = key)
                 },
             )
         }

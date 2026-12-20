@@ -24,7 +24,7 @@ internal data class ArticlePageMeta(
  * 页面脚本不会被执行。
  */
 internal fun parseArticlePage(document: Document, json: Json): ArticlePageMeta {
-    val author = parseAuthorFromDom(document)
+    val author = parseAuthorFromDom(document.selectFirst(".rich-detail .user-title-area"))
     val counters = parseCountersFromDom(document)
     // 互动状态只在 __NUXT__ 里，因此即使 DOM 齐全也要读取。
     val nuxt = readNuxtPage(document, json)
@@ -36,50 +36,6 @@ internal fun parseArticlePage(document: Document, json: Json): ArticlePageMeta {
         viewer = nuxt?.viewer,
         ssrUserId = nuxt?.ssrUserId,
     )
-}
-
-private fun parseAuthorFromDom(document: Document): Author? {
-    val area = document.selectFirst(".rich-detail .user-title-area") ?: return null
-    val username = area.selectFirst(".user-info .name")?.text()?.trim().orEmpty()
-    val head = area.selectFirst(".user-head img.avatar")?.absUrl("src")?.trim().orEmpty()
-    if (username.isBlank() && head.isBlank()) return null
-    val level = area.selectFirst(".user-info .level")?.text()?.trim()
-        ?.let { Regex("""(?i)Lv\.\s*(\d{1,3})""").matchEntire(it) }
-        ?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..100 } ?: 0
-    return Author(username = username, head = head, level = level)
-}
-
-private data class PageCounters(
-    val replyNum: String = "",
-    val likeNum: String = "",
-)
-
-private fun parseCountersFromDom(document: Document): PageCounters {
-    val area = document.selectFirst("#comments-area-id")
-        ?: document.selectFirst(".write-area")
-        ?: return PageCounters()
-    var replyNum = ""
-    var likeNum = ""
-    for (icon in area.select(".icon")) {
-        val iconName = icon.selectFirst("use")
-            ?.let { it.attr("xlink:href").ifEmpty { it.attr("href") } }
-            .orEmpty()
-        val value = icon.selectFirst("em")?.text()?.trim()
-            ?.toLongOrNull()?.takeIf { it >= 0 }?.toString()
-            ?: continue
-        when {
-            likeNum.isEmpty() && iconName.contains("icon-fire") -> likeNum = value
-            replyNum.isEmpty() && iconName.contains("icon-comment") -> replyNum = value
-        }
-    }
-    if (likeNum.isEmpty() && replyNum.isEmpty()) {
-        // `use` 的命名空间属性在 Ksoup 上取不到时的结构兜底。
-        replyNum = area.selectFirst("""a[href="#viewComments"] em""")?.text()?.trim()
-            ?.toLongOrNull()?.toString().orEmpty()
-        likeNum = area.select("span.icon em").firstOrNull()?.text()?.trim()
-            ?.toLongOrNull()?.toString().orEmpty()
-    }
-    return PageCounters(replyNum = replyNum, likeNum = likeNum)
 }
 
 private fun readNuxtPage(document: Document, json: Json): ArticlePageMeta? {
@@ -144,6 +100,8 @@ internal class NuxtPageReader(source: String, private val json: Json) {
                 val decoded = decodeString(value) ?: value.takeIf { it.toLongOrNull() != null }
                 if (decoded != null) put(name, decoded)
             }
+            // 布尔值及压缩的 !1 不属于上面的字符串或数字字段，也要阻止 DOM 回退。
+            if (readBool(post, "visible") == false) put("visible", "0")
         }
         return (readAuthor(detail.first) ?: Author()) to fields
     }

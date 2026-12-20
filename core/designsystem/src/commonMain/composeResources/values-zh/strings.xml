@@ -64,4 +64,13 @@
     <string name="comments_retry">重试</string>
     <string name="comments_block_loading">正在读取本地黑名单…</string>
     <string name="comments_block_load_failed">本地黑名单读取失败，请重试。</string>
+
+    <string name="replies_title">全部回复</string>
+    <string name="replies_back">返回评论列表</string>
+    <string name="replies_count">全部 %1$d 条回复</string>
+    <string name="replies_order_ascending">最早优先</string>
+    <string name="replies_order_descending">最新优先</string>
+    <string name="replies_order_switch">切换为%1$s</string>
+    <string name="replies_loading">正在加载回复</string>
+    <string name="replies_empty">暂无可显示的回复</string>
 </resources>

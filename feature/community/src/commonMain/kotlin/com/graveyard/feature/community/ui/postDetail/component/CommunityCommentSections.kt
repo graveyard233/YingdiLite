@@ -53,6 +53,7 @@ internal fun LazyListScope.normalCommentItems(
     prefetch: Boolean,
     blockedUserIds: Set<Long>,
     onImageClick: (List<String>, Int) -> Unit,
+    onViewReplies: ((Long) -> Unit)?,
 ) {
     val comments = sections.comments
     val snapshot = comments.itemSnapshotList
@@ -68,7 +69,7 @@ internal fun LazyListScope.normalCommentItems(
         if (prefetch && comments.itemSnapshotList === snapshot) comments[index]
         val thread = snapshot[index] ?: return@items
         if (thread.mainComment.id !in sections.hotIds) {
-            CommunityCommentItem(thread, blockedUserIds, onImageClick)
+            CommunityCommentItem(thread, blockedUserIds, onImageClick, onViewReplies)
         }
     }
 }

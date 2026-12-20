@@ -92,4 +92,6 @@
     <string name="community_use_original">暂时无法显示正文，请查看原文</string>
     <string name="community_show_export">展开作者的卡组原文</string>
     <string name="community_hide_export">收起卡组原文</string>
+    <string name="community_replies_load_failed">回复加载失败</string>
+    <string name="community_replies_refresh_failed">刷新失败，仍显示上次回复</string>
 </resources>
