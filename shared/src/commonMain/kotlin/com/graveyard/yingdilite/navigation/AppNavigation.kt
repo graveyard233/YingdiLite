@@ -663,6 +663,7 @@ private fun AppNavEntry(
         )
         CommunityRoute, is CommunityPostRoute, is CommunityPostRepliesRoute -> CommunityAppNavEntry(
             key = key,
+            ownerTabKey = ownerTabKey,
             categories = contentTags,
             selectedTagId = selectedContentTagId,
             onSelectTag = onSelectContentTag,

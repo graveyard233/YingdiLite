@@ -37,20 +37,19 @@ import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.graveyard.core.data.repository.LocalBlocklistState
-import com.graveyard.core.data.result.DataResult
+import com.graveyard.core.data.repository.CommunityPostResult
 import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.webview.article.ArticleRichContent
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.comment.CommentOrder
-import com.graveyard.core.model.community.CommunityPostDetail
 import com.graveyard.feature.community.navigation.CommunityPresentation
 import com.graveyard.feature.community.ui.component.CommunityErrorState
 import com.graveyard.feature.community.ui.component.CommunityQaTopBarTitle
 import com.graveyard.feature.community.ui.component.communityErrorMessage
 import com.graveyard.feature.community.ui.component.relativeCommunityTime
+import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentBlocklist
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarHeight
 import com.graveyard.feature.community.ui.postDetail.component.NativePostSection
@@ -59,10 +58,10 @@ import com.graveyard.feature.community.ui.postDetail.component.communityPostInli
 import com.graveyard.feature.community.ui.postDetail.component.communityPostNativeItems
 import com.graveyard.feature.community.ui.postDetail.toArticleAuthor
 import com.graveyard.feature.community.ui.rememberDeckCopyAction
+import kotlin.time.Clock
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.*
-import kotlin.time.Clock
 
 private const val PostDetailTypeQa = 16
 
@@ -75,12 +74,12 @@ internal fun CommunityPostDetailPage(
     postId: Long,
     title: String,
     rawType: Int,
-    result: DataResult<CommunityPostDetail>?,
+    result: CommunityPostResult?,
     list: LazyListState,
     nativeSections: List<NativePostSection>,
     commentOrder: CommentOrder,
     commentSections: CommunityCommentSections?,
-    blocklist: LocalBlocklistState,
+    blocklist: CommunityCommentBlocklist,
     includeInlineComments: Boolean,
     presentation: CommunityPresentation,
     snackbarHostState: SnackbarHostState,
@@ -99,12 +98,11 @@ internal fun CommunityPostDetailPage(
     contentVisible: Boolean,
     onContentRendered: () -> Unit,
     onWebScrollPositionChanged: (Double) -> Unit,
-    onRetryBlocklist: () -> Unit,
     onCommentOrder: (CommentOrder) -> Unit,
     onOpenComments: () -> Unit,
     webContentHost: @Composable (@Composable () -> Unit) -> Unit,
 ) {
-    val post = (result as? DataResult.Success<CommunityPostDetail>)?.data
+    val post = (result as? CommunityPostResult.Content)?.post
     val snackbar = snackbarHostState
     val copyCode = rememberDeckCopyAction(presentation.interactive, snackbar)
     val scope = rememberCoroutineScope()
@@ -181,13 +179,23 @@ internal fun CommunityPostDetailPage(
                 null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                is DataResult.Failure -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                is CommunityPostResult.Failure -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CommunityErrorState(
                         stringResource(Res.string.community_detail_error), result.error.communityErrorMessage(), retry,
                     )
                 }
-                is DataResult.Success -> {
-                    val detail = result.data
+                is CommunityPostResult.Unavailable -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    val reason = when (result) {
+                        CommunityPostResult.Unavailable.Hidden -> Res.string.community_post_hidden
+                        CommunityPostResult.Unavailable.AccessDenied -> Res.string.community_post_access_denied
+                        CommunityPostResult.Unavailable.NotFound -> Res.string.community_post_not_found
+                    }
+                    CommunityErrorState(
+                        stringResource(Res.string.community_post_unavailable), stringResource(reason), retry,
+                    )
+                }
+                is CommunityPostResult.Content -> {
+                    val detail = result.post
                     // 评论回填或顶栏变化触发重组时，不让相对时间跨分钟导致整篇 HTML 重新渲染。
                     val time = if (detail.html != null) {
                         relativeCommunityTime(detail.created, remember(detail.id) { Clock.System.now().epochSeconds })
@@ -275,7 +283,6 @@ internal fun CommunityPostDetailPage(
                                 replyCount = detail.replyNum,
                                 blocklist = blocklist,
                                 controlsEnabled = presentation.interactive && contentVisible,
-                                onRetryBlocklist = onRetryBlocklist,
                                 onImageClick = onImageClick,
                                 onViewReplies = onViewReplies.takeIf { presentation.interactive && contentVisible },
                                 onOrder = onCommentOrder,

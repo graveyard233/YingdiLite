@@ -29,6 +29,19 @@ data class CommentThread(
     val isManager: Boolean,
 )
 
+/** Only known hidden previews reduce the server count. Deleted but visible replies keep their slot. */
+fun CommentThread.withVisibleReplies(): CommentThread {
+    val visibleReplies = replies.filter { it.isVisible }
+    val hiddenReplyCount = replies.size - visibleReplies.size
+    if (hiddenReplyCount == 0) return this
+    return copy(
+        mainComment = mainComment.copy(
+            replyNum = (mainComment.replyNum - hiddenReplyCount).coerceAtLeast(0),
+        ),
+        replies = visibleReplies,
+    )
+}
+
 enum class CommentOrder(val apiValue: String) {
     Hot("hot"),
     Created("created"),

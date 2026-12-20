@@ -3,6 +3,8 @@ package com.graveyard.core.data.network.networkData
 import com.fleeksoft.ksoup.nodes.Document
 import com.graveyard.core.data.repository.ArticleViewerState
 import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.data.result.DataError
+import com.graveyard.core.data.result.DataException
 import com.graveyard.core.model.author.Author
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -100,6 +102,8 @@ internal class NuxtPageReader(source: String, private val json: Json) {
                 val decoded = decodeString(value) ?: value.takeIf { it.toLongOrNull() != null }
                 if (decoded != null) put(name, decoded)
             }
+            // 通用布尔解析会把 null 当作 false。帖子可见性缺失证据时保留解析失败，不推断被隐藏。
+            if (scalar(post, "visible") == "null") throw DataException(DataError.Parsing)
             // 布尔值及压缩的 !1 不属于上面的字符串或数字字段，也要阻止 DOM 回退。
             if (readBool(post, "visible") == false) put("visible", "0")
         }

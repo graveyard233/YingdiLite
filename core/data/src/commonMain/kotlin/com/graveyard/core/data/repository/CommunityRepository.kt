@@ -1,6 +1,7 @@
 package com.graveyard.core.data.repository
 
 import androidx.paging.PagingData
+import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostDetail
@@ -23,5 +24,12 @@ interface CommunityRepository {
     ): Flow<PagingData<CommunityPost>>
 
     /** 仅凭帖子 ID 读取全文，允许从列表之外进入。 */
-    suspend fun getPostDetail(postId: Long): DataResult<CommunityPostDetail>
+    suspend fun getPostDetail(postId: Long): CommunityPostResult
+}
+
+/** 不根据错误页文案推断帖子被删除、封禁或用户权限。 */
+sealed interface CommunityPostResult {
+    data class Content(val post: CommunityPostDetail) : CommunityPostResult
+    data class Failure(val error: DataError) : CommunityPostResult
+    enum class Unavailable : CommunityPostResult { Hidden, AccessDenied, NotFound }
 }

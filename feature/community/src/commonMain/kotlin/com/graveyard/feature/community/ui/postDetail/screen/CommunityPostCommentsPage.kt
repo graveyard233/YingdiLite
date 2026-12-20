@@ -23,7 +23,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
-import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.component.BackToTopButton
 import com.graveyard.core.designsystem.component.CommonList
 import com.graveyard.core.designsystem.component.comment.CommentBlocklistGate
@@ -38,6 +37,7 @@ import com.graveyard.core.designsystem.component.comment.commentsListPadding
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.feature.community.navigation.CommunityPresentation
 import com.graveyard.feature.community.ui.component.communityErrorMessage
+import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentBlocklist
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentItem
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentOrderMenu
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
@@ -55,13 +55,12 @@ internal fun CommunityPostCommentsPage(
     order: CommentOrder,
     sections: CommunityCommentSections?,
     list: LazyListState,
-    blocklist: LocalBlocklistState,
+    blocklist: CommunityCommentBlocklist,
     presentation: CommunityPresentation,
     contentVisible: Boolean,
     commentsFocus: FocusRequester,
     toolbarCollapsedFraction: Float,
     onBack: () -> Unit,
-    onRetryBlocklist: () -> Unit,
     onOrder: (CommentOrder) -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: (Long) -> Unit,
@@ -86,9 +85,9 @@ internal fun CommunityPostCommentsPage(
     ) { contentModifier ->
         Box(contentModifier) {
             CommentBlocklistGate(
-                loaded = blocklist.isLoaded,
-                failed = blocklist.error != null,
-                onRetry = onRetryBlocklist,
+                loaded = blocklist.state.isLoaded,
+                failed = blocklist.state.error != null,
+                onRetry = blocklist.onRetry,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 if (sections == null) {
@@ -98,7 +97,7 @@ internal fun CommunityPostCommentsPage(
                     CommentList(
                         sections = sections,
                         prefetch = controlsEnabled,
-                        blockedUserIds = blocklist.snapshot?.blockedUserIds.orEmpty(),
+                        blocklist = blocklist,
                         list = list,
                         interactive = presentation.interactive,
                         onImageClick = onImageClick,
@@ -134,7 +133,7 @@ internal fun CommunityPostCommentsPage(
 private fun ColumnScope.CommentList(
     sections: CommunityCommentSections,
     prefetch: Boolean,
-    blockedUserIds: Set<Long>,
+    blocklist: CommunityCommentBlocklist,
     list: LazyListState,
     interactive: Boolean,
     onImageClick: (List<String>, Int) -> Unit,
@@ -163,7 +162,7 @@ private fun ColumnScope.CommentList(
                 }
                 items(hot, key = { "hot-${it.mainComment.id}" }, contentType = { "comment" }) { thread ->
                     CommunityCommentItem(
-                        thread, blockedUserIds, onImageClick, onViewReplies,
+                        thread, blocklist, onImageClick, onViewReplies,
                         showDivider = !hasNormal || thread.mainComment.id != hot.last().mainComment.id,
                     )
                 }
@@ -176,7 +175,7 @@ private fun ColumnScope.CommentList(
         },
         content = {
             when {
-                hasContent -> normalCommentItems(sections, "", prefetch, blockedUserIds, onImageClick, onViewReplies)
+                hasContent -> normalCommentItems(sections, "", prefetch, blocklist, onImageClick, onViewReplies)
                 initialError != null -> item(key = "comments-initial-error") {
                     CommentsInitialError(
                         message = initialError.error.communityErrorMessage(),

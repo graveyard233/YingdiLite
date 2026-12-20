@@ -1,4 +1,4 @@
-package com.graveyard.feature.news.viewmodel
+package com.graveyard.core.data.comment
 
 import com.graveyard.core.data.repository.UserSettingRepository
 import kotlinx.coroutines.CancellationException
@@ -29,7 +29,7 @@ data class CommentBlocklistActionState(
 )
 
 /** UI actions belong to the page; confirmed membership comes from shared settings. */
-internal class CommentBlocklistController(
+class CommentBlocklistController(
     private val scope: CoroutineScope,
     private val userSettingRepository: UserSettingRepository,
 ) {

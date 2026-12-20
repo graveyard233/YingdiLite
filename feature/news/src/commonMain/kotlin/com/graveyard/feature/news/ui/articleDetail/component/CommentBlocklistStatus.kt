@@ -6,7 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import com.graveyard.feature.news.viewmodel.CommentBlocklistFeedback
+import com.graveyard.core.data.comment.CommentBlocklistFeedback
 import kotlinx.coroutines.flow.filterNotNull
 import org.jetbrains.compose.resources.getString
 import yingdilite.feature.news.generated.resources.Res

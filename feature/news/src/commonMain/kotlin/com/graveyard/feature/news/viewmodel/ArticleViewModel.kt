@@ -7,6 +7,7 @@ import androidx.paging.cachedIn
 import androidx.paging.filter
 import androidx.paging.map
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.comment.CommentBlocklistController
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.ArticleContent
@@ -21,7 +22,7 @@ import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentOrder
-import com.graveyard.core.model.comment.CommentThread
+import com.graveyard.core.model.comment.withVisibleReplies
 import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.core.model.comment.CommentsMetadata
 import com.graveyard.core.model.author.Author
@@ -528,18 +529,6 @@ class ArticleViewModel internal constructor(
                 }
             }
         }
-    }
-
-    private fun CommentThread.withVisibleReplies(): CommentThread {
-        val visibleReplies = replies.filter { it.isVisible }
-        val hiddenReplyCount = replies.size - visibleReplies.size
-        if (hiddenReplyCount == 0) return this
-        return copy(
-            mainComment = mainComment.copy(
-                replyNum = (mainComment.replyNum - hiddenReplyCount).coerceAtLeast(0),
-            ),
-            replies = visibleReplies,
-        )
     }
 
     fun selectCommentOrder(order: CommentOrder) {

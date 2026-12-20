@@ -14,7 +14,7 @@ internal val readOnlyCommentActions = CommentItemActions(
 @Composable
 internal fun CommunityCommentItem(
     thread: CommentThread,
-    blockedUserIds: Set<Long>,
+    blocklist: CommunityCommentBlocklist,
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: ((Long) -> Unit)?,
     showDivider: Boolean = true,
@@ -23,7 +23,9 @@ internal fun CommunityCommentItem(
         thread = thread.toCommentThreadUi(),
         showDivider = showDivider,
         onImageClick = onImageClick,
-        blockedUserIds = blockedUserIds,
+        blockedUserIds = blocklist.blockedUserIds,
+        pendingUnblockUserIds = blocklist.pendingUserIds,
+        onUnblockUser = blocklist.onUnblock,
         actions = readOnlyCommentActions.copy(onViewReplies = onViewReplies),
     )
 }

@@ -21,6 +21,7 @@ import com.graveyard.yingdilite.navigation.openImages
 @Composable
 internal fun CommunityAppNavEntry(
     key: NavKey,
+    ownerTabKey: NavKey,
     categories: List<TagInfo>,
     selectedTagId: Int,
     onSelectTag: (Int) -> Unit,
@@ -96,6 +97,8 @@ internal fun CommunityAppNavEntry(
         is CommunityPostRepliesRoute -> {
             fun active() = interactive && canInteractNow() && navigator.state.currentKey == key
             CommunityPostRepliesRouteScreen(
+                postId = key.post.postId,
+                parentOwner = navigator.state.rememberEntryViewModelStoreOwner(ownerTabKey, key.post.contentKey()),
                 commentId = key.commentId,
                 interactive = interactive,
                 onBack = { if (active()) navigator.goBack() },

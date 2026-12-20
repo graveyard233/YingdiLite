@@ -10,6 +10,7 @@ import com.graveyard.core.designsystem.component.comment.CommentsAppendLoading
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.core.model.comment.CommentThread
 import com.graveyard.core.model.comment.CommentsMetadata
+import com.graveyard.core.model.comment.withVisibleReplies
 import com.graveyard.feature.community.ui.component.communityErrorMessage
 
 /** 两个入口共享分区结果。快照读取留在列表内部，追加分页不触发整个 Route 重组。 */
@@ -19,7 +20,10 @@ internal class CommunityCommentSections(
     metadata: CommentsMetadata?,
 ) {
     val hot = if (order == CommentOrder.Hot) {
-        metadata?.hotComments.orEmpty().filter { it.mainComment.isVisible }.distinctBy { it.mainComment.id }
+        metadata?.hotComments.orEmpty()
+            .filter { it.mainComment.isVisible }
+            .distinctBy { it.mainComment.id }
+            .map { it.withVisibleReplies() }
     } else emptyList()
     val hotIds: Set<Long> = hot.mapTo(mutableSetOf()) { it.mainComment.id }
     val hasNormal by derivedStateOf {
@@ -51,7 +55,7 @@ internal fun LazyListScope.normalCommentItems(
     sections: CommunityCommentSections,
     keyPrefix: String,
     prefetch: Boolean,
-    blockedUserIds: Set<Long>,
+    blocklist: CommunityCommentBlocklist,
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: ((Long) -> Unit)?,
 ) {
@@ -69,7 +73,7 @@ internal fun LazyListScope.normalCommentItems(
         if (prefetch && comments.itemSnapshotList === snapshot) comments[index]
         val thread = snapshot[index] ?: return@items
         if (thread.mainComment.id !in sections.hotIds) {
-            CommunityCommentItem(thread, blockedUserIds, onImageClick, onViewReplies)
+            CommunityCommentItem(thread, blocklist, onImageClick, onViewReplies)
         }
     }
 }

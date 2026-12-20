@@ -63,9 +63,11 @@ internal fun isCommunityRepliesPaneChange(initial: Scene<NavKey>, target: Scene<
         CommunityLayoutMode.ReadingDual, CommunityLayoutMode.ReadingTriple -> true
         else -> false
     }
-    if (!initial.isWide() || !target.isWide()) return false
     val from = initial.entries.lastOrNull()?.metadata?.get(APP_ROUTE_KEY)
     val to = target.entries.lastOrNull()?.metadata?.get(APP_ROUTE_KEY)
+    // 同一回复页在单栏与并排之间切换时，场景标识会改变，但无需整页滑动。
+    if (from is CommunityPostRepliesRoute && from == to) return true
+    if (!initial.isWide() || !target.isWide()) return false
     return (from is CommunityPostRepliesRoute && from.post == to) ||
         (to is CommunityPostRepliesRoute && to.post == from)
 }
@@ -121,7 +123,10 @@ private data class CommunityScene(
     override val previousEntries: List<NavEntry<NavKey>>,
 ) : Scene<NavKey> {
     private val selectedPost = postEntry?.metadata?.get(APP_ROUTE_KEY) as? CommunityPostRoute
-    override val key: Any = repliesEntry?.contentKey ?: when {
+
+    // 并排时让正文留在原来的 Scene，避免切换右栏时重新挂载 WebView。
+    override val key: Any = when {
+        repliesEntry != null && layout.comments == null -> repliesEntry.contentKey
         selectedPost == null -> "community-feed"
         listEntry == null -> "hosted-community-post" to selectedPost.instanceId.ifBlank { selectedPost.postId.toString() }
         else -> selectedPost.instanceId.ifBlank { COMMUNITY_READING_WORKSPACE_KEY }

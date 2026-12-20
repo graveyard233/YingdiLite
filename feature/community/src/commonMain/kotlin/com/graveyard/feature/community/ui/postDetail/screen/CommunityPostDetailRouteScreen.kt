@@ -6,20 +6,20 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.paging.compose.collectAsLazyPagingItems
-import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
-import com.graveyard.core.model.community.CommunityPostDetail
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
 import com.graveyard.feature.community.ui.postDetail.component.nativePostSections
+import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentBlocklist
+import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostContentViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.parameter.parametersOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_open_failed
 
@@ -39,17 +39,21 @@ fun CommunityPostDetailRouteScreen(
     onCommunityPostOpen: (id: String, title: String) -> Unit = { _, _ -> },
     onScanningCardOpen: (ArticleScanningCardOpen) -> Unit = {},
 ) {
-    val viewModel = koinViewModel<CommunityPostDetailViewModel> { parametersOf(postId) }
-    val result = viewModel.result.collectAsState().value
+    val content = koinViewModel<CommunityPostContentViewModel> { parametersOf(postId) }
+    val viewModel = koinViewModel<CommunityPostDetailViewModel> { parametersOf(postId, content.state) }
+    val state by content.state.collectAsState()
+    val commentsAvailable = state.commentsAvailable
     val session = viewModel.comments.collectAsState().value
-    val blocklist by viewModel.blocklist.collectAsState()
     val presentation = LocalCommunityPresentation.current.copy(interactive = interactive)
     val snackbar = remember { SnackbarHostState() }
+    val blocklist = rememberCommunityCommentBlocklist(
+        viewModel.blocklist, interactive && commentsAvailable && !presentation.repliesVisible, snackbar,
+    )
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
     val openFailed = stringResource(Res.string.community_open_failed)
     // 换排序时同时切换分页和元数据，避免新列表短暂使用上一份热评。追加快照只在列表内读取。
-    val sections = session.feed?.let { feed ->
+    val sections = session.feed?.takeIf { commentsAvailable }?.let { feed ->
         key(feed) {
             val comments = feed.comments.collectAsLazyPagingItems()
             val metadata = feed.state.collectAsState().value.metadata
@@ -63,7 +67,7 @@ fun CommunityPostDetailRouteScreen(
     val wideBodyList = rememberLazyListState()
     val bodyList = if (presentation.panesSideBySide) wideBodyList else inlineBodyList
     val commentsList = rememberLazyListState()
-    val post = (result as? DataResult.Success<CommunityPostDetail>)?.data
+    val post = state.post
     val nativeSections = remember(post) {
         if (post != null && post.html == null) post.nativePostSections() else emptyList()
     }
@@ -102,6 +106,7 @@ fun CommunityPostDetailRouteScreen(
         postId = postId,
         presentation = presentation,
         bodyAtTop = bodyAtTop,
+        commentsAvailable = commentsAvailable,
         canJumpToBodyComments = post != null && (post.html == null || htmlRendered),
         commentsList = commentsList,
         commentOrder = session.order,
@@ -136,19 +141,19 @@ fun CommunityPostDetailRouteScreen(
                 postId = postId,
                 title = title,
                 rawType = rawType,
-                result = result,
+                result = state.result,
                 list = bodyList,
                 nativeSections = nativeSections,
                 commentOrder = session.order,
                 commentSections = sections,
-                blocklist = blocklist,
+                blocklist = blocklist.forPane(visible),
                 includeInlineComments = !presentation.panesSideBySide,
                 presentation = presentation,
                 snackbarHostState = snackbar,
                 webContentController = webContentController,
                 onOpenOriginal = ::openOriginal,
                 onBack = onBack,
-                retry = viewModel::loadDetail,
+                retry = content::retry,
                 onImageClick = onImageClick,
                 onViewReplies = onViewReplies,
                 onDeckClick = onDeckClick,
@@ -160,7 +165,6 @@ fun CommunityPostDetailRouteScreen(
                 contentVisible = visible && interactive,
                 onContentRendered = { htmlRendered = true },
                 onWebScrollPositionChanged = { webAtTop = it <= 0.5 },
-                onRetryBlocklist = { viewModel.retryBlocklist() },
                 onCommentOrder = changeOrder,
                 onOpenComments = openComments,
                 webContentHost = webContentHost,
@@ -168,12 +172,11 @@ fun CommunityPostDetailRouteScreen(
         },
         comments = { visible, commentsFocus, toolbarCollapsedFraction, backToBody, viewReplies ->
             CommunityPostCommentsPage(
-                session.order, sections, commentsList, blocklist, presentation,
+                session.order, sections, commentsList, blocklist.forPane(visible), presentation,
                 contentVisible = visible,
                 commentsFocus = commentsFocus,
                 toolbarCollapsedFraction = toolbarCollapsedFraction,
                 onBack = backToBody,
-                onRetryBlocklist = { viewModel.retryBlocklist() },
                 onOrder = changeOrder,
                 onImageClick = onImageClick,
                 onViewReplies = viewReplies,

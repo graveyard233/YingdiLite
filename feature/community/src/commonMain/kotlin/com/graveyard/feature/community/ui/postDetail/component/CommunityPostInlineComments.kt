@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
-import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.component.comment.CommentBlocklistGate
 import com.graveyard.core.designsystem.component.comment.CommentsEmptyState
 import com.graveyard.core.designsystem.component.comment.CommentsInitialError
@@ -35,9 +34,8 @@ internal fun LazyListScope.communityPostInlineCommentItems(
     order: CommentOrder,
     sections: CommunityCommentSections?,
     replyCount: Int,
-    blocklist: LocalBlocklistState,
+    blocklist: CommunityCommentBlocklist,
     controlsEnabled: Boolean,
-    onRetryBlocklist: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: ((Long) -> Unit)?,
     onOrder: (CommentOrder) -> Unit,
@@ -46,16 +44,16 @@ internal fun LazyListScope.communityPostInlineCommentItems(
     item(key = "inline-comments-header", contentType = "inline-comments-header") {
         InlineCommentsHeader(order, replyCount, controlsEnabled, onOrder, onOpenAll)
     }
-    if (!blocklist.isLoaded || blocklist.error != null) {
+    if (!blocklist.state.isLoaded || blocklist.state.error != null) {
         item(key = "inline-comments-blocklist", contentType = "inline-comments-state") {
             CommentBlocklistGate(
-                loaded = blocklist.isLoaded,
-                failed = blocklist.error != null,
-                onRetry = onRetryBlocklist,
+                loaded = blocklist.state.isLoaded,
+                failed = blocklist.state.error != null,
+                onRetry = blocklist.onRetry,
                 modifier = Modifier.fillMaxWidth(),
             ) {}
         }
-        if (!blocklist.isLoaded) return
+        if (!blocklist.state.isLoaded) return
     }
     if (sections == null) {
         item(key = "inline-comments-loading", contentType = "inline-comments-state") {
@@ -64,7 +62,6 @@ internal fun LazyListScope.communityPostInlineCommentItems(
         return
     }
 
-    val blockedUserIds = blocklist.snapshot?.blockedUserIds.orEmpty()
     val comments = sections.comments
     val hot = sections.hot
     val hasNormal = sections.hasNormal
@@ -100,7 +97,7 @@ internal fun LazyListScope.communityPostInlineCommentItems(
         }
         items(hot, key = { "inline-hot-${it.mainComment.id}" }, contentType = { "inline-comment" }) { thread ->
             CommunityCommentItem(
-                thread, blockedUserIds, onImageClick, onViewReplies,
+                thread, blocklist, onImageClick, onViewReplies,
                 showDivider = !hasNormal || thread.mainComment.id != hot.last().mainComment.id,
             )
         }
@@ -114,7 +111,7 @@ internal fun LazyListScope.communityPostInlineCommentItems(
             )
         }
     }
-    normalCommentItems(sections, "inline-", controlsEnabled, blockedUserIds, onImageClick, onViewReplies)
+    normalCommentItems(sections, "inline-", controlsEnabled, blocklist, onImageClick, onViewReplies)
     commentAppendItems(sections, "inline-")
 }
 

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.repository.AuthRepository
+import com.graveyard.core.data.comment.CommentBlocklistController
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataResult

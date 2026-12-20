@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -22,6 +22,7 @@ import androidx.compose.material3.BottomAppBarState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -44,6 +45,10 @@ import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBott
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostToolsMenu
 import com.graveyard.feature.community.ui.postDetail.component.rememberPostToolsTransition
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import yingdilite.feature.community.generated.resources.Res
+import yingdilite.feature.community.generated.resources.community_comments_unavailable
+import kotlin.math.roundToInt
 
 private const val BODY = 0
 private const val COMMENTS = 1
@@ -56,6 +61,7 @@ internal fun CommunityPostPaneHost(
     postId: Long,
     presentation: CommunityPresentation,
     bodyAtTop: Boolean,
+    commentsAvailable: Boolean,
     canJumpToBodyComments: Boolean,
     commentsList: LazyListState,
     commentOrder: CommentOrder,
@@ -141,15 +147,16 @@ internal fun CommunityPostPaneHost(
     } else null
     val toolsTransition = rememberPostToolsTransition(toolsExpanded, toolsBackProgress)
     // 单栏详情就绪后由 Route 启动分页。提前进入评论页或宽屏并排时由 Host 补充触发。
-    LaunchedEffect(wide, focus, presentation.interactive, presentation.repliesVisible) {
-        if (presentation.interactive && !presentation.repliesVisible && (wide || focus == COMMENTS)) {
+    LaunchedEffect(wide, focus, presentation.interactive, presentation.repliesVisible, commentsAvailable) {
+        if (commentsAvailable && presentation.interactive && !presentation.repliesVisible && (wide || focus == COMMENTS)) {
             onLoadComments()
         }
     }
-    LaunchedEffect(wide) {
+    LaunchedEffect(wide, commentsAvailable) {
         predicting = false
+        if (!commentsAvailable) focus = BODY
         pager.requestScrollToPage(focus)
-        if (wide) return@LaunchedEffect
+        if (!commentsAvailable || wide) return@LaunchedEffect
         launch {
             snapshotFlow { pager.settledPage }.collect { if (!predicting) focus = it }
         }
@@ -166,9 +173,9 @@ internal fun CommunityPostPaneHost(
             else pager.requestScrollToPage(BODY, 1f - progress)
         }
     }
-    val returnToBody = !wide && (predicting || focus == COMMENTS || pager.targetPage == COMMENTS)
+    val returnToBody = commentsAvailable && !wide && (predicting || focus == COMMENTS || pager.targetPage == COMMENTS)
     fun settle(page: Int) {
-        if (!presentation.interactive || wide) return
+        if (!presentation.interactive || wide || !commentsAvailable) return
         scope.launch {
             try {
                 pager.animateScrollToPage(page)
@@ -190,7 +197,10 @@ internal fun CommunityPostPaneHost(
         }
     }
     val commentsPage: @Composable () -> Unit = {
-        state.SaveableStateProvider(COMMENTS) {
+        if (!commentsAvailable) {
+            // 保留分栏边界，避免正文跨越折叠铰链。
+            CommentsUnavailable()
+        } else state.SaveableStateProvider(COMMENTS) {
             // 返回途中 currentPage 会先变为正文，此时两个列表不能同时向同一份分页提交索引。
             val visible = wide || (pager.currentPage == COMMENTS && pager.settledPage == COMMENTS)
             comments(visible, commentsFocus, toolbarCollapsedFraction, { settle(BODY) }) { commentId ->
@@ -208,7 +218,7 @@ internal fun CommunityPostPaneHost(
                 state = pager,
                 modifier = panesModifier,
                 beyondViewportPageCount = 1,
-                userScrollEnabled = presentation.interactive && !toolsExpanded && !predicting,
+                userScrollEnabled = commentsAvailable && presentation.interactive && !toolsExpanded && !predicting,
             ) { page ->
                 val scrollModifier = if (toolbarCanFollowScroll && page == focus) {
                     Modifier.nestedScroll(toolbarBehavior.nestedScrollConnection)
@@ -227,9 +237,9 @@ internal fun CommunityPostPaneHost(
                     if (!presentation.repliesVisible) Box(Modifier.fillMaxSize()) { commentsPage() }
                 },
             ) { measurables, constraints ->
-                val detailWidth = if (measurables.size == 1) constraints.maxWidth
-                else (presentation.detailWidth * density).toInt().coerceIn(0, constraints.maxWidth)
-                val commentsX = (presentation.commentsStart * density).toInt().coerceIn(detailWidth, constraints.maxWidth)
+                // 与外层 AdaptivePaneLayout 使用相同的像素取整，打开回复时保持正文宽度。
+                val detailWidth = (presentation.detailWidth * density).roundToInt().coerceIn(0, constraints.maxWidth)
+                val commentsX = (presentation.commentsStart * density).roundToInt().coerceIn(detailWidth, constraints.maxWidth)
                 val detail = measurables[0].measure(Constraints.fixed(detailWidth, constraints.maxHeight))
                 val comments = measurables.getOrNull(1)?.measure(
                     Constraints.fixed(constraints.maxWidth - commentsX, constraints.maxHeight),
@@ -269,7 +279,8 @@ internal fun CommunityPostPaneHost(
             // 评论入口按当前窗格定位，正文回顶沿用原有回调。
             onReturnToTop = onBodyReturnToTop,
             commentsActionIsInline = commentsActionIsInline,
-            commentsActionEnabled = !presentation.repliesVisible && (!commentsActionIsInline || canJumpToBodyComments),
+            commentsActionEnabled = commentsAvailable && !presentation.repliesVisible &&
+                (!commentsActionIsInline || canJumpToBodyComments),
             onJumpToComments = {
                 if (commentsActionIsInline) {
                     onJumpToBodyComments()
@@ -312,5 +323,12 @@ internal fun CommunityPostPaneHost(
                 modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
             )
         }
+    }
+}
+
+@Composable
+internal fun CommentsUnavailable(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(stringResource(Res.string.community_comments_unavailable))
     }
 }

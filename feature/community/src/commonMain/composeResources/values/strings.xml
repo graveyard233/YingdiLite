@@ -87,6 +87,13 @@
     <string name="community_counts">%1$d likes · %2$d comments</string>
     <string name="community_play">Open video</string>
     <string name="community_open_failed">Unable to open this link</string>
+    <string name="community_unblock_failed">Could not save the local blocklist. Please retry.</string>
+    <string name="community_user_unblocked">User unblocked locally</string>
+    <string name="community_post_unavailable">Post unavailable</string>
+    <string name="community_post_hidden">This post is currently hidden.</string>
+    <string name="community_post_access_denied">You cannot access this post right now.</string>
+    <string name="community_post_not_found">This post could not be found or is temporarily unavailable.</string>
+    <string name="community_comments_unavailable">Comments on this post are currently unavailable.</string>
     <string name="community_detail_error">Unable to load this post</string>
     <string name="community_no_votes">No votes yet</string>
     <string name="community_use_original">Open the original post to view this content</string>

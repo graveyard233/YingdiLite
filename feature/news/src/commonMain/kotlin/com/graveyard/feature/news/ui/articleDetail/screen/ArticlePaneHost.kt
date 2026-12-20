@@ -53,6 +53,7 @@ import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_reply_editor_article
 import yingdilite.feature.news.generated.resources.article_reply_editor_placeholder
+import kotlin.math.roundToInt
 
 private const val DETAIL_PAGE = 0
 private const val COMMENTS_PAGE = 1
@@ -337,8 +338,9 @@ internal fun ArticlePaneHost(
                 Box { if (!presentation.repliesVisible) commentActionsContent() }
             },
         ) { measurables, constraints ->
-            val detailWidth = (presentation.detailWidth * density).toInt().coerceIn(0, constraints.maxWidth)
-            val commentsX = (presentation.commentsStart * density).toInt().coerceIn(detailWidth, constraints.maxWidth)
+            // 与外层 AdaptivePaneLayout 使用相同的像素取整，打开回复时保持正文宽度。
+            val detailWidth = (presentation.detailWidth * density).roundToInt().coerceIn(0, constraints.maxWidth)
+            val commentsX = (presentation.commentsStart * density).roundToInt().coerceIn(detailWidth, constraints.maxWidth)
             val detail = measurables[0].measure(Constraints.fixed(detailWidth, constraints.maxHeight))
             val comments = measurables.getOrNull(1)?.measure(Constraints.fixed(constraints.maxWidth - commentsX, constraints.maxHeight))
             val editor = measurables.getOrNull(2)?.measure(Constraints.fixed(constraints.maxWidth - commentsX, constraints.maxHeight))

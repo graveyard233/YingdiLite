@@ -32,6 +32,7 @@ import com.graveyard.core.model.comment.CommentReplyOrder
 import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.feature.community.ui.component.CommunityErrorState
 import com.graveyard.feature.community.ui.component.communityErrorMessage
+import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentBlocklist
 import com.graveyard.feature.community.ui.postDetail.component.readOnlyCommentActions
 import com.graveyard.feature.community.ui.postDetail.component.toCommentUi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,15 +47,15 @@ internal fun CommunityPostRepliesPage(
     replies: LazyPagingItems<Comment>,
     order: CommentReplyOrder,
     list: LazyListState,
-    blocklist: LocalBlocklistState,
+    blocklist: CommunityCommentBlocklist,
     interactive: Boolean,
+    snackbarHost: @Composable () -> Unit,
     onBack: () -> Unit,
-    onRetryBlocklist: () -> Unit,
     onToggleOrder: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
 ) {
     val root = metadata?.mainComment
-    val blocked = blocklist.snapshot?.blockedUserIds.orEmpty()
+    val blocked = blocklist.blockedUserIds
     val snapshot = replies.itemSnapshotList
     val refresh = replies.loadState.refresh
     val append = replies.loadState.append
@@ -63,12 +64,13 @@ internal fun CommunityPostRepliesPage(
         listState = list,
         replyCount = root?.replyNum,
         onBack = onBack,
-        showReplyBar = root != null && blocklist.isLoaded && root.author.id !in blocked,
+        snackbarHost = snackbarHost,
+        showReplyBar = root != null && blocklist.state.isLoaded && root.author.id !in blocked,
     ) { contentModifier ->
         CommentBlocklistGate(
-            loaded = blocklist.isLoaded,
-            failed = blocklist.error != null,
-            onRetry = onRetryBlocklist,
+            loaded = blocklist.state.isLoaded,
+            failed = blocklist.state.error != null,
+            onRetry = blocklist.onRetry,
             modifier = contentModifier,
         ) {
             if (root != null && refresh is LoadState.Error) {
@@ -91,6 +93,8 @@ internal fun CommunityPostRepliesPage(
                                 onImageClick = onImageClick,
                                 actions = readOnlyCommentActions,
                                 blockedUserIds = blocked,
+                                pendingUnblockUserIds = blocklist.pendingUserIds,
+                                onUnblockUser = blocklist.onUnblock,
                             )
                         }
                         item(key = "reply-heading", contentType = "heading") {
@@ -129,6 +133,8 @@ internal fun CommunityPostRepliesPage(
                                 onImageClick = onImageClick,
                                 actions = readOnlyCommentActions,
                                 blockedUserIds = blocked,
+                                pendingUnblockUserIds = blocklist.pendingUserIds,
+                                onUnblockUser = blocklist.onUnblock,
                             )
                         }
                         // 整页不可见时仍可能有下一页，只有游标耗尽才显示空态。
@@ -178,9 +184,9 @@ private fun CommunityPostRepliesPreview() {
             replies = replies.collectAsLazyPagingItems(),
             order = CommentReplyOrder.Descending,
             list = rememberLazyListState(),
-            blocklist = LocalBlocklistState(LocalBlocklistSnapshot(emptyList())),
+            blocklist = CommunityCommentBlocklist(LocalBlocklistState(LocalBlocklistSnapshot(emptyList())), onRetry = {}),
             interactive = true,
-            onBack = {}, onRetryBlocklist = {}, onToggleOrder = {}, onImageClick = { _, _ -> },
+            snackbarHost = {}, onBack = {}, onToggleOrder = {}, onImageClick = { _, _ -> },
         )
     }
 }

@@ -27,6 +27,8 @@ private const val NEWS_LAYOUT_MODE_KEY = "com.graveyard.yingdilite.news.layoutMo
 internal fun isRepliesPaneChange(initial: Scene<NavKey>, target: Scene<NavKey>): Boolean {
     val from = initial.entries.lastOrNull()?.metadata?.get(APP_ROUTE_KEY)
     val to = target.entries.lastOrNull()?.metadata?.get(APP_ROUTE_KEY)
+    // 同一回复页在单栏与并排之间切换时，场景标识会改变，但无需整页滑动。
+    if (from is ArticleRepliesRoute && from == to) return true
     val sameArticle = (from is ArticleRepliesRoute && from.article == to) ||
         (to is ArticleRepliesRoute && to.article == from)
     return sameArticle && (initial.metadata[NEWS_LAYOUT_MODE_KEY] as? NewsLayoutMode) in sideBySideModes &&
@@ -106,9 +108,10 @@ internal data class NewsScene(
     private val selected = articleEntry?.metadata?.get(APP_ROUTE_KEY) as? ArticleRoute
 
     // 列表选文复用阅读场景，文章内链接则使用独立实例触发导航过渡。
-    // 场景标识不依赖布局模式，窗口缩放时仍能沿用原有身份。
-    override val key: Any = repliesEntry?.contentKey ?: when (layout.mode) {
-        NewsLayoutMode.Feed -> "news-feed"
+    // 并排时让正文留在原来的 Scene，只有单栏回复需要独立的场景标识。
+    override val key: Any = when {
+        repliesEntry != null && layout.comments == null -> repliesEntry.contentKey
+        layout.mode == NewsLayoutMode.Feed -> "news-feed"
         else -> selected?.instanceId?.takeIf { it.isNotBlank() }
             ?.let { NEWS_READING_WORKSPACE_KEY to it }
             ?: NEWS_READING_WORKSPACE_KEY
@@ -161,9 +164,10 @@ internal data class ArticleReadingScene(
     private val selected = articleEntry.metadata[APP_ROUTE_KEY] as ArticleRoute
     private val articleBounds = if (repliesEntry != null) layout.detail else layout.article
 
-    override val key: Any = repliesEntry?.contentKey
-        ?: (selected.instanceId.ifBlank { selected.articleId })
-            .let { "hosted-article-reading" to it }
+    override val key: Any = when {
+        repliesEntry != null && layout.comments == null -> repliesEntry.contentKey
+        else -> "hosted-article-reading" to selected.instanceId.ifBlank { selected.articleId }
+    }
     override val entries = buildList {
         if (articleBounds != null && (repliesEntry == null || layout.comments != null)) add(articleEntry)
         repliesEntry?.let(::add)

@@ -87,6 +87,13 @@
     <string name="community_counts">%1$d 赞 · %2$d 评论</string>
     <string name="community_play">打开视频</string>
     <string name="community_open_failed">无法打开此链接</string>
+    <string name="community_unblock_failed">本地黑名单保存失败，请重试。</string>
+    <string name="community_user_unblocked">已解除本地屏蔽</string>
+    <string name="community_post_unavailable">帖子暂时不可用</string>
+    <string name="community_post_hidden">该帖子暂时不可见</string>
+    <string name="community_post_access_denied">当前无法访问该帖子</string>
+    <string name="community_post_not_found">帖子不存在或暂时无法访问</string>
+    <string name="community_comments_unavailable">该帖子的评论暂时不可用</string>
     <string name="community_detail_error">帖子加载失败</string>
     <string name="community_no_votes">暂无投票</string>
     <string name="community_use_original">暂时无法显示正文，请查看原文</string>

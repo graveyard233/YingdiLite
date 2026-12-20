@@ -5,13 +5,13 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import com.graveyard.core.data.mapper.toCommunityTopPost
 import com.graveyard.core.data.network.YingdiData
+import com.graveyard.core.data.network.networkData.CommunityPostHiddenException
 import com.graveyard.core.data.paging.CommunityPostPagingSource
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.data.result.toDataException
 import com.graveyard.core.model.community.CommunityPost
-import com.graveyard.core.model.community.CommunityPostDetail
 import com.graveyard.core.model.community.CommunityPostOrder
 import com.graveyard.core.model.community.CommunityTopPost
 import kotlinx.coroutines.CancellationException
@@ -70,13 +70,22 @@ internal class DefaultCommunityRepository(
         ).flow
     }
 
-    override suspend fun getPostDetail(postId: Long): DataResult<CommunityPostDetail> = try {
+    override suspend fun getPostDetail(postId: Long): CommunityPostResult = try {
         if (postId <= 0L) throw DataException(DataError.Parsing)
-        DataResult.Success(remoteDataSource.getCommunityPostDetail(postId))
+        CommunityPostResult.Content(remoteDataSource.getCommunityPostDetail(postId))
     } catch (exception: CancellationException) {
         throw exception
+    } catch (_: CommunityPostHiddenException) {
+        currentCoroutineContext().ensureActive()
+        CommunityPostResult.Unavailable.Hidden
     } catch (exception: Exception) {
         currentCoroutineContext().ensureActive()
-        DataResult.Failure(exception.toDataException().error)
+        exception.toDataException().error.toCommunityPostResult()
     }
+}
+
+internal fun DataError.toCommunityPostResult(): CommunityPostResult = when ((this as? DataError.Http)?.statusCode) {
+    403 -> CommunityPostResult.Unavailable.AccessDenied
+    404, 410 -> CommunityPostResult.Unavailable.NotFound
+    else -> CommunityPostResult.Failure(this)
 }

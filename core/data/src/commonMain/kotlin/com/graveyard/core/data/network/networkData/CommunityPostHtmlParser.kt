@@ -18,13 +18,15 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
+/** 只有请求 ID 与页面一致时才报告不可见，不能继续从 DOM 读取正文。 */
+internal class CommunityPostHiddenException : Exception()
+
 /** DOM 提供展示内容，Nuxt 补齐精确时间、作者资料、未渲染的图片和结构化数据。 */
 internal fun parseCommunityPostPage(document: Document, postId: Long, json: Json): CommunityPostDetail {
     val dom = CommunityPostDom(document)
+    if (postId <= 0 || (dom.id != null && dom.id != postId)) throw DataException(DataError.Parsing)
     val nuxt = readCommunityNuxt(document, postId, json)
-    if (postId <= 0 || (dom.id != null && dom.id != postId) || (nuxt == null && dom.id == null)) {
-        throw DataException(DataError.Parsing)
-    }
+    if (nuxt == null && dom.id == null) throw DataException(DataError.Parsing)
 
     val fields = nuxt?.second.orEmpty()
     fun field(name: String) = fields[name].orEmpty().trim()
@@ -77,8 +79,12 @@ private fun readCommunityNuxt(document: Document, postId: Long, json: Json): Pai
             null
         }
         if (page == null) continue
-        if (page.second["visible"] == "0") throw DataException(DataError.Parsing)
-        val id = page.second["id"]?.toLongOrNull() ?: continue
+        val id = page.second["id"]?.toLongOrNull()
+        if (page.second["visible"] == "0") {
+            if (id != postId) throw DataException(DataError.Parsing)
+            throw CommunityPostHiddenException()
+        }
+        if (id == null) continue
         if (id != postId) throw DataException(DataError.Parsing)
         return page
     }
