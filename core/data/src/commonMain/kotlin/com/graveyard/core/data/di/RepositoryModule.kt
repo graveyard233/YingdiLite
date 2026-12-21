@@ -11,6 +11,7 @@ import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.DefaultAuthRepository
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.repository.NewsRepository
+import com.graveyard.core.data.repository.PostInteractionWriter
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
@@ -25,6 +26,7 @@ val repositoryModule = module {
             scope = get(named("authScope")),
         )
     }
+    singleOf(::PostInteractionWriter)
     singleOf(::DefaultNewsRepository).bind(NewsRepository::class)
     singleOf(::DefaultCommentRepository).bind(CommentRepository::class)
     singleOf(::DefaultCardRepository).bind(CardRepository::class)

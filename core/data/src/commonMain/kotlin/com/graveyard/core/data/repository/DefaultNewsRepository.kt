@@ -13,6 +13,7 @@ import com.graveyard.core.data.result.toDataException
 import com.graveyard.core.model.news.NewsArticle
 import com.graveyard.core.model.news.NewsBanner
 import com.graveyard.core.model.news.TagInfo
+import com.graveyard.core.model.post.PostVote
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -22,6 +23,7 @@ import kotlinx.coroutines.withContext
 
 internal class DefaultNewsRepository(
     private val remoteDataSource: YingdiData,
+    private val postInteractionWriter: PostInteractionWriter,
 ) : NewsRepository {
     override suspend fun getBanners(tagId: Int): DataResult<List<NewsBanner>> {
         return try {
@@ -100,28 +102,9 @@ internal class DefaultNewsRepository(
         }
     }
 
-    override suspend fun setArticleVote(postId: Long, vote: ArticleVote, userId: Long): DataResult<Unit> = interaction {
-        require(postId > 0) { "postId must be positive" }
-        remoteDataSource.setArticleVote(postId, when (vote) {
-            ArticleVote.None -> 0
-            ArticleVote.Like -> 1
-            ArticleVote.Hate -> 2
-        }, expectedUserId = userId)
-    }
+    override suspend fun setPostVote(postId: Long, vote: PostVote, userId: Long): DataResult<Unit> =
+        postInteractionWriter.setVote(postId, vote, userId)
 
-    override suspend fun toggleArticleCollect(postId: Long, userId: Long): DataResult<Unit> = interaction {
-        require(postId > 0) { "postId must be positive" }
-        remoteDataSource.toggleArticleCollect(postId, expectedUserId = userId)
-    }
-
-    private suspend fun <T> interaction(block: suspend () -> T): DataResult<T> = try {
-        val result = block()
-        currentCoroutineContext().ensureActive()
-        DataResult.Success(result)
-    } catch (exception: CancellationException) {
-        throw exception
-    } catch (exception: Exception) {
-        currentCoroutineContext().ensureActive()
-        DataResult.Failure(exception.toDataException().error)
-    }
+    override suspend fun togglePostCollection(postId: Long, userId: Long): DataResult<Unit> =
+        postInteractionWriter.toggleCollection(postId, userId)
 }

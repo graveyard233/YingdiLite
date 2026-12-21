@@ -17,7 +17,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
-import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
@@ -61,7 +61,7 @@ internal fun ArticleCommentsPage(
     listState: LazyListState,
     likeNum: String,
     onBack: () -> Unit,
-    vote: ArticleVote = ArticleVote.None,
+    vote: PostVote = PostVote.None,
     showBack: Boolean = true,
     interactionEnabled: Boolean = true,
     isVoteCoolingDown: Boolean = false,

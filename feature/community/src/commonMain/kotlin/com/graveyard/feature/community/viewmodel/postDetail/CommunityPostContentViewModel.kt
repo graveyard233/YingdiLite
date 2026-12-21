@@ -3,7 +3,7 @@ package com.graveyard.feature.community.viewmodel.postDetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.graveyard.core.data.repository.CommunityPostResult
-import com.graveyard.core.data.repository.CommunityRepository
+import com.graveyard.feature.community.navigation.CommunityPostAuthAction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -16,16 +16,24 @@ internal data class PostContentState(
     val post get() = (result as? CommunityPostResult.Content)?.post
 }
 
+internal data class CommunityPostFeedback(
+    val userId: Long,
+    val message: CommunityPostInteractionFeedback,
+)
+
 /**
  * 正文和楼中楼都从父帖条目获取同一份请求结果。单栏恢复时回复页可能先组合，
  * 这里不依赖 SavedStateHandle，阅读位置和排序仍由各自的页面保存。
  */
 internal class CommunityPostContentViewModel(
-    private val posts: CommunityRepository,
+    private val interactions: CommunityPostInteractions,
     private val postId: Long,
 ) : ViewModel() {
     private val content = MutableStateFlow(PostContentState())
     val state = content.asStateFlow()
+    val interaction = interactions.observe(postId)
+    private val mutableFeedback = MutableStateFlow<CommunityPostFeedback?>(null)
+    val feedback = mutableFeedback.asStateFlow()
 
     init {
         load()
@@ -35,12 +43,52 @@ internal class CommunityPostContentViewModel(
         if (content.value.result != null) load()
     }
 
+    fun canSubmit(userId: Long) = state.value.post != null && interactions.canSubmit(postId, userId)
+
+    fun isGuest() = interactions.isGuest()
+
+    fun syncInteraction(userId: Long) {
+        if (!canSubmit(userId)) return
+        viewModelScope.launch {
+            interactions.interact(postId, userId)?.let { mutableFeedback.value = CommunityPostFeedback(userId, it) }
+        }
+    }
+
+    fun performInteraction(
+        action: CommunityPostAuthAction,
+        userId: Long,
+        resumedAfterLogin: Boolean = false,
+        canWrite: () -> Boolean,
+    ) {
+        if (action.postId != postId || !canSubmit(userId)) return
+        viewModelScope.launch {
+            interactions.interact(postId, userId, action) {
+                state.value.post != null && canWrite()
+            }?.let { message ->
+                if (!resumedAfterLogin || message !is CommunityPostInteractionFeedback.AlreadyVoted) {
+                    mutableFeedback.value = CommunityPostFeedback(userId, message)
+                }
+            }
+        }
+    }
+
+    fun takeFeedback(feedback: CommunityPostFeedback): CommunityPostInteractionFeedback? {
+        if (!mutableFeedback.compareAndSet(feedback, null)) return null
+        val message = feedback.message
+        val eligible = if (message is CommunityPostInteractionFeedback.LoginRequired) {
+            isGuest()
+        } else {
+            interactions.isCurrentUser(feedback.userId)
+        }
+        return message.takeIf { eligible }
+    }
+
     private fun load() {
         // 重试和网络错误都不能解除之前明确的不可用状态，只有重新取得正文才能恢复评论。
         val previous = content.value
         content.value = previous.copy(result = null)
         viewModelScope.launch {
-            val result = posts.getPostDetail(postId)
+            val result = interactions.loadPost(postId)
             val commentsAvailable = when (result) {
                 is CommunityPostResult.Content -> true
                 is CommunityPostResult.Unavailable -> false

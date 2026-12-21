@@ -13,7 +13,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
-import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.model.comment.Comment
@@ -106,7 +106,7 @@ fun ArticleRouteScreen(
         .collectAsStateWithLifecycle(initialValue = emptyMap())
     val parsedContent = uiState.content
     val interaction = uiState.interaction
-    val viewer = interaction.viewer.takeIf { userId != null && interaction.userId == userId }
+    val viewer = interaction.viewer?.interaction?.takeIf { userId != null && interaction.userId == userId }
     val coroutineScope = rememberCoroutineScope()
     val remoteReplyNum = parsedContent?.replyNum.orEmpty().ifEmpty { replyNum }
     val resolvedReplyNum = mutations.articleCount?.let { count ->
@@ -152,7 +152,7 @@ fun ArticleRouteScreen(
     val alreadyHatedMessage = stringResource(Res.string.article_already_hated)
     fun loginMessage(action: ArticleAuthAction) = when (action) {
         is ArticleAuthAction.OpenCommentEditor -> commentMessage
-        is ArticleAuthAction.SetVote -> if (action.vote == ArticleVote.Hate) hateMessage else likeMessage
+        is ArticleAuthAction.SetVote -> if (action.vote == PostVote.Hate) hateMessage else likeMessage
         is ArticleAuthAction.SetCollected -> collectMessage
         is ArticleAuthAction.SetCommentVote -> if (action.vote == CommentVote.Dislike) hateMessage else likeMessage
     }
@@ -164,12 +164,12 @@ fun ArticleRouteScreen(
             AuthState.Restoring -> Unit
         }
     }
-    fun submitVote(vote: ArticleVote, snackbarHostState: SnackbarHostState) {
+    fun submitVote(vote: PostVote, snackbarHostState: SnackbarHostState) {
         if (!voteEnabled) return
         if (viewer?.vote == vote) {
             coroutineScope.launch {
                 snackbarHostState.showSnackbar(
-                    if (vote == ArticleVote.Like) alreadyLikedMessage else alreadyHatedMessage,
+                    if (vote == PostVote.Like) alreadyLikedMessage else alreadyHatedMessage,
                 )
             }
             return
@@ -256,7 +256,7 @@ fun ArticleRouteScreen(
         },
         replyNum = resolvedReplyNum,
         likeNum = resolvedLikeNum,
-        vote = viewer?.vote ?: ArticleVote.None,
+        vote = viewer?.vote ?: PostVote.None,
         collected = viewer?.collected == true,
         interactionEnabled = actionsEnabled,
         voteEnabled = voteEnabled,
@@ -303,8 +303,8 @@ fun ArticleRouteScreen(
         },
         editor = editor, editorState = editorState, mutations = mutations,
         onOpenEditor = openEditor, editorSnackbarHostState = editorSnackbarHostState,
-        onFireClick = { snackbarHostState -> submitVote(ArticleVote.Like, snackbarHostState) },
-        onHateClick = { snackbarHostState -> submitVote(ArticleVote.Hate, snackbarHostState) },
+        onFireClick = { snackbarHostState -> submitVote(PostVote.Like, snackbarHostState) },
+        onHateClick = { snackbarHostState -> submitVote(PostVote.Hate, snackbarHostState) },
         onFavoriteClick = { articleId.toLongOrNull()?.let { submit(ArticleAuthAction.SetCollected(it, viewer?.collected != true)) } },
     )
     if (cardDialogVisible) cardState?.let { state ->

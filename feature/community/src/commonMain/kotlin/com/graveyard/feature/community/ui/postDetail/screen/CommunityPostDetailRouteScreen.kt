@@ -1,27 +1,45 @@
 package com.graveyard.feature.community.ui.postDetail.screen
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.result.DataError
+import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
+import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.comment.CommentOrder
+import com.graveyard.core.model.post.PostVote
+import com.graveyard.feature.community.navigation.CommunityPostAuthAction
 import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
 import com.graveyard.feature.community.ui.postDetail.component.nativePostSections
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentBlocklist
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostContentViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
+import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostInteractionFeedback
+import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostInteractionState
+import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostVoteCooldownMillis
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_open_failed
+import yingdilite.feature.community.generated.resources.community_post_already_hated
+import yingdilite.feature.community.generated.resources.community_post_already_liked
+import yingdilite.feature.community.generated.resources.community_post_auth_collect
+import yingdilite.feature.community.generated.resources.community_post_auth_hate
+import yingdilite.feature.community.generated.resources.community_post_auth_like
+import yingdilite.feature.community.generated.resources.community_post_interaction_failed
+import yingdilite.feature.community.generated.resources.community_post_interaction_sync_failed
 
 /** 正文和评论在社区模块内组合，共用导航层提供的图片查看入口。 */
 @Composable
@@ -30,6 +48,11 @@ fun CommunityPostDetailRouteScreen(
     title: String,
     rawType: Int,
     interactive: Boolean,
+    authState: AuthState,
+    authResult: AuthResult?,
+    onTakeAuthResult: (AuthResult) -> AuthResult?,
+    onRequireLogin: (AuthContinuation, String) -> Unit,
+    canInteractNow: () -> Boolean,
     onBack: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: (Long) -> Unit,
@@ -68,6 +91,88 @@ fun CommunityPostDetailRouteScreen(
     val bodyList = if (presentation.panesSideBySide) wideBodyList else inlineBodyList
     val commentsList = rememberLazyListState()
     val post = state.post
+    val userId = (authState as? AuthState.Authenticated)?.userId
+    val interaction by content.interaction.collectAsState(initial = CommunityPostInteractionState())
+    val viewer = interaction.viewer?.takeIf { it.userId == userId }?.interaction
+    val actionsEnabled = interactive && post != null && authState != AuthState.Restoring &&
+        !interaction.isBusy && authResult == null
+    val voteEnabled = actionsEnabled && !interaction.isVoteCoolingDown
+    val progress = remember(postId, userId) { Animatable(1f) }
+    LaunchedEffect(progress, interaction.isVoteCoolingDown) {
+        if (interaction.isVoteCoolingDown) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(CommunityPostVoteCooldownMillis))
+        } else {
+            progress.snapTo(1f)
+        }
+    }
+    val loginLike = stringResource(Res.string.community_post_auth_like)
+    val loginHate = stringResource(Res.string.community_post_auth_hate)
+    val loginCollect = stringResource(Res.string.community_post_auth_collect)
+    val alreadyLiked = stringResource(Res.string.community_post_already_liked)
+    val alreadyHated = stringResource(Res.string.community_post_already_hated)
+    val syncFailed = stringResource(Res.string.community_post_interaction_sync_failed)
+    val writeFailed = stringResource(Res.string.community_post_interaction_failed)
+    val currentCanInteract by rememberUpdatedState(canInteractNow)
+    fun requireLogin(action: CommunityPostAuthAction) {
+        if (!currentCanInteract() || !content.isGuest()) return
+        val message = when (action) {
+            is CommunityPostAuthAction.SetVote -> if (action.vote == PostVote.Hate) loginHate else loginLike
+            is CommunityPostAuthAction.SetCollected -> loginCollect
+        }
+        onRequireLogin(action, message)
+    }
+    fun submit(action: CommunityPostAuthAction) {
+        if (!actionsEnabled || !currentCanInteract()) return
+        when (authState) {
+            AuthState.Guest -> requireLogin(action)
+            is AuthState.Authenticated -> content.performInteraction(
+                action, authState.userId,
+                canWrite = { currentCanInteract() },
+            )
+            AuthState.Restoring -> Unit
+        }
+    }
+    LaunchedEffect(userId, interactive, post?.id, authResult) {
+        if (userId != null && interactive && post != null && authResult == null && currentCanInteract()) {
+            content.syncInteraction(userId)
+        }
+    }
+    LaunchedEffect(authResult, userId, interactive, state.result != null, interaction.isBusy) {
+        val result = authResult ?: return@LaunchedEffect
+        if (!interactive || userId == null || result.userId != userId || state.result == null) return@LaunchedEffect
+        val action = result.request.continuation as? CommunityPostAuthAction ?: return@LaunchedEffect
+        if (post != null && !content.canSubmit(userId)) return@LaunchedEffect
+        val claimed = onTakeAuthResult(result) ?: return@LaunchedEffect
+        if (post != null) content.performInteraction(action, claimed.userId, resumedAfterLogin = true) {
+            currentCanInteract()
+        }
+    }
+    val handleFeedback by rememberUpdatedState<(CommunityPostInteractionFeedback) -> Unit>({ feedback ->
+        if (currentCanInteract()) {
+            val message = when (feedback) {
+                is CommunityPostInteractionFeedback.LoginRequired -> {
+                    requireLogin(feedback.action)
+                    null
+                }
+                is CommunityPostInteractionFeedback.AlreadyVoted ->
+                    if (feedback.vote == PostVote.Hate) alreadyHated else alreadyLiked
+                CommunityPostInteractionFeedback.SyncFailed -> syncFailed
+                is CommunityPostInteractionFeedback.WriteFailed ->
+                    (feedback.error as? DataError.Business)?.retMsg?.takeIf { it.isNotBlank() } ?: writeFailed
+            }
+            if (message != null) scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar(message)
+            }
+        }
+    })
+    LaunchedEffect(content, interactive) {
+        if (!interactive) return@LaunchedEffect
+        content.feedback.collect { feedback ->
+            feedback?.let(content::takeFeedback)?.let(handleFeedback)
+        }
+    }
     val nativeSections = remember(post) {
         if (post != null && post.html == null) post.nativePostSections() else emptyList()
     }
@@ -112,8 +217,22 @@ fun CommunityPostDetailRouteScreen(
         commentOrder = session.order,
         onLoadComments = { viewModel.loadComments() },
         onViewReplies = onViewReplies,
-        likeNum = post?.likeNum,
+        likeNum = interaction.likeNum?.takeIf { viewer != null } ?: post?.likeNum,
         snackbarHostState = snackbar,
+        liked = viewer?.vote == PostVote.Like,
+        hated = viewer?.vote == PostVote.Hate,
+        collected = viewer?.collected == true,
+        isVoteCoolingDown = interaction.isVoteCoolingDown,
+        voteCooldownProgress = { progress.value },
+        onFireClick = if (voteEnabled) {
+            { submit(CommunityPostAuthAction.SetVote(postId, PostVote.Like)) }
+        } else null,
+        onHateClick = if (voteEnabled) {
+            { submit(CommunityPostAuthAction.SetVote(postId, PostVote.Hate)) }
+        } else null,
+        onFavoriteClick = if (actionsEnabled) {
+            { submit(CommunityPostAuthAction.SetCollected(postId, viewer?.collected != true)) }
+        } else null,
         onBodyReturnToTop = {
             scope.launch {
                 if (post?.html != null) webContentController.stopScroll()
@@ -135,7 +254,6 @@ fun CommunityPostDetailRouteScreen(
             }
         },
         onOpenWeb = ::openOriginal,
-        // 写评论、点火、点踩和收藏由社区交互接入后启用。
         body = { visible, openComments ->
             CommunityPostDetailPage(
                 postId = postId,

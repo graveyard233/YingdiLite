@@ -30,8 +30,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
@@ -97,6 +101,7 @@ internal fun CommunityPostPaneHost(
     val pager = rememberPagerState(initialPage = focus) { 2 }
     var predicting by remember { mutableStateOf(false) }
     var toolsExpanded by remember(postId) { mutableStateOf(false) }
+    var toolsActionsBounds by remember { mutableStateOf<Rect?>(null) }
     val commentsFocus = remember { FocusRequester() }
     // 打开菜单时也隔离底栏状态，避免上一段 fling 收起底栏并连带关闭菜单。
     val toolbarState = rememberSaveable(
@@ -274,6 +279,7 @@ internal fun CommunityPostPaneHost(
         CommunityPostToolsMenu(
             expanded = toolsExpanded,
             transition = toolsTransition,
+            actionsBoundsInWindow = { toolsActionsBounds },
             enabled = presentation.interactive && toolsBackProgress == null,
             onDismiss = { toolsExpanded = false },
             // 评论入口按当前窗格定位，正文回顶沿用原有回调。
@@ -308,6 +314,15 @@ internal fun CommunityPostPaneHost(
                     if (!predicting && toolsBackProgress == null && !pager.isScrollInProgress) {
                         toolsExpanded = !toolsExpanded
                     }
+                },
+                actionsModifier = Modifier.onGloballyPositioned { coordinates ->
+                    val topLeft = coordinates.localToWindow(Offset.Zero)
+                    val bottomRight = coordinates.localToWindow(
+                        Offset(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()),
+                    )
+                    toolsActionsBounds = if (topLeft.isSpecified && bottomRight.isSpecified) {
+                        Rect(topLeft, bottomRight)
+                    } else null
                 },
             )
         }

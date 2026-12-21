@@ -32,7 +32,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.designsystem.component.CountActionContent
 import com.graveyard.core.designsystem.component.VoteCooldownIcon
 import com.graveyard.core.designsystem.icons.AppIcon
@@ -50,7 +50,7 @@ import yingdilite.feature.news.generated.resources.news_comments
 internal fun ArticleInteractionBar(
     replyNum: String,
     likeNum: String,
-    vote: ArticleVote,
+    vote: PostVote,
     collected: Boolean,
     enabled: Boolean,
     interactionEnabled: Boolean,
@@ -70,8 +70,8 @@ internal fun ArticleInteractionBar(
     val hateTint = LocalContentColor.current
     val replies = replyNum.ifEmpty { "0" }
     val likes = likeNum.ifEmpty { "0" }
-    val liked = vote == ArticleVote.Like
-    val hated = vote == ArticleVote.Hate
+    val liked = vote == PostVote.Like
+    val hated = vote == PostVote.Hate
     FlexibleBottomAppBar(
         modifier = modifier,
         // Set the expanded height without constraining the collapsing layout.

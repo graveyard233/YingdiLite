@@ -2,10 +2,12 @@ package com.graveyard.core.data.network.networkData
 
 import com.fleeksoft.ksoup.nodes.Document
 import com.graveyard.core.data.repository.ArticleViewerState
-import com.graveyard.core.data.repository.ArticleVote
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.model.author.Author
+import com.graveyard.core.model.community.CommunityPostViewer
+import com.graveyard.core.model.post.PostVote
+import com.graveyard.core.model.post.PostViewerState
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
@@ -15,7 +17,7 @@ internal data class ArticlePageMeta(
     val replyNum: String = "",
     val likeNum: String = "",
     val hateNum: String = "",
-    /** 当前用户与文章的关系；页面没有 `detail.user` 时为 null。 */
+    /** 当前用户与文章的关系；页面没有互动数据时为 null。 */
     val viewer: ArticleViewerState? = null,
     /** SSR 认定的登录用户（`state.user.user_id`）；游客页为 null，用于校验 [viewer] 是否可信。 */
     val ssrUserId: Long? = null,
@@ -86,8 +88,8 @@ internal class NuxtPageReader(source: String, private val json: Json) {
         return root
     }
 
-    /** 只暴露 detail.post 的标量字段，避免误读同名的摘要对象或相关推荐。 */
-    fun readCommunityPost(): Pair<Author, Map<String, String>>? {
+    /** 仅从详情对象读取帖子和本人状态，避免误读摘要或相关推荐。 */
+    fun readCommunityPost(expectedUserId: Long?): CommunityNuxtPost? {
         val root = rootIndex() ?: return null
         val data = member(root, "data") ?: return null
         if (tokens.getOrNull(data.first) != "[") return null
@@ -107,7 +109,12 @@ internal class NuxtPageReader(source: String, private val json: Json) {
             // 布尔值及压缩的 !1 不属于上面的字符串或数字字段，也要阻止 DOM 回退。
             if (readBool(post, "visible") == false) put("visible", "0")
         }
-        return (readAuthor(detail.first) ?: Author()) to fields
+        val viewer = expectedUserId?.takeIf { it == readSsrUserId(root) }?.let { userId ->
+            val user = readViewerObject(detail.first)
+            val action = readViewerAction(user, data.first + 1)
+            readPostViewer(user, action)?.let { CommunityPostViewer(userId, it) }
+        }
+        return CommunityNuxtPost(readAuthor(detail.first) ?: Author(), fields, viewer)
     }
 
     fun read(): ArticlePageMeta? {
@@ -157,24 +164,32 @@ internal class NuxtPageReader(source: String, private val json: Json) {
      * 两者都不存在时返回 null。
      */
     private fun readViewer(detailStart: Int, dataItemStart: Int): ArticleViewerState? {
-        val user = member(detailStart, "user")?.takeIf { tokens.getOrNull(it.first) == "{" }
-        val isPostLike = member(dataItemStart, "isPostLike")?.let(::resolve)?.toIntOrNull()
-        if (user == null && isPostLike == null) return null
-        val action = user?.let { readInt(it, "action") } ?: isPostLike ?: 0
-        val vote = when (action) {
-            1 -> ArticleVote.Like
-            2 -> ArticleVote.Hate
-            else -> ArticleVote.None
-        }
+        val user = readViewerObject(detailStart)
+        val reportedAction = readViewerAction(user, dataItemStart)
+        val interaction = readPostViewer(user, reportedAction) ?: return null
         return ArticleViewerState(
-            vote = vote,
-            rawAction = action,
-            collected = user?.let { readBool(it, "collected") } ?: false,
+            interaction = interaction,
+            rawAction = reportedAction ?: PostVote.None.action,
             followAuthor = user?.let { readBool(it, "follow_author") } ?: false,
             isManager = user?.let { readBool(it, "is_manager") } ?: false,
             voteFaction = user?.let { readInt(it, "vote_faction") } ?: 0,
         )
     }
+
+    private fun readPostViewer(user: IntRange?, action: Int?): PostViewerState? {
+        if (user == null && action == null) return null
+        return PostViewerState(
+            vote = PostVote.fromAction(action),
+            collected = user?.let { readBool(it, "collected") } ?: false,
+        )
+    }
+
+    private fun readViewerObject(detailStart: Int): IntRange? =
+        member(detailStart, "user")?.takeIf { tokens.getOrNull(it.first) == "{" }
+
+    private fun readViewerAction(user: IntRange?, dataItemStart: Int): Int? =
+        user?.let { readInt(it, "action") }
+            ?: member(dataItemStart, "isPostLike")?.let(::resolve)?.toIntOrNull()
 
     /** `state.user.user_id`；游客页为 `null`（或别名到 null），此时返回 null。 */
     private fun readSsrUserId(root: Int): Long? {

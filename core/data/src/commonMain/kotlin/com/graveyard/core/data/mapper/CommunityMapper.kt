@@ -9,10 +9,10 @@ import com.graveyard.core.model.community.CommunityDeckRarityCounts
 import com.graveyard.core.model.community.CommunityDeckSummary
 import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostKind
-import com.graveyard.core.model.community.CommunityPostVote
 import com.graveyard.core.model.community.CommunityTopPost
 import com.graveyard.core.model.community.CommunityVoteOption
 import com.graveyard.core.model.author.Author
+import com.graveyard.core.model.post.PostVote
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -58,11 +58,7 @@ internal fun CommunityPostListItem.toCommunityPost(): CommunityPost {
         url = post.url,
         showTime = post.showTime,
         ipHome = post.ipHome,
-        vote = when (user.action) {
-            1 -> CommunityPostVote.Like
-            2 -> CommunityPostVote.Hate
-            else -> CommunityPostVote.None
-        },
+        vote = PostVote.fromAction(user.action),
     )
 }
 

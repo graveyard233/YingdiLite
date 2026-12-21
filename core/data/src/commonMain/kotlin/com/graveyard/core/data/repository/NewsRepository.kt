@@ -5,6 +5,7 @@ import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.news.NewsArticle
 import com.graveyard.core.model.news.NewsBanner
 import com.graveyard.core.model.news.TagInfo
+import com.graveyard.core.model.post.PostVote
 import kotlinx.coroutines.flow.Flow
 
 interface NewsRepository {
@@ -24,8 +25,8 @@ interface NewsRepository {
 
     suspend fun getArticleContent(postId: Long): DataResult<ArticleContent>
 
-    suspend fun setArticleVote(postId: Long, vote: ArticleVote, userId: Long): DataResult<Unit>
+    suspend fun setPostVote(postId: Long, vote: PostVote, userId: Long): DataResult<Unit>
 
     /** Reverses server state; callers must synchronise unknown state and must not retry blindly. */
-    suspend fun toggleArticleCollect(postId: Long, userId: Long): DataResult<Unit>
+    suspend fun togglePostCollection(postId: Long, userId: Long): DataResult<Unit>
 }

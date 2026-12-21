@@ -65,9 +65,9 @@ import com.graveyard.core.model.community.CommunityDeckRarityCounts
 import com.graveyard.core.model.community.CommunityDeckSummary
 import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostKind
-import com.graveyard.core.model.community.CommunityPostVote
 import com.graveyard.core.model.community.CommunityVoteOption
 import com.graveyard.core.model.author.Author
+import com.graveyard.core.model.post.PostVote
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_article_badge
@@ -1153,7 +1153,7 @@ private fun CommunityPostCardPreview() {
         url = "wanxiu://innerlink?type=bbspost_richtext&id=5834929",
         showTime = now - 7_200L,
         ipHome = "浙江",
-        vote = CommunityPostVote.None,
+        vote = PostVote.None,
     )
     val deckPost = CommunityPost(
         id = 5812313L,
@@ -1192,7 +1192,7 @@ private fun CommunityPostCardPreview() {
         url = "wanxiu://innerlink?type=bbspost_link&id=5812313",
         showTime = now - 10_800L,
         ipHome = "上海",
-        vote = CommunityPostVote.None,
+        vote = PostVote.None,
     )
     AppTheme {
         Column(

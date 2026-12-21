@@ -6,6 +6,7 @@ import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostDetail
 import com.graveyard.core.model.community.CommunityPostOrder
+import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.model.community.CommunityTopPost
 import kotlinx.coroutines.flow.Flow
 
@@ -25,6 +26,10 @@ interface CommunityRepository {
 
     /** 仅凭帖子 ID 读取全文，允许从列表之外进入。 */
     suspend fun getPostDetail(postId: Long): CommunityPostResult
+
+    suspend fun setPostVote(postId: Long, vote: PostVote, userId: Long): DataResult<Unit>
+
+    suspend fun togglePostCollection(postId: Long, userId: Long): DataResult<Unit>
 }
 
 /** 不根据错误页文案推断帖子被删除、封禁或用户权限。 */

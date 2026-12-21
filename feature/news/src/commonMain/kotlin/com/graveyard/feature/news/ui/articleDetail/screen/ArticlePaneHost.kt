@@ -28,7 +28,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
-import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.webview.page.rememberWebPageState
@@ -82,7 +82,7 @@ internal fun ArticlePaneHost(
     onScanningCardOpen: (ArticleScanningCardOpen) -> Unit = {},
     replyNum: String = "",
     likeNum: String = "",
-    vote: ArticleVote = ArticleVote.None,
+    vote: PostVote = PostVote.None,
     collected: Boolean = false,
     interactionEnabled: Boolean = true,
     voteEnabled: Boolean = true,

@@ -238,7 +238,7 @@ internal class YingdiNetData(
      * 服务端按当前状态取反，所以没有单独的收藏/取消收藏接口，也不需要额外参数；
      * 接口无响应体，成功与否只看 HTTP 状态（业务错误信封仍会正常抛出）。
      */
-    override suspend fun toggleArticleCollect(postId: Long, expectedUserId: Long?) {
+    override suspend fun togglePostCollection(postId: Long, expectedUserId: Long?) {
         requests.postNoContent(
             "/web/post/collect",
             YingdiSignedForm.of("post_ids" to postId.toString()),
@@ -252,7 +252,7 @@ internal class YingdiNetData(
      * `action` 为 `0` 无、`1` 赞、`2` 踩，三种行为共用这个接口；
      * 接口无响应体，成功与否只看 HTTP 状态（业务错误信封仍会正常抛出）。
      */
-    override suspend fun setArticleVote(postId: Long, action: Int, expectedUserId: Long?) {
+    override suspend fun setPostVote(postId: Long, action: Int, expectedUserId: Long?) {
         requests.postNoContent(
             "/web/post/like",
             YingdiSignedForm.of(
@@ -365,7 +365,7 @@ internal class YingdiNetData(
         return withContext(Dispatchers.Default) {
             // 投票帖用 NUL 分段，HTML 分词后这些边界会丢失。脚本中的转义序列仍由 NuxtPageReader 处理。
             val document = Ksoup.parse(html = body.replace('\u0000', '\n'), baseUri = url)
-            parseCommunityPostPage(document, postId, json)
+            parseCommunityPostPage(document, postId, json, expectedUserId = session?.userId)
         }
     }
 }

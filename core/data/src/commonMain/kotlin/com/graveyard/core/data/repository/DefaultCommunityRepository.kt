@@ -13,6 +13,7 @@ import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.data.result.toDataException
 import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostOrder
+import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.model.community.CommunityTopPost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,7 @@ import kotlinx.coroutines.withContext
 
 internal class DefaultCommunityRepository(
     private val remoteDataSource: YingdiData,
+    private val postInteractionWriter: PostInteractionWriter,
 ) : CommunityRepository {
     override suspend fun getTopPosts(tagId: Int): DataResult<List<CommunityTopPost>> {
         return try {
@@ -69,6 +71,12 @@ internal class DefaultCommunityRepository(
             },
         ).flow
     }
+
+    override suspend fun setPostVote(postId: Long, vote: PostVote, userId: Long): DataResult<Unit> =
+        postInteractionWriter.setVote(postId, vote, userId)
+
+    override suspend fun togglePostCollection(postId: Long, userId: Long): DataResult<Unit> =
+        postInteractionWriter.toggleCollection(postId, userId)
 
     override suspend fun getPostDetail(postId: Long): CommunityPostResult = try {
         if (postId <= 0L) throw DataException(DataError.Parsing)

@@ -3,7 +3,10 @@ package com.graveyard.yingdilite.navigation.community
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation3.runtime.NavKey
+import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.designsystem.navigation.Navigator
+import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
+import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.news.TagInfo
 import com.graveyard.feature.community.navigation.CommunityPostRepliesRoute
@@ -28,6 +31,10 @@ internal fun CommunityAppNavEntry(
     interactive: Boolean,
     canInteractNow: () -> Boolean,
     navigator: Navigator,
+    authState: AuthState,
+    authResult: AuthResult?,
+    onTakeAuthResult: (AuthResult) -> AuthResult?,
+    onRequireLogin: (AuthContinuation, String) -> Unit,
 ) {
     when (key) {
         CommunityRoute -> CommunityRouteScreen(
@@ -68,6 +75,11 @@ internal fun CommunityAppNavEntry(
                 title = key.title,
                 rawType = key.rawType,
                 interactive = interactive,
+                authState = authState,
+                authResult = authResult,
+                onTakeAuthResult = { if (active()) onTakeAuthResult(it) else null },
+                onRequireLogin = { action, message -> if (active()) onRequireLogin(action, message) },
+                canInteractNow = ::active,
                 onBack = { if (active()) navigator.goBack() },
                 onImageClick = ::openImages,
                 onViewReplies = { commentId ->

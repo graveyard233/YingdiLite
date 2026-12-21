@@ -1,6 +1,7 @@
 package com.graveyard.core.model.community
 
 import com.graveyard.core.model.author.Author
+import com.graveyard.core.model.post.PostVote
 
 /** 社区板块帖子列表中的一条帖子，由 `/web/bbs/post-list` 的列表项映射而来。 */
 data class CommunityPost(
@@ -30,8 +31,8 @@ data class CommunityPost(
     /** 展示时间，Unix 秒。 */
     val showTime: Long,
     val ipHome: String,
-    /** 当前登录用户对这条帖子的表态；未登录时为 [CommunityPostVote.None]。 */
-    val vote: CommunityPostVote,
+    /** 分页响应中当前用户对帖子的表态，来自列表项的 `user.action`。 */
+    val vote: PostVote,
 )
 
 /**
@@ -52,9 +53,6 @@ enum class CommunityPostKind {
     /** 未识别的 `type`。 */
     Other,
 }
-
-/** 当前用户对帖子的表态，来自列表项 `user.action`，取值约定与文章一致：0 无、1 赞、2 踩。 */
-enum class CommunityPostVote { None, Like, Hate }
 
 /** 帖子列表排序方式。 */
 enum class CommunityPostOrder(val apiValue: String) {

@@ -70,6 +70,13 @@
     <string name="community_comments_fire_count">%1$s 点火</string>
     <string name="community_comments_hate">点踩</string>
     <string name="community_comments_favorite">收藏</string>
+    <string name="community_post_auth_like">登录后即可点火</string>
+    <string name="community_post_auth_hate">登录后即可点踩</string>
+    <string name="community_post_auth_collect">登录后即可收藏</string>
+    <string name="community_post_already_liked">已经点火了</string>
+    <string name="community_post_already_hated">已经点踩了</string>
+    <string name="community_post_interaction_sync_failed">暂时无法同步互动状态，请重试</string>
+    <string name="community_post_interaction_failed">操作失败，请稍后重试</string>
     <string name="community_comments_to_top">回到顶部</string>
     <string name="community_tool_menu_open">打开帖子工具</string>
     <string name="community_tool_menu_close">关闭帖子工具</string>

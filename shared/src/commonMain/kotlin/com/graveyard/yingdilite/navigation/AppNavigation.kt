@@ -74,9 +74,10 @@ import com.graveyard.feature.cards.ui.CardsScreen
 import com.graveyard.feature.cards.ui.cardDetail.screen.CardDetailRouteScreen
 import com.graveyard.feature.cards.ui.deckDetail.screen.DeckDetailRouteScreen
 import com.graveyard.feature.community.navigation.CommunityChildRoute
-import com.graveyard.feature.community.navigation.CommunityRoute
+import com.graveyard.feature.community.navigation.CommunityPostAuthAction
 import com.graveyard.feature.community.navigation.CommunityPostRepliesRoute
 import com.graveyard.feature.community.navigation.CommunityPostRoute
+import com.graveyard.feature.community.navigation.CommunityRoute
 import com.graveyard.feature.community.ui.CommunityChildScreen
 import com.graveyard.feature.mine.navigation.MineLoginRoute
 import com.graveyard.feature.mine.navigation.MineAgreementRoute
@@ -200,6 +201,8 @@ fun AppNavigation(
                 subclass(ArticleAuthAction.SetCommentVote::class, ArticleAuthAction.SetCommentVote.serializer())
                 subclass(ArticleAuthAction.OpenCommentEditor::class, ArticleAuthAction.OpenCommentEditor.serializer())
                 subclass(UserRelationshipAuthAction::class, UserRelationshipAuthAction.serializer())
+                subclass(CommunityPostAuthAction.SetVote::class, CommunityPostAuthAction.SetVote.serializer())
+                subclass(CommunityPostAuthAction.SetCollected::class, CommunityPostAuthAction.SetCollected.serializer())
             }
         }
     }
@@ -670,6 +673,15 @@ private fun AppNavEntry(
             interactive = interactive,
             canInteractNow = canInteractNow,
             navigator = navigator,
+            authState = authState,
+            authResult = if (key is CommunityPostRoute) authFlow.resultFor(ownerTabKey, key) else null,
+            onTakeAuthResult = { result ->
+                val userId = (authRepository.state.value as? AuthState.Authenticated)?.userId
+                if (userId != null && navigator.state.currentTopLevelKey == ownerTabKey) {
+                    authFlow.take(result.request.requestId, ownerTabKey, key, userId)
+                } else null
+            },
+            onRequireLogin = onRequireLogin,
         )
         // 单页返回还需核对当前路由，避免连续点击在重组前弹出其他页面；卡片子页同理。
         CommunityChildRoute -> CommunityChildScreen(

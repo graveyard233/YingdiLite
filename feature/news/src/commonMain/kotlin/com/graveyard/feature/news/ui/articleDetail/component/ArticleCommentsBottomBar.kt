@@ -44,7 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
-import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.designsystem.component.BackToTopButton
 import com.graveyard.core.designsystem.component.CountActionContent
 import com.graveyard.core.designsystem.component.VoteCooldownIcon
@@ -66,7 +66,7 @@ internal val ArticleCommentsBottomBarHeight = 56.dp
 @Composable
 internal fun ArticleCommentsBottomBar(
     likeNum: String,
-    vote: ArticleVote,
+    vote: PostVote,
     interactionEnabled: Boolean,
     isVoteCoolingDown: Boolean,
     voteCooldownProgress: () -> Float,
@@ -83,8 +83,8 @@ internal fun ArticleCommentsBottomBar(
     val missingCount = "—"
     val fire = likeNum.ifBlank { missingCount }
     val fireDescription = stringResource(Res.string.article_fire_count, fire)
-    val liked = vote == ArticleVote.Like
-    val hated = vote == ArticleVote.Hate
+    val liked = vote == PostVote.Like
+    val hated = vote == PostVote.Hate
     val fireTint = if (liked) MaterialTheme.colorScheme.error else LocalContentColor.current
     val hateTint = LocalContentColor.current
     val interactive = scrollBehavior.state.collapsedFraction < 1f

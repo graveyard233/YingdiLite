@@ -12,6 +12,7 @@ import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.model.author.Author
 import com.graveyard.core.model.community.CommunityPostDetail
+import com.graveyard.core.model.community.CommunityPostViewer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -21,14 +22,25 @@ import kotlinx.serialization.json.contentOrNull
 /** 只有请求 ID 与页面一致时才报告不可见，不能继续从 DOM 读取正文。 */
 internal class CommunityPostHiddenException : Exception()
 
+internal data class CommunityNuxtPost(
+    val author: Author,
+    val fields: Map<String, String>,
+    val viewer: CommunityPostViewer?,
+)
+
 /** DOM 提供展示内容，Nuxt 补齐精确时间、作者资料、未渲染的图片和结构化数据。 */
-internal fun parseCommunityPostPage(document: Document, postId: Long, json: Json): CommunityPostDetail {
+internal fun parseCommunityPostPage(
+    document: Document,
+    postId: Long,
+    json: Json,
+    expectedUserId: Long? = null,
+): CommunityPostDetail {
     val dom = CommunityPostDom(document)
     if (postId <= 0 || (dom.id != null && dom.id != postId)) throw DataException(DataError.Parsing)
-    val nuxt = readCommunityNuxt(document, postId, json)
+    val nuxt = readCommunityNuxt(document, postId, json, expectedUserId)
     if (nuxt == null && dom.id == null) throw DataException(DataError.Parsing)
 
-    val fields = nuxt?.second.orEmpty()
+    val fields = nuxt?.fields.orEmpty()
     fun field(name: String) = fields[name].orEmpty().trim()
     fun count(domValue: String, name: String) = domValue.toIntOrNull()?.takeIf { it >= 0 }
         ?: field(name).toIntOrNull()?.coerceAtLeast(0) ?: 0
@@ -44,7 +56,7 @@ internal fun parseCommunityPostPage(document: Document, postId: Long, json: Json
         throw DataException(DataError.Parsing)
     }
 
-    val author = nuxt?.first ?: Author()
+    val author = nuxt?.author ?: Author()
     return CommunityPostDetail(
         id = postId,
         rawType = type,
@@ -66,21 +78,27 @@ internal fun parseCommunityPostPage(document: Document, postId: Long, json: Json
         cover = dom.cover.ifEmpty { field("cover").mediaUrl() },
         voteOptions = parseCommunityVoteOptions(field("vote_option_json")),
         deck = parseCommunityDeckSummary(field("deck_info_json")),
+        viewer = nuxt?.viewer,
     )
 }
 
-private fun readCommunityNuxt(document: Document, postId: Long, json: Json): Pair<Author, Map<String, String>>? {
+private fun readCommunityNuxt(
+    document: Document,
+    postId: Long,
+    json: Json,
+    expectedUserId: Long?,
+): CommunityNuxtPost? {
     for (script in document.select("script")) {
         val source = script.data()
         if ("__NUXT__" !in source) continue
         val page = try {
-            NuxtPageReader(source, json).readCommunityPost()
+            NuxtPageReader(source, json).readCommunityPost(expectedUserId)
         } catch (_: IllegalArgumentException) {
             null
         }
         if (page == null) continue
-        val id = page.second["id"]?.toLongOrNull()
-        if (page.second["visible"] == "0") {
+        val id = page.fields["id"]?.toLongOrNull()
+        if (page.fields["visible"] == "0") {
             if (id != postId) throw DataException(DataError.Parsing)
             throw CommunityPostHiddenException()
         }

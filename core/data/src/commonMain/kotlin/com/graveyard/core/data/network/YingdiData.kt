@@ -83,7 +83,7 @@ internal interface YingdiData {
      * 接口没有额外参数，服务端按当前收藏状态取反，所以同一个方法同时承担收藏和取消收藏；
      * 成功时无响应体，失败抛 [com.graveyard.core.data.result.DataException]。
      */
-    suspend fun toggleArticleCollect(postId: Long, expectedUserId: Long? = null)
+    suspend fun togglePostCollection(postId: Long, expectedUserId: Long? = null)
 
     /**
      * 点赞 / 点踩 / 取消：`POST /web/post/like`。
@@ -92,7 +92,7 @@ internal interface YingdiData {
      *
      * @param action `0` 无（取消）、`1` 赞、`2` 踩。
      */
-    suspend fun setArticleVote(postId: Long, action: Int, expectedUserId: Long? = null)
+    suspend fun setPostVote(postId: Long, action: Int, expectedUserId: Long? = null)
 
     /**
      * 评论点赞 / 点踩及取消：`POST /web/post/like-comment`，成功时无响应体。

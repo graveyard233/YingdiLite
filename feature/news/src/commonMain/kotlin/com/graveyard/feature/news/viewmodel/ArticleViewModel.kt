@@ -11,7 +11,7 @@ import com.graveyard.core.data.comment.CommentBlocklistController
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.ArticleContent
-import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.data.repository.CommentsFeed
 import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.CardRepository
@@ -349,17 +349,18 @@ class ArticleViewModel internal constructor(
                 if (action is ArticleAuthAction.SetCommentVote || action is ArticleAuthAction.OpenCommentEditor) return@launch
                 val before = uiState.value.interaction
                 val viewer = before.viewer ?: return@launch
+                val current = viewer.interaction
                 val changed = when (action) {
-                    is ArticleAuthAction.SetVote -> viewer.vote != action.vote
-                    is ArticleAuthAction.SetCollected -> viewer.collected != action.collected
+                    is ArticleAuthAction.SetVote -> current.vote != action.vote
+                    is ArticleAuthAction.SetCollected -> current.collected != action.collected
                 }
                 if (!changed) return@launch
                 val result = when (action) {
                     is ArticleAuthAction.SetVote -> {
                         startVoteCooldown()
-                        repository.setArticleVote(action.postId, action.vote, userId)
+                        repository.setPostVote(action.postId, action.vote, userId)
                     }
-                    is ArticleAuthAction.SetCollected -> repository.toggleArticleCollect(action.postId, userId)
+                    is ArticleAuthAction.SetCollected -> repository.togglePostCollection(action.postId, userId)
                 }
                 if (result is DataResult.Failure) handleAuthFailure(result.error, action, userId, generation)
                 checkIdentity()
@@ -367,17 +368,18 @@ class ArticleViewModel internal constructor(
                     is DataResult.Success -> {
                         val updated = when (action) {
                             is ArticleAuthAction.SetVote -> before.copy(
-                                viewer = viewer.copy(vote = action.vote, rawAction = when (action.vote) {
-                                    ArticleVote.None -> 0
-                                    ArticleVote.Like -> 1
-                                    ArticleVote.Hate -> 2
-                                }),
-                                likeNum = before.likeNum.adjustCount((if (action.vote == ArticleVote.Like) 1 else 0) -
-                                    (if (viewer.vote == ArticleVote.Like) 1 else 0)),
-                                hateNum = before.hateNum.adjustCount((if (action.vote == ArticleVote.Hate) 1 else 0) -
-                                    (if (viewer.vote == ArticleVote.Hate) 1 else 0)),
+                                viewer = viewer.copy(
+                                    interaction = current.copy(vote = action.vote),
+                                    rawAction = action.vote.action,
+                                ),
+                                likeNum = before.likeNum.adjustCount((if (action.vote == PostVote.Like) 1 else 0) -
+                                    (if (current.vote == PostVote.Like) 1 else 0)),
+                                hateNum = before.hateNum.adjustCount((if (action.vote == PostVote.Hate) 1 else 0) -
+                                    (if (current.vote == PostVote.Hate) 1 else 0)),
                             )
-                            is ArticleAuthAction.SetCollected -> before.copy(viewer = viewer.copy(collected = action.collected))
+                            is ArticleAuthAction.SetCollected -> before.copy(
+                                viewer = viewer.copy(interaction = current.copy(collected = action.collected)),
+                            )
                         }
                         mutableUiState.update { it.copy(interaction = updated) }
                     }

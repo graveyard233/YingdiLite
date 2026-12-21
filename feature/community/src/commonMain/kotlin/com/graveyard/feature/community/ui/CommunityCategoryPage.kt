@@ -49,6 +49,7 @@ import kotlin.time.Clock
 internal fun CommunityCategoryPage(
     tag: CommunityTagUiState,
     presenter: CommunityPostPresenter,
+    listLikeCounts: Map<Long, Int>,
     isCurrentPage: () -> Boolean,
     onRefreshTopPosts: () -> Unit,
     onSelectOrder: (CommunityPostOrder) -> Unit,
@@ -206,11 +207,12 @@ internal fun CommunityCategoryPage(
                     },
                 ) { index ->
                     posts[index]?.let { post ->
+                        val updated = listLikeCounts[post.id]?.let { post.copy(likeNum = it) } ?: post
                         CommunityPostCard(
-                            post = post,
+                            post = updated,
                             nowEpochSeconds = nowEpochSeconds,
                             onClick = onPostClick?.let { open ->
-                                { if (isCurrentPage()) open(post) }
+                                { if (isCurrentPage()) open(updated) }
                             },
                             onImageClick = { urls, imageIndex ->
                                 if (isCurrentPage()) onImageClick(urls, imageIndex)

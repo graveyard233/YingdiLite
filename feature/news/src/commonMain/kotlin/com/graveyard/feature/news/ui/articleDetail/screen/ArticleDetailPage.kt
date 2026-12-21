@@ -60,7 +60,7 @@ import com.graveyard.core.designsystem.webview.page.WebPageState
 import com.graveyard.core.designsystem.webview.page.WebPageView
 import com.graveyard.core.designsystem.webview.platform.WebViewInteraction
 import com.graveyard.feature.news.ui.articleDetail.toArticleAuthor
-import com.graveyard.core.data.repository.ArticleVote
+import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.data.result.DataException
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleInteractionBar
 import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
@@ -103,7 +103,7 @@ internal fun ArticleDetailPage(
     contentVisible: Boolean = true,
     replyNum: String = "",
     likeNum: String = "",
-    vote: ArticleVote = ArticleVote.None,
+    vote: PostVote = PostVote.None,
     collected: Boolean = false,
     interactionEnabled: Boolean = true,
     voteEnabled: Boolean = true,

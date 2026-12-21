@@ -9,6 +9,7 @@ import com.graveyard.core.data.repository.CommunityRepository
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostOrder
+import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostInteractions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -24,9 +25,11 @@ import kotlinx.coroutines.launch
 
 internal class CommunityViewModel(
     private val repository: CommunityRepository,
+    interactions: CommunityPostInteractions,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(CommunityUiState())
     val uiState = mutableUiState.asStateFlow()
+    val listLikeCounts = interactions.listLikeCounts
 
     private val sessions = mutableMapOf<Int, CommunityTagSession>()
 

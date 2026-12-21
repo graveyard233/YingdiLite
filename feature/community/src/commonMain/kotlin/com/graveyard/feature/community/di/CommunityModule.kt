@@ -3,12 +3,15 @@ package com.graveyard.feature.community.di
 import com.graveyard.feature.community.viewmodel.CommunityViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostContentViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
+import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostInteractions
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostRepliesViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 
 val communityModule = module {
+    single { CommunityPostInteractions(get(), get()) } onClose { it?.close() }
     viewModelOf(::CommunityViewModel)
     viewModel { parameters ->
         CommunityPostContentViewModel(get(), parameters[0])

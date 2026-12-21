@@ -70,6 +70,13 @@
     <string name="community_comments_fire_count">%1$s hype reactions</string>
     <string name="community_comments_hate">Dislike</string>
     <string name="community_comments_favorite">Favorite</string>
+    <string name="community_post_auth_like">Sign in to like this post</string>
+    <string name="community_post_auth_hate">Sign in to dislike this post</string>
+    <string name="community_post_auth_collect">Sign in to favorite this post</string>
+    <string name="community_post_already_liked">You already liked this post.</string>
+    <string name="community_post_already_hated">You already disliked this post.</string>
+    <string name="community_post_interaction_sync_failed">Could not sync your reactions. Please try again.</string>
+    <string name="community_post_interaction_failed">Could not update the post. Please try again.</string>
     <string name="community_comments_to_top">Back to top</string>
     <string name="community_tool_menu_open">Open post tools</string>
     <string name="community_tool_menu_close">Close post tools</string>
