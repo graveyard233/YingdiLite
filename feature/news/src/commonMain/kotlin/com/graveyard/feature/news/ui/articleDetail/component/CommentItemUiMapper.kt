@@ -1,6 +1,7 @@
 package com.graveyard.feature.news.ui.articleDetail.component
 
 import androidx.compose.runtime.Composable
+import com.graveyard.core.data.comment.CommentVoteUiState
 import com.graveyard.core.designsystem.component.comment.CommentAuthorUi
 import com.graveyard.core.designsystem.component.comment.CommentThreadUi
 import com.graveyard.core.designsystem.component.comment.CommentUi
@@ -9,7 +10,6 @@ import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentThread
 import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.feature.news.ui.newsList.component.relativeNewsTime
-import com.graveyard.feature.news.viewmodel.CommentVoteUiState
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 

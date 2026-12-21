@@ -19,16 +19,19 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 internal data class CommunityPostRepliesUiState(
     val order: CommentReplyOrder,
     val feed: CommentRepliesFeed?,
+    val resetForAccount: Boolean = false,
 )
 
 /** 仅缓存当前楼层、当前排序的分页，返回帖子时不影响一级评论。 */
@@ -39,7 +42,10 @@ internal class CommunityPostRepliesViewModel(
     private val commentId: Long,
     private val savedState: SavedStateHandle,
     private val content: StateFlow<PostContentState>,
+    postVotes: PostVotes,
 ) : ViewModel() {
+    val blocklist = CommentBlocklistController(viewModelScope, settings)
+    val votes = CommunityVoteSource(postVotes, content, blocklist)
     private val session = MutableStateFlow(
         createSession(
             CommentReplyOrder.entries.firstOrNull { it.name == savedState.get<String>("replies.order") }
@@ -47,7 +53,6 @@ internal class CommunityPostRepliesViewModel(
         ),
     )
     val uiState = session.asStateFlow()
-    val blocklist = CommentBlocklistController(viewModelScope, settings)
 
     init {
         viewModelScope.launch {
@@ -59,16 +64,24 @@ internal class CommunityPostRepliesViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            votes.account.drop(1).collect {
+                if (content.value.commentsAvailable) {
+                    session.value = createSession(session.value.order, resetForAccount = true)
+                }
+            }
+        }
     }
 
-    // 切换排序只更换上游 Pager。仅在父帖明确不可用时清空缓存和主评论。
-    val replies = session.flatMapLatest { it.feed?.replies ?: flowOf(PagingData.empty<Comment>()) }
-        .map { page -> page.filter { it.isVisible } }
-        .cachedIn(viewModelScope)
+    // 换排序保留原内容，换账号时清空旧回复和主评论，避免沿用上个账号的 action。
+    val replies = session.flatMapLatest { current ->
+        val replies = current.feed?.replies ?: return@flatMapLatest flowOf(PagingData.empty<Comment>())
+        if (current.resetForAccount) replies.onStart { emit(PagingData.empty()) } else replies
+    }.map { page -> page.filter { it.isVisible } }.cachedIn(viewModelScope)
 
-    // 同一楼层的主评论不随排序变化。忽略新会话初始的 null，只用当前会话的成功结果更新。
     val metadata: StateFlow<CommentRepliesMetadata?> = session.flatMapLatest { current ->
-        current.feed?.state?.mapNotNull { it.metadata } ?: flowOf(null)
+        val state = current.feed?.state ?: return@flatMapLatest flowOf(null)
+        if (current.resetForAccount) state.map { it.metadata } else state.mapNotNull { it.metadata }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun toggleOrder() {
@@ -79,8 +92,14 @@ internal class CommunityPostRepliesViewModel(
         session.value = createSession(order)
     }
 
-    private fun createSession(order: CommentReplyOrder) =
-        CommunityPostRepliesUiState(
-            order, if (content.value.commentsAvailable) comments.getReplies(commentId, order) else null,
+    private fun createSession(
+        order: CommentReplyOrder,
+        resetForAccount: Boolean = false,
+    ): CommunityPostRepliesUiState {
+        if (!content.value.commentsAvailable) return CommunityPostRepliesUiState(order, null)
+        val feed = comments.getReplies(
+            commentId, order, onCommentsLoaded = votes.account.value::onCommentsLoaded,
         )
+        return CommunityPostRepliesUiState(order, feed, resetForAccount)
+    }
 }

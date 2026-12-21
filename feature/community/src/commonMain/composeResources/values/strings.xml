@@ -70,6 +70,10 @@
     <string name="community_comments_fire_count">%1$s hype reactions</string>
     <string name="community_comments_hate">Dislike</string>
     <string name="community_comments_favorite">Favorite</string>
+    <string name="community_comment_auth_like">Sign in to like this comment</string>
+    <string name="community_comment_auth_dislike">Sign in to dislike this comment</string>
+    <string name="community_comment_vote_failed">Could not update your vote. Please try again.</string>
+    <string name="community_comment_vote_missing">Could not find this comment. Please try again on the comment.</string>
     <string name="community_post_auth_like">Sign in to like this post</string>
     <string name="community_post_auth_hate">Sign in to dislike this post</string>
     <string name="community_post_auth_collect">Sign in to favorite this post</string>

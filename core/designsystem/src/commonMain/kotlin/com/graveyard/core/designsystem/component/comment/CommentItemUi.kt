@@ -56,6 +56,7 @@ data class CommentItemActions(
     val onViewReplies: ((commentId: Long) -> Unit)? = null,
     /** 只读页面仍显示操作区，查看全部回复单独由 onViewReplies 控制。 */
     val interactionsEnabled: Boolean = true,
+    val voteEnabled: Boolean = interactionsEnabled,
 )
 
 @OptIn(ExperimentalTime::class)

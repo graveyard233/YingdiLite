@@ -33,7 +33,7 @@ import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.feature.community.ui.component.CommunityErrorState
 import com.graveyard.feature.community.ui.component.communityErrorMessage
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentBlocklist
-import com.graveyard.feature.community.ui.postDetail.component.readOnlyCommentActions
+import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentVoteUi
 import com.graveyard.feature.community.ui.postDetail.component.toCommentUi
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
@@ -48,6 +48,7 @@ internal fun CommunityPostRepliesPage(
     order: CommentReplyOrder,
     list: LazyListState,
     blocklist: CommunityCommentBlocklist,
+    votes: CommunityCommentVoteUi = CommunityCommentVoteUi(),
     interactive: Boolean,
     snackbarHost: @Composable () -> Unit,
     onBack: () -> Unit,
@@ -91,7 +92,8 @@ internal fun CommunityPostRepliesPage(
                                 isManager = metadata?.isManager == true,
                                 isRoot = true,
                                 onImageClick = onImageClick,
-                                actions = readOnlyCommentActions,
+                                voteStates = votes.states,
+                                actions = votes.actions { root },
                                 blockedUserIds = blocked,
                                 pendingUnblockUserIds = blocklist.pendingUserIds,
                                 onUnblockUser = blocklist.onUnblock,
@@ -131,7 +133,8 @@ internal fun CommunityPostRepliesPage(
                                 isManager = false,
                                 isRoot = false,
                                 onImageClick = onImageClick,
-                                actions = readOnlyCommentActions,
+                                voteStates = votes.states,
+                                actions = votes.actions { reply },
                                 blockedUserIds = blocked,
                                 pendingUnblockUserIds = blocklist.pendingUserIds,
                                 onUnblockUser = blocklist.onUnblock,

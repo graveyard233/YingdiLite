@@ -18,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -28,6 +29,7 @@ internal class CommunityPostDetailViewModel(
     private val postId: Long,
     private val savedState: SavedStateHandle,
     private val content: StateFlow<PostContentState>,
+    postVotes: PostVotes,
 ) : ViewModel() {
     val readingState = RichContentReadingState(
         savedSnapshot = savedState["post.readingPosition"],
@@ -39,6 +41,7 @@ internal class CommunityPostDetailViewModel(
     ))
     val comments = session.asStateFlow()
     val blocklist = CommentBlocklistController(viewModelScope, settings)
+    val votes = CommunityVoteSource(postVotes, content, blocklist)
     private var pagingJob: Job? = null
 
     init {
@@ -51,17 +54,24 @@ internal class CommunityPostDetailViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            votes.account.drop(1).collect {
+                if (session.value.feed != null) loadComments(force = true)
+            }
+        }
     }
 
     /** 正文与独立评论页复用同一排序的分页。切换排序先释放旧缓存，避免两个游标同时请求。 */
-    fun loadComments(order: CommentOrder = session.value.order) {
+    fun loadComments(order: CommentOrder = session.value.order, force: Boolean = false) {
         if (!content.value.commentsAvailable) return
-        if (session.value.order == order && session.value.feed != null) return
+        if (!force && session.value.order == order && session.value.feed != null) return
         pagingJob?.cancel()
         val job = SupervisorJob(viewModelScope.coroutineContext[Job])
         pagingJob = job
         val scope = CoroutineScope(viewModelScope.coroutineContext + job)
-        val feed = commentRepository.getComments(postId, order)
+        val feed = commentRepository.getComments(
+            postId, order, onCommentsLoaded = votes.account.value::onCommentsLoaded,
+        )
         savedState["post.order"] = order.name
         session.value = PostCommentsState(order, feed.copy(
             comments = feed.comments.map { page ->

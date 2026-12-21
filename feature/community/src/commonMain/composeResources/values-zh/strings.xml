@@ -70,6 +70,10 @@
     <string name="community_comments_fire_count">%1$s 点火</string>
     <string name="community_comments_hate">点踩</string>
     <string name="community_comments_favorite">收藏</string>
+    <string name="community_comment_auth_like">登录后即可赞这条评论</string>
+    <string name="community_comment_auth_dislike">登录后即可踩这条评论</string>
+    <string name="community_comment_vote_failed">评论表态失败，请稍后重试</string>
+    <string name="community_comment_vote_missing">未能确认评论状态，请回到该评论重试</string>
     <string name="community_post_auth_like">登录后即可点火</string>
     <string name="community_post_auth_hate">登录后即可点踩</string>
     <string name="community_post_auth_collect">登录后即可收藏</string>

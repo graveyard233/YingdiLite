@@ -28,6 +28,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.graveyard.core.data.comment.CommentVoteUiState
 import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.webview.RichContentReadingState
@@ -45,7 +46,6 @@ import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentEdito
 import com.graveyard.feature.news.viewmodel.CommentEditorController
 import com.graveyard.feature.news.viewmodel.CommentEditorState
 import com.graveyard.feature.news.viewmodel.CommentMutationState
-import com.graveyard.feature.news.viewmodel.CommentVoteUiState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch

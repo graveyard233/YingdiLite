@@ -41,6 +41,7 @@ import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentB
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentItem
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentOrderMenu
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
+import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentVoteUi
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarHeight
 import com.graveyard.feature.community.ui.postDetail.component.PostBackButton
 import com.graveyard.feature.community.ui.postDetail.component.commentAppendItems
@@ -56,6 +57,7 @@ internal fun CommunityPostCommentsPage(
     sections: CommunityCommentSections?,
     list: LazyListState,
     blocklist: CommunityCommentBlocklist,
+    votes: CommunityCommentVoteUi,
     presentation: CommunityPresentation,
     contentVisible: Boolean,
     commentsFocus: FocusRequester,
@@ -98,6 +100,7 @@ internal fun CommunityPostCommentsPage(
                         sections = sections,
                         prefetch = controlsEnabled,
                         blocklist = blocklist,
+                        votes = votes.forPane(controlsEnabled),
                         list = list,
                         interactive = presentation.interactive,
                         onImageClick = onImageClick,
@@ -134,6 +137,7 @@ private fun ColumnScope.CommentList(
     sections: CommunityCommentSections,
     prefetch: Boolean,
     blocklist: CommunityCommentBlocklist,
+    votes: CommunityCommentVoteUi,
     list: LazyListState,
     interactive: Boolean,
     onImageClick: (List<String>, Int) -> Unit,
@@ -162,7 +166,7 @@ private fun ColumnScope.CommentList(
                 }
                 items(hot, key = { "hot-${it.mainComment.id}" }, contentType = { "comment" }) { thread ->
                     CommunityCommentItem(
-                        thread, blocklist, onImageClick, onViewReplies,
+                        thread, blocklist, votes, onImageClick, onViewReplies,
                         showDivider = !hasNormal || thread.mainComment.id != hot.last().mainComment.id,
                     )
                 }
@@ -175,7 +179,7 @@ private fun ColumnScope.CommentList(
         },
         content = {
             when {
-                hasContent -> normalCommentItems(sections, "", prefetch, blocklist, onImageClick, onViewReplies)
+                hasContent -> normalCommentItems(sections, "", prefetch, blocklist, votes, onImageClick, onViewReplies)
                 initialError != null -> item(key = "comments-initial-error") {
                     CommentsInitialError(
                         message = initialError.error.communityErrorMessage(),

@@ -27,16 +27,23 @@ internal data class CommunityPostFeedback(
  */
 internal class CommunityPostContentViewModel(
     private val interactions: CommunityPostInteractions,
+    private val commentVotes: CommunityCommentVotes,
     private val postId: Long,
 ) : ViewModel() {
     private val content = MutableStateFlow(PostContentState())
     val state = content.asStateFlow()
     val interaction = interactions.observe(postId)
+    val votes = commentVotes.acquire(postId)
     private val mutableFeedback = MutableStateFlow<CommunityPostFeedback?>(null)
     val feedback = mutableFeedback.asStateFlow()
 
     init {
         load()
+    }
+
+    override fun onCleared() {
+        commentVotes.release(postId)
+        super.onCleared()
     }
 
     fun retry() {

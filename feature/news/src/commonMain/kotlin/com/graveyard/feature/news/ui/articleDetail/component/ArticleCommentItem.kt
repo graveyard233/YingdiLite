@@ -3,12 +3,12 @@ package com.graveyard.feature.news.ui.articleDetail.component
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.graveyard.core.data.comment.CommentVoteUiState
 import com.graveyard.core.designsystem.component.comment.CommentItem
 import com.graveyard.core.designsystem.component.comment.CommentItemActions
 import com.graveyard.core.designsystem.component.comment.CommentThreadItem
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentThread
-import com.graveyard.feature.news.viewmodel.CommentVoteUiState
 
 @Composable
 internal fun ArticleCommentItem(

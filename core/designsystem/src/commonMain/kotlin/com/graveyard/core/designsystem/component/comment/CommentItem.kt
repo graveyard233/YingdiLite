@@ -561,6 +561,7 @@ private fun CommentActions(
     val voteState = voteStates[comment.id]
     val liked = voteState?.liked ?: comment.liked
     val disliked = voteState?.disliked ?: comment.disliked
+    val voteEnabled = actions.voteEnabled && comment.id > 0
     val likeAllowed = !disliked
     val dislikeAllowed = !liked
     val likeNum = voteState?.likeNum ?: comment.likeNum
@@ -597,7 +598,7 @@ private fun CommentActions(
                     onClick = { actions.onLikeClicked(comment.id, parentCommentId) },
                     selected = liked,
                     tint = if (liked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    enabled = actions.interactionsEnabled && !pending && !coolingDown && likeAllowed,
+                    enabled = voteEnabled && !pending && !coolingDown && likeAllowed,
                     coolingDown = coolingDown && likeAllowed,
                     cooldownProgress = { cooldownProgress.value },
                 )
@@ -609,7 +610,7 @@ private fun CommentActions(
                     countLabel = stringResource(Res.string.comment_dislike_count, hateNum.toString()),
                     onClick = { actions.onDislikeClicked(comment.id, parentCommentId) },
                     selected = disliked,
-                    enabled = actions.interactionsEnabled && !pending && !coolingDown && dislikeAllowed,
+                    enabled = voteEnabled && !pending && !coolingDown && dislikeAllowed,
                     coolingDown = coolingDown && dislikeAllowed,
                     cooldownProgress = { cooldownProgress.value },
                 )

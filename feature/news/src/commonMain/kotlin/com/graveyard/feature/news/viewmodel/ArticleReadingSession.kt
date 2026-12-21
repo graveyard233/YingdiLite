@@ -1,5 +1,6 @@
 package com.graveyard.feature.news.viewmodel
 
+import com.graveyard.core.data.comment.CommentVoteCoordinator
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.CommentRepository
 import kotlinx.coroutines.CoroutineScope

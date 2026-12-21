@@ -113,6 +113,11 @@ internal fun CommunityAppNavEntry(
                 parentOwner = navigator.state.rememberEntryViewModelStoreOwner(ownerTabKey, key.post.contentKey()),
                 commentId = key.commentId,
                 interactive = interactive,
+                authState = authState,
+                authResult = authResult,
+                onTakeAuthResult = { if (active()) onTakeAuthResult(it) else null },
+                onRequireLogin = { action, message -> if (active()) onRequireLogin(action, message) },
+                canInteractNow = ::active,
                 onBack = { if (active()) navigator.goBack() },
                 onImageClick = { urls, index ->
                     if (active()) navigator.openImages(urls, index, source = key)

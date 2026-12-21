@@ -22,6 +22,7 @@ import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
 import com.graveyard.feature.community.ui.postDetail.component.nativePostSections
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentBlocklist
+import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentVotes
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostContentViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostInteractionFeedback
@@ -63,7 +64,9 @@ fun CommunityPostDetailRouteScreen(
     onScanningCardOpen: (ArticleScanningCardOpen) -> Unit = {},
 ) {
     val content = koinViewModel<CommunityPostContentViewModel> { parametersOf(postId) }
-    val viewModel = koinViewModel<CommunityPostDetailViewModel> { parametersOf(postId, content.state) }
+    val viewModel = koinViewModel<CommunityPostDetailViewModel> {
+        parametersOf(postId, content.state, content.votes)
+    }
     val state by content.state.collectAsState()
     val commentsAvailable = state.commentsAvailable
     val session = viewModel.comments.collectAsState().value
@@ -71,6 +74,10 @@ fun CommunityPostDetailRouteScreen(
     val snackbar = remember { SnackbarHostState() }
     val blocklist = rememberCommunityCommentBlocklist(
         viewModel.blocklist, interactive && commentsAvailable && !presentation.repliesVisible, snackbar,
+    )
+    val commentVotes = rememberCommunityCommentVotes(
+        viewModel.votes, postId, interactive, commentsAvailable, authState, authResult,
+        onTakeAuthResult, onRequireLogin, canInteractNow, snackbar,
     )
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
@@ -265,6 +272,7 @@ fun CommunityPostDetailRouteScreen(
                 commentOrder = session.order,
                 commentSections = sections,
                 blocklist = blocklist.forPane(visible),
+                votes = commentVotes,
                 includeInlineComments = !presentation.panesSideBySide,
                 presentation = presentation,
                 snackbarHostState = snackbar,
@@ -290,7 +298,7 @@ fun CommunityPostDetailRouteScreen(
         },
         comments = { visible, commentsFocus, toolbarCollapsedFraction, backToBody, viewReplies ->
             CommunityPostCommentsPage(
-                session.order, sections, commentsList, blocklist.forPane(visible), presentation,
+                session.order, sections, commentsList, blocklist.forPane(visible), commentVotes, presentation,
                 contentVisible = visible,
                 commentsFocus = commentsFocus,
                 toolbarCollapsedFraction = toolbarCollapsedFraction,

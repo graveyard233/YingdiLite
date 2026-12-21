@@ -35,6 +35,7 @@ internal fun LazyListScope.communityPostInlineCommentItems(
     sections: CommunityCommentSections?,
     replyCount: Int,
     blocklist: CommunityCommentBlocklist,
+    votes: CommunityCommentVoteUi,
     controlsEnabled: Boolean,
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: ((Long) -> Unit)?,
@@ -97,7 +98,7 @@ internal fun LazyListScope.communityPostInlineCommentItems(
         }
         items(hot, key = { "inline-hot-${it.mainComment.id}" }, contentType = { "inline-comment" }) { thread ->
             CommunityCommentItem(
-                thread, blocklist, onImageClick, onViewReplies,
+                thread, blocklist, votes, onImageClick, onViewReplies,
                 showDivider = !hasNormal || thread.mainComment.id != hot.last().mainComment.id,
             )
         }
@@ -111,7 +112,7 @@ internal fun LazyListScope.communityPostInlineCommentItems(
             )
         }
     }
-    normalCommentItems(sections, "inline-", controlsEnabled, blocklist, onImageClick, onViewReplies)
+    normalCommentItems(sections, "inline-", controlsEnabled, blocklist, votes, onImageClick, onViewReplies)
     commentAppendItems(sections, "inline-")
 }
 

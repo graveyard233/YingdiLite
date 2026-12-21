@@ -1,4 +1,4 @@
-package com.graveyard.feature.news.viewmodel
+package com.graveyard.core.data.comment
 
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.repository.AuthRepository
@@ -37,10 +37,10 @@ data class CommentVoteUiState(
     val isCoolingDown: Boolean get() = cooldownUntilMillis > nowMillis()
 }
 
-internal data class CommentVoteFeedback(val id: Long, val userId: Long, val error: DataError)
+data class CommentVoteFeedback(val id: Long, val userId: Long, val error: DataError)
 
-/** Confirmed comment votes shared within one article reading session. */
-internal class CommentVoteCoordinator(
+/** Shared by readers of one post. Only comments that have been acted on need overrides. */
+class CommentVoteCoordinator(
     private val postId: Long,
     private val scope: CoroutineScope,
     private val repository: CommentRepository,
@@ -60,19 +60,15 @@ internal class CommentVoteCoordinator(
                 .mapKeys { it.key.commentId }
         }
 
-    /** Accept only fresh network results; cached rows must never overwrite confirmed votes. */
     fun acceptRemoteComments(userId: Long, comments: List<Comment>) {
         mutableStates.update { states ->
+            if (states.isEmpty()) return@update states
             val updated = states.toMutableMap()
-            comments.forEach { comment ->
+            for (comment in comments) {
                 val key = CommentVoteKey(userId, comment.id)
-                val before = states[key]
-                if (before != null && !before.isPending) {
-                    updated[key] = before.copy(
-                        vote = comment.action,
-                        likeNum = comment.likeNum,
-                        hateNum = comment.hateNum,
-                    )
+                val before = states[key] ?: continue
+                if (!before.isPending) {
+                    updated[key] = comment.voteState().copy(cooldownUntilMillis = before.cooldownUntilMillis)
                 }
             }
             updated
@@ -82,36 +78,35 @@ internal class CommentVoteCoordinator(
     fun consumeFeedback(id: Long): CommentVoteFeedback? =
         mutableFeedback.getAndUpdate { items -> items.filterNot { it.id == id } }.firstOrNull { it.id == id }
 
+    /** Toggle a button press. Login continuations can use setVote to preserve the original intent. */
+    fun vote(
+        userId: Long,
+        comment: Comment,
+        target: CommentVote,
+        onFailure: ((DataError) -> Unit)? = null,
+    ) {
+        if (target == CommentVote.None) return
+        val current = mutableStates.value[CommentVoteKey(userId, comment.id)]?.vote ?: comment.action
+        setVote(userId, comment, if (current == target) CommentVote.None else target, onFailure)
+    }
+
     @OptIn(ExperimentalTime::class)
-    fun vote(userId: Long, comment: Comment, target: CommentVote) {
-        if (postId <= 0L || userId <= 0L || comment.id <= 0L ||
-            !comment.isVisible || comment.authorDelete || target == CommentVote.None
-        ) return
+    fun setVote(
+        userId: Long,
+        comment: Comment,
+        desired: CommentVote,
+        onFailure: ((DataError) -> Unit)? = null,
+    ) {
+        if (postId <= 0L || userId <= 0L || !comment.canVote()) return
         val key = CommentVoteKey(userId, comment.id)
-        if (requestJobs[key]?.isActive == true) return
-        val current = mutableStates.value[key] ?: CommentVoteUiState(
-            vote = comment.action,
-            likeNum = comment.likeNum.coerceAtLeast(0),
-            hateNum = comment.hateNum.coerceAtLeast(0),
-        )
-        if (current.isCoolingDown || current.isPending) return
-        val action = when (target) {
-            CommentVote.Like -> when (current.vote) {
-                CommentVote.None -> CommentVoteAction.Like
-                CommentVote.Like -> CommentVoteAction.CancelLike
-                CommentVote.Dislike -> return
-            }
-            CommentVote.Dislike -> when (current.vote) {
-                CommentVote.None -> CommentVoteAction.Dislike
-                CommentVote.Dislike -> CommentVoteAction.CancelDislike
-                CommentVote.Like -> return
-            }
-            CommentVote.None -> return
-        }
+        val current = mutableStates.value[key] ?: comment.voteState()
+        if (current.isCoolingDown || current.isPending || requestJobs[key]?.isActive == true) return
+        val action = current.vote.actionTo(desired) ?: return
         mutableStates.update { it + (key to current.copy(isPending = true)) }
         // Register before starting, including when the repository completes without suspension.
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
+                if ((authRepository.state.value as? AuthState.Authenticated)?.userId != userId) return@launch
                 val result = repository.setCommentVote(postId, comment.id, action, userId)
                 currentCoroutineContext().ensureActive()
                 if ((authRepository.state.value as? AuthState.Authenticated)?.userId != userId) {
@@ -153,8 +148,12 @@ internal class CommentVoteCoordinator(
                         }
                     }
                     is DataResult.Failure -> {
-                        val item = CommentVoteFeedback(++feedbackId, userId, result.error)
-                        mutableFeedback.update { it + item }
+                        if (onFailure != null) {
+                            onFailure(result.error)
+                        } else {
+                            val item = CommentVoteFeedback(++feedbackId, userId, result.error)
+                            mutableFeedback.update { it + item }
+                        }
                     }
                 }
             } finally {
@@ -185,3 +184,21 @@ internal class CommentVoteCoordinator(
 
 @OptIn(ExperimentalTime::class)
 private fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
+
+private fun Comment.canVote() = id > 0L && isVisible && !authorDelete
+
+private fun Comment.voteState() = CommentVoteUiState(
+    vote = action,
+    likeNum = likeNum.coerceAtLeast(0),
+    hateNum = hateNum.coerceAtLeast(0),
+)
+
+private fun CommentVote.actionTo(desired: CommentVote): CommentVoteAction? = when (this) {
+    CommentVote.None -> when (desired) {
+        CommentVote.Like -> CommentVoteAction.Like
+        CommentVote.Dislike -> CommentVoteAction.Dislike
+        CommentVote.None -> null
+    }
+    CommentVote.Like -> if (desired == CommentVote.None) CommentVoteAction.CancelLike else null
+    CommentVote.Dislike -> if (desired == CommentVote.None) CommentVoteAction.CancelDislike else null
+}

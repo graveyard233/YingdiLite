@@ -13,8 +13,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.designsystem.component.comment.RepliesScaffold
+import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
+import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentBlocklist
+import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentVotes
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostContentViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostRepliesViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -26,6 +30,11 @@ fun CommunityPostRepliesRouteScreen(
     parentOwner: ViewModelStoreOwner,
     commentId: Long,
     interactive: Boolean,
+    authState: AuthState,
+    authResult: AuthResult?,
+    onTakeAuthResult: (AuthResult) -> AuthResult?,
+    onRequireLogin: (AuthContinuation, String) -> Unit,
+    canInteractNow: () -> Boolean,
     onBack: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
 ) {
@@ -34,15 +43,21 @@ fun CommunityPostRepliesRouteScreen(
     }
     val state by content.state.collectAsState()
     val list = rememberLazyListState()
+    val viewModel = koinViewModel<CommunityPostRepliesViewModel> {
+        parametersOf(commentId, content.state, content.votes)
+    }
+    val snackbar = remember { SnackbarHostState() }
+    val votes = rememberCommunityCommentVotes(
+        viewModel.votes, postId, interactive, state.commentsAvailable, authState, authResult,
+        onTakeAuthResult, onRequireLogin, canInteractNow, snackbar,
+    )
     if (!state.commentsAvailable) {
         RepliesScaffold(listState = list, replyCount = null, onBack = onBack, showReplyBar = false) {
             CommentsUnavailable(it)
         }
         return
     }
-    val viewModel = koinViewModel<CommunityPostRepliesViewModel> { parametersOf(commentId, content.state) }
     val session by viewModel.uiState.collectAsState()
-    val snackbar = remember { SnackbarHostState() }
     val blocklist = rememberCommunityCommentBlocklist(viewModel.blocklist, interactive, snackbar)
     val metadata by viewModel.metadata.collectAsState()
     val replies = viewModel.replies.collectAsLazyPagingItems()
@@ -60,6 +75,7 @@ fun CommunityPostRepliesRouteScreen(
         order = session.order,
         list = list,
         blocklist = blocklist,
+        votes = votes,
         interactive = interactive,
         onBack = onBack,
         snackbarHost = { SnackbarHost(snackbar) },

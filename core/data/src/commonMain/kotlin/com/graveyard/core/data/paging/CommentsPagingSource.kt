@@ -74,17 +74,22 @@ internal class CommentsPagingSource(
             val (pageData, metadata, remoteComments) = withContext(Dispatchers.Default) {
                 val normal = rawNormalComments.distinctBy { it.mainComment.comment.id }
                     .map { it.toCommentThread() }
-                val hot = response.hotComments.orEmpty().distinctBy { it.mainComment.comment.id }
-                    .map { it.toCommentThread() }
+                // Later pages carry placeholders, never authoritative viewer actions.
+                val hot = if (isFirstPage && order == CommentOrder.Hot) {
+                    response.hotComments.orEmpty().distinctBy { it.mainComment.comment.id }
+                        .map { it.toCommentThread() }
+                } else emptyList()
                 val data = normal.filter { it.mainComment.id !in loadedCommentIds }
                 val firstPageMetadata = if (isFirstPage) {
                     CommentsMetadata(
-                        if (order == CommentOrder.Hot) hot else emptyList(),
+                        hot,
                         response.hotNum,
                         normalTotal,
                     )
                 } else null
-                val comments = (hot + normal).flatMap { listOf(it.mainComment) + it.replies }
+                val comments = (hot + data).filter { it.mainComment.isVisible }
+                    .distinctBy { it.mainComment.id }
+                    .flatMap { listOf(it.mainComment) + it.replies.filter { reply -> reply.isVisible } }
                     .distinctBy { it.id }
                 Triple(data, firstPageMetadata, comments)
             }
