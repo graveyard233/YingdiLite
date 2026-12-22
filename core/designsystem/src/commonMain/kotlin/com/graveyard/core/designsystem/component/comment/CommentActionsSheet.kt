@@ -1,4 +1,4 @@
-package com.graveyard.feature.news.ui.articleDetail.component
+package com.graveyard.core.designsystem.component.comment
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,6 +16,7 @@ import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
@@ -29,27 +30,58 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
-import com.graveyard.feature.news.viewmodel.CommentActionsState
-import com.graveyard.feature.news.viewmodel.CommentEditorController
+import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import yingdilite.feature.news.generated.resources.Res
-import yingdilite.feature.news.generated.resources.relationship_back
+import yingdilite.core.designsystem.generated.resources.Res
+import yingdilite.core.designsystem.generated.resources.comment_action_failed
+import yingdilite.core.designsystem.generated.resources.comment_action_network
+import yingdilite.core.designsystem.generated.resources.comment_action_timeout
+import yingdilite.core.designsystem.generated.resources.comment_deleted_success
+import yingdilite.core.designsystem.generated.resources.local_block_action_failed
+import yingdilite.core.designsystem.generated.resources.local_user_blocked
+import yingdilite.core.designsystem.generated.resources.local_user_unblocked
+import yingdilite.core.designsystem.generated.resources.relationship_back
+import yingdilite.core.designsystem.generated.resources.relationship_blocked
+import yingdilite.core.designsystem.generated.resources.relationship_followed
+import yingdilite.core.designsystem.generated.resources.relationship_unblocked
+import yingdilite.core.designsystem.generated.resources.relationship_unfollowed
+
+/** The app binds domain state once. Each feature places the resulting sheet inside its own pane. */
+typealias CommentSheetContent = @Composable () -> Unit
+
+typealias CommentActionsHost<T> = @Composable (
+    controller: T,
+    interactive: Boolean,
+    snackbar: SnackbarHostState,
+    authResult: AuthResult?,
+    takeResult: (AuthResult) -> AuthResult?,
+    canInteract: () -> Boolean,
+    login: (String) -> Unit,
+) -> CommentSheetContent?
+
+object CommentActionStrings {
+    val deleted get() = Res.string.comment_deleted_success
+    val followed get() = Res.string.relationship_followed
+    val unfollowed get() = Res.string.relationship_unfollowed
+    val blocked get() = Res.string.relationship_blocked
+    val unblocked get() = Res.string.relationship_unblocked
+    val locallyBlocked get() = Res.string.local_user_blocked
+    val locallyUnblocked get() = Res.string.local_user_unblocked
+    val localFailure get() = Res.string.local_block_action_failed
+    val failure get() = Res.string.comment_action_failed
+    val network get() = Res.string.comment_action_network
+    val timeout get() = Res.string.comment_action_timeout
+}
 
 /** 页面状态控制的临时菜单；遮罩、拖动和返回均限制在当前评论窗格。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CommentActionsSheet(
-    state: CommentActionsState,
-    editor: CommentEditorController,
+fun CommentActionsSheet(
     interactive: Boolean,
     onDismiss: () -> Unit,
-    onLogin: (String) -> Unit,
-    onCompleted: (String) -> Unit,
+    content: @Composable () -> Unit,
 ) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -57,12 +89,6 @@ internal fun CommentActionsSheet(
     )
     val scope = rememberCoroutineScope()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
-    val backState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
-    NavigationBackHandler(
-        state = backState,
-        isBackEnabled = interactive,
-        onBackCompleted = onDismiss,
-    )
     LaunchedEffect(sheetState) {
         sheetState.expand()
     }
@@ -85,18 +111,7 @@ internal fun CommentActionsSheet(
         containerColor = Color.Transparent,
         sheetContent = {
             Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))) {
-                if (state.deleteCommentId != null) {
-                    OwnCommentActionsSheetContent(editor, state.deleteCommentId, interactive, onDismiss)
-                } else {
-                    UserRelationshipSheetContent(
-                        targetUserId = state.targetUserId,
-                        targetUsername = state.targetUsername,
-                        targetAvatarUrl = state.targetAvatarUrl,
-                        interactive = interactive,
-                        onLogin = onLogin,
-                        onCompleted = onCompleted,
-                    )
-                }
+                content()
             }
         },
     ) {

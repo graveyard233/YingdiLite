@@ -18,6 +18,7 @@ import com.graveyard.feature.community.ui.postDetail.screen.CommunityPostDetailR
 import com.graveyard.feature.community.ui.postDetail.screen.CommunityPostRepliesRouteScreen
 import com.graveyard.yingdilite.navigation.cards.openCard
 import com.graveyard.yingdilite.navigation.cards.openDeck
+import com.graveyard.yingdilite.navigation.commentActionsHost
 import com.graveyard.yingdilite.navigation.news.openArticleFromCurrentStack
 import com.graveyard.yingdilite.navigation.openImages
 
@@ -71,6 +72,7 @@ internal fun CommunityAppNavEntry(
                 if (active()) navigator.openDeck(game, id, source = key)
             }
             CommunityPostDetailRouteScreen(
+                actionsHost = commentActionsHost,
                 postId = key.postId,
                 title = key.title,
                 rawType = key.rawType,
@@ -109,6 +111,7 @@ internal fun CommunityAppNavEntry(
         is CommunityPostRepliesRoute -> {
             fun active() = interactive && canInteractNow() && navigator.state.currentKey == key
             CommunityPostRepliesRouteScreen(
+                actionsHost = commentActionsHost,
                 postId = key.post.postId,
                 parentOwner = navigator.state.rememberEntryViewModelStoreOwner(ownerTabKey, key.post.contentKey()),
                 commentId = key.commentId,

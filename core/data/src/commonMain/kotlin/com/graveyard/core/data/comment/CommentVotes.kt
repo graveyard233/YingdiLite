@@ -56,16 +56,18 @@ class CommentVoteAccount internal constructor(
 class PostVotes internal constructor(
     val postId: Long,
     comments: CommentRepository,
-    auth: AuthRepository,
+    internal val auth: AuthRepository,
 ) {
     internal var readers = 0
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val deletions = CommentDeletionStore(scope, comments, auth)
     private val current = MutableStateFlow(CommentVoteAccount(null, null))
     val account: StateFlow<CommentVoteAccount> = current.asStateFlow()
 
     init {
         scope.launch {
             auth.state.map { (it as? AuthState.Authenticated)?.userId }.distinctUntilChanged().collect { id ->
+                deletions.cancelPending()
                 current.value.coordinator?.close()
                 current.value = CommentVoteAccount(
                     id, id?.let { CommentVoteCoordinator(postId, it, scope, comments, auth) },
@@ -100,7 +102,8 @@ class CommentVoteSource(
     private fun canVote(comment: Comment): Boolean {
         val blocked = blocklist.state.value.snapshot?.blockedUserIds ?: return false
         return canVotePost() && comment.id > 0 && comment.isVisible &&
-            !comment.authorDelete && comment.author.id !in blocked
+            !comment.authorDelete && comment.id !in post.deletions.state.value.deletedIds &&
+            comment.author.id !in blocked
     }
 
     fun prepareLogin(comment: Comment, direction: CommentVote): CommentVoteIntent? {

@@ -1,67 +1,68 @@
 package com.graveyard.feature.news.ui.articleDetail.screen
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.remember
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.comment.CommentActionsController
 import com.graveyard.core.data.post.PostInteractionFeedback
 import com.graveyard.core.data.post.PostInteractionState
-import com.graveyard.core.model.post.PostVote
-import com.graveyard.core.model.post.PostVoteCooldownMillis
-import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.result.DataError
-import com.graveyard.core.model.comment.CommentVote
+import com.graveyard.core.designsystem.component.ReplyTarget
+import com.graveyard.core.designsystem.component.comment.CommentActionsHost
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
+import com.graveyard.core.designsystem.navigation.auth.UserRelationshipAuthAction
+import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
+import com.graveyard.core.model.comment.CommentVote
+import com.graveyard.core.model.post.PostVote
+import com.graveyard.core.model.post.PostVoteCooldownMillis
 import com.graveyard.feature.news.navigation.ArticleAuthAction
-import com.graveyard.feature.news.navigation.UserRelationshipAuthAction
-import com.graveyard.feature.news.navigation.toAuthAction
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import com.graveyard.feature.news.navigation.NewsPresentation
-import com.graveyard.core.designsystem.component.ReplyTarget
-import com.graveyard.feature.news.ui.articleDetail.component.rememberArticleCommentVoteBinding
+import com.graveyard.feature.news.navigation.toAuthAction
 import com.graveyard.feature.news.ui.articleDetail.component.CommentEditorFeedback
-import com.graveyard.feature.news.ui.articleDetail.component.CommentActionFeedback
-import com.graveyard.feature.news.ui.articleDetail.component.CommentActionsSheet
-import com.graveyard.feature.news.ui.articleDetail.component.LocalBlocklistFeedback
-import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.feature.news.ui.articleDetail.component.HearthstoneCardDialog
+import com.graveyard.feature.news.ui.articleDetail.component.LocalBlocklistFeedback
+import com.graveyard.feature.news.ui.articleDetail.component.rememberArticleCommentVoteBinding
 import com.graveyard.feature.news.ui.articleDetail.component.toAuthAction
-import com.graveyard.feature.news.viewmodel.CommentMutationState
-import yingdilite.feature.news.generated.resources.article_auth_comment
 import com.graveyard.feature.news.viewmodel.ArticleViewModel
-import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.compose.resources.getString
+import com.graveyard.feature.news.viewmodel.CommentMutationState
 import kotlinx.coroutines.launch
-import yingdilite.feature.news.generated.resources.Res
-import yingdilite.feature.news.generated.resources.article_auth_like
-import yingdilite.feature.news.generated.resources.article_auth_hate
-import yingdilite.feature.news.generated.resources.article_auth_collect
-import yingdilite.feature.news.generated.resources.article_comment_auth_dislike
-import yingdilite.feature.news.generated.resources.article_comment_auth_like
-import yingdilite.feature.news.generated.resources.article_interaction_sync_failed
-import yingdilite.feature.news.generated.resources.article_interaction_failed
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_already_hated
 import yingdilite.feature.news.generated.resources.article_already_liked
+import yingdilite.feature.news.generated.resources.article_auth_collect
+import yingdilite.feature.news.generated.resources.article_auth_comment
+import yingdilite.feature.news.generated.resources.article_auth_hate
+import yingdilite.feature.news.generated.resources.article_auth_like
 import yingdilite.feature.news.generated.resources.article_card_unsupported_game
+import yingdilite.feature.news.generated.resources.article_comment_auth_dislike
+import yingdilite.feature.news.generated.resources.article_comment_auth_like
+import yingdilite.feature.news.generated.resources.article_interaction_failed
+import yingdilite.feature.news.generated.resources.article_interaction_sync_failed
 import yingdilite.feature.news.generated.resources.news_error_parsing
 
 @Composable
 fun ArticleRouteScreen(
+    actionsHost: CommentActionsHost<CommentActionsController>,
     articleId: String,
     articleTitle: String,
     onBack: () -> Unit,
@@ -90,9 +91,11 @@ fun ArticleRouteScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val cardState by viewModel.hearthstoneCardState.collectAsStateWithLifecycle()
     val cardDialogVisible = presentation.interactive && cardState != null
-    val commentActionsState by viewModel.commentActionsState.collectAsStateWithLifecycle()
-    val commentActionMessage by viewModel.commentActionMessage.collectAsStateWithLifecycle()
-    val commentActionsVisible = commentActionsState != null && !presentation.repliesVisible
+    val menu = actionsHost(
+        viewModel.commentActions, presentation.interactive && !presentation.repliesVisible && !cardDialogVisible,
+        commentsSnackbarHostState, authResult, onTakeAuthResult, canInteractNow,
+    ) { onRequireLogin(UserRelationshipAuthAction, it) }
+    val commentActionsVisible = menu != null && !presentation.repliesVisible
     val interaction by viewModel.interaction.collectAsState(initial = PostInteractionState())
     val interactionFeedback by viewModel.interactionFeedback.collectAsStateWithLifecycle()
     val voteCooldownProgress = remember { Animatable(1f) }
@@ -132,7 +135,7 @@ fun ArticleRouteScreen(
     val commentMessage = stringResource(Res.string.article_auth_comment)
     val openEditor: (ReplyTarget) -> Unit = open@{ target ->
         if (!presentation.interactive || authState == AuthState.Restoring || authResult != null) return@open
-        viewModel.dismissCommentActions()
+        viewModel.commentActions.dismiss()
         when (authState) {
             AuthState.Guest -> onRequireLogin(target.toAuthAction(), commentMessage)
             is AuthState.Authenticated -> editor.open(target)
@@ -154,7 +157,7 @@ fun ArticleRouteScreen(
             }
             return
         }
-        viewModel.dismissCommentActions()
+        viewModel.commentActions.dismiss()
         viewModel.openHearthstoneCard(id, message.cardName, message.imageUrl)
     }
     val alreadyLikedMessage = stringResource(Res.string.article_already_liked)
@@ -191,10 +194,10 @@ fun ArticleRouteScreen(
     }
     LaunchedEffect(authResult?.request?.requestId, userId, presentation.interactive, uiState.isLoading, interaction.isBusy) {
         // 评论赞踩的续接由 rememberArticleCommentVoteBinding 认领，不受文章加载和互动 isBusy 影响。
-        if (authResult?.request?.continuation is ArticleAuthAction.SetCommentVote) return@LaunchedEffect
+        if (authResult?.request?.continuation is ArticleAuthAction.SetCommentVote ||
+            authResult?.request?.continuation == UserRelationshipAuthAction) return@LaunchedEffect
         if (presentation.interactive && authResult != null && userId == authResult.userId &&
-            (authResult.request.continuation == UserRelationshipAuthAction ||
-                authResult.request.continuation is ArticleAuthAction.OpenCommentEditor ||
+            (authResult.request.continuation is ArticleAuthAction.OpenCommentEditor ||
                 viewModel.canAcceptInteraction(authResult.userId))) {
             if (!currentCanInteract()) return@LaunchedEffect
             val claimed = onTakeAuthResult(authResult) ?: return@LaunchedEffect
@@ -228,11 +231,6 @@ fun ArticleRouteScreen(
             }
         }
     }
-    CommentActionFeedback(
-        commentActionMessage,
-        presentation.interactive && !presentation.repliesVisible && !commentActionsVisible,
-        commentsSnackbarHostState, viewModel::consumeCommentActionMessage,
-    )
     LocalBlocklistFeedback(
         localBlocklistActions.feedback,
         presentation.interactive && !presentation.repliesVisible && !commentActionsVisible && !cardDialogVisible,
@@ -266,17 +264,7 @@ fun ArticleRouteScreen(
         voteCooldownProgress = { voteCooldownProgress.value },
         presentation = presentation,
         commentActionsVisible = commentActionsVisible,
-        commentActionsContent = {
-            commentActionsState?.let { state ->
-                CommentActionsSheet(
-                    state = state, editor = editor,
-                    interactive = presentation.interactive && !cardDialogVisible,
-                    onDismiss = viewModel::dismissCommentActions,
-                    onLogin = { onRequireLogin(UserRelationshipAuthAction, it) },
-                    onCompleted = viewModel::completeCommentActions,
-                )
-            }
-        },
+        commentActionsContent = { menu?.invoke() },
         onBack = onBack,
         onMoreClicked = viewModel::onMoreClicked,
         readingState = viewModel.readingState,
@@ -285,7 +273,7 @@ fun ArticleRouteScreen(
         onImageClick = onImageClick,
         onDeckLinkClick = onDeckLinkClick,
         onViewReplies = { commentId ->
-            viewModel.dismissCommentActions()
+            viewModel.commentActions.dismiss()
             onViewReplies(commentId)
         },
         onCardOpen = onCardOpen,
@@ -297,10 +285,10 @@ fun ArticleRouteScreen(
         cardDialogVisible = cardDialogVisible,
         articleSnackbarHostState = articleSnackbarHostState,
         commentsSnackbarHostState = commentsSnackbarHostState,
-        onCommentMoreClicked = { comment, _ ->
-            if (presentation.interactive && !cardDialogVisible) {
-                viewModel.openCommentActions(comment)
-            }
+        onCommentMoreClicked = { comment, parentId ->
+            if (presentation.interactive && !presentation.repliesVisible && !cardDialogVisible &&
+                !editorState.visible && authResult == null && currentCanInteract()
+            ) viewModel.commentActions.open(comment, parentId)
         },
         editor = editor, editorState = editorState, mutations = mutations,
         onOpenEditor = openEditor, editorSnackbarHostState = editorSnackbarHostState,

@@ -8,7 +8,6 @@ import com.graveyard.core.data.result.requiresLogin
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.designsystem.component.ReplyAttachment
 import com.graveyard.core.designsystem.component.ReplyTarget
-import com.graveyard.core.model.comment.Comment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -21,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.uuid.Uuid
 
-enum class CommentMessage { Published, Deleted, Failed }
+enum class CommentMessage { Published, Failed }
 
 data class CommentFeedback(
     val id: Long,
@@ -37,9 +36,6 @@ data class CommentEditorState(
     val attachments: List<ReplyAttachment> = emptyList(),
     val isSending: Boolean = false,
     val error: DataError? = null,
-    val actionComment: Comment? = null,
-    val deletingId: Long? = null,
-    val actionError: DataError? = null,
     val feedback: CommentFeedback? = null,
 )
 
@@ -156,40 +152,6 @@ internal class CommentEditorController(
                 throw exception
             } finally {
                 mutableState.update { it.copy(isSending = false) }
-            }
-        }
-    }
-
-    fun showActions(comment: Comment): Boolean {
-        if (comment.author.id != currentUserId() || comment.authorDelete || !comment.isVisible ||
-            mutableState.value.deletingId != null) return false
-        mutableState.update { it.copy(actionComment = comment, actionError = null) }
-        return true
-    }
-
-    fun dismissActions() {
-        if (mutableState.value.deletingId == null) mutableState.update { it.copy(actionComment = null, actionError = null) }
-    }
-
-    fun delete() {
-        val comment = mutableState.value.actionComment ?: return
-        val userId = currentUserId() ?: return
-        if (comment.author.id != userId || mutableState.value.deletingId != null) return
-        mutableState.update { it.copy(deletingId = comment.id, actionError = null) }
-        scope.launch {
-            try {
-                when (val result = repository.deleteComment(comment.id, userId)) {
-                    is DataResult.Success -> {
-                        checkIdentity(userId)
-                        mutations.deleted(comment.id)
-                        mutableState.update { it.copy(actionComment = null, feedback = CommentFeedback(++feedbackId, CommentMessage.Deleted)) }
-                    }
-                    is DataResult.Failure -> mutableState.update {
-                        it.copy(actionError = result.error)
-                    }
-                }
-            } finally {
-                mutableState.update { it.copy(deletingId = null) }
             }
         }
     }

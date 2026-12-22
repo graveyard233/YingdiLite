@@ -57,7 +57,13 @@ data class CommentItemActions(
     /** 只读页面仍显示操作区，查看全部回复单独由 onViewReplies 控制。 */
     val interactionsEnabled: Boolean = true,
     val voteEnabled: Boolean = interactionsEnabled,
-)
+    val moreEnabled: Boolean = interactionsEnabled,
+    val viewerId: Long? = null,
+) {
+    internal fun canOpenMenu(comment: CommentUi) =
+        moreEnabled && comment.id > 0 && comment.author.id > 0 &&
+            (!comment.isDeleted || viewerId != comment.author.id)
+}
 
 @OptIn(ExperimentalTime::class)
 private fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()

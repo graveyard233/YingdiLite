@@ -28,6 +28,7 @@ import yingdilite.feature.news.generated.resources.article_comment_vote_missing
 
 internal class ArticleCommentVoteBinding(
     val states: Map<Long, CommentVoteVisualState> = emptyMap(),
+    private val viewerId: Long? = null,
     private val onClick: ((Comment, CommentVote) -> Unit)? = null,
 ) {
     /** A hidden pager page or a page under a sheet keeps its vote states but ignores clicks. */
@@ -45,6 +46,8 @@ internal class ArticleCommentVoteBinding(
         onReplyClick = { id, parentId -> find(id)?.let { onReplyClick(it, parentId) } },
         onViewReplies = onViewReplies,
         voteEnabled = onClick != null,
+        moreEnabled = onClick != null,
+        viewerId = viewerId,
     )
 }
 
@@ -117,7 +120,7 @@ internal fun rememberArticleCommentVoteBinding(
     if (!interactive || !available || authState == AuthState.Restoring || authResult != null ||
         viewer.userId != userId
     ) return ArticleCommentVoteBinding(states)
-    return ArticleCommentVoteBinding(states) { comment, direction ->
+    return ArticleCommentVoteBinding(states, userId) { comment, direction ->
         if (active()) {
             if (guest) {
                 source.prepareLogin(comment, direction)?.let { intent ->

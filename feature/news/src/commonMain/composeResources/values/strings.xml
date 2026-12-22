@@ -98,11 +98,7 @@
     <string name="article_interaction_failed">Could not update your reaction. Please try again.</string>
     <string name="article_auth_comment">Sign in to comment</string>
     <string name="article_comment_published">Comment published</string>
-    <string name="article_comment_deleted_success">Comment deleted</string>
     <string name="article_comment_operation_failed">Could not update the comment. Please try again.</string>
-    <string name="article_comment_delete">Delete comment</string>
-    <string name="article_comment_delete_cancel">Cancel</string>
-    <string name="article_comment_delete_confirm">Delete this comment?</string>
     <!-- Article card lookup -->
     <string name="article_card_title">Hearthstone card</string>
     <string name="article_card_loading">Loading card…</string>
@@ -111,28 +107,4 @@
     <string name="article_card_attack">Attack: %1$d</string>
     <string name="article_card_health">Health: %1$d</string>
     <string name="article_card_series">Set: %1$s</string>
-    <!-- User relationship actions -->
-    <string name="relationship_follow">Follow</string>
-    <string name="relationship_unfollow">Unfollow</string>
-    <string name="relationship_block">Block user</string>
-    <string name="relationship_unblock">Unblock user</string>
-    <string name="relationship_followed">Following</string>
-    <string name="relationship_unfollowed">Unfollowed</string>
-    <string name="relationship_blocked">User blocked</string>
-    <string name="relationship_unblocked">User unblocked</string>
-    <string name="relationship_block_confirm">Confirm block</string>
-    <string name="relationship_block_explanation">Their posts will no longer appear in recommendations, and they will not be able to message, comment on, or mention you. You may still see their posts and comments in News and Community.</string>
-    <string name="relationship_back">Back</string>
-    <string name="relationship_login_hint">Sign in to follow or block this user</string>
-    <string name="relationship_login">Sign in</string>
-    <string name="relationship_load_failed">Could not load relationship</string>
-    <string name="relationship_self">You cannot follow or block yourself</string>
-    <string name="local_block_user">Block user locally</string>
-    <string name="local_unblock_user">Unblock user locally</string>
-    <string name="local_block_explanation">Hide this user’s comments and posts on this device.</string>
-    <string name="local_block_loading">Loading local blocklist…</string>
-    <string name="local_block_load_failed">Could not load the local blocklist. Please retry.</string>
-    <string name="local_block_action_failed">Could not save the local blocklist. Please retry.</string>
-    <string name="local_user_blocked">User blocked locally</string>
-    <string name="local_user_unblocked">User unblocked locally</string>
 </resources>

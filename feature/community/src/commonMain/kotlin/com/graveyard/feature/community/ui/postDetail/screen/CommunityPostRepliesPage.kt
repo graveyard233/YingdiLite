@@ -33,7 +33,7 @@ import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.feature.community.ui.component.CommunityErrorState
 import com.graveyard.feature.community.ui.component.communityErrorMessage
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentBlocklist
-import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentVoteBinding
+import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentActionsBinding
 import com.graveyard.feature.community.ui.postDetail.component.toCommentUi
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
@@ -48,14 +48,14 @@ internal fun CommunityPostRepliesPage(
     order: CommentReplyOrder,
     list: LazyListState,
     blocklist: CommunityCommentBlocklist,
-    votes: CommunityCommentVoteBinding = CommunityCommentVoteBinding(),
+    commentActions: CommunityCommentActionsBinding = CommunityCommentActionsBinding(),
     interactive: Boolean,
     snackbarHost: @Composable () -> Unit,
     onBack: () -> Unit,
     onToggleOrder: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
 ) {
-    val root = metadata?.mainComment
+    val root = metadata?.mainComment?.let(commentActions.deletions::applyComment)
     val blocked = blocklist.blockedUserIds
     val snapshot = replies.itemSnapshotList
     val refresh = replies.loadState.refresh
@@ -92,8 +92,8 @@ internal fun CommunityPostRepliesPage(
                                 isManager = metadata?.isManager == true,
                                 isRoot = true,
                                 onImageClick = onImageClick,
-                                voteStates = votes.states,
-                                actions = votes.actions { root },
+                                voteStates = commentActions.states,
+                                actions = commentActions.actions { root },
                                 blockedUserIds = blocked,
                                 pendingUnblockUserIds = blocklist.pendingUserIds,
                                 onUnblockUser = blocklist.onUnblock,
@@ -126,15 +126,15 @@ internal fun CommunityPostRepliesPage(
                             contentType = { "reply" },
                         ) { index ->
                             if (interactive && replies.itemSnapshotList === snapshot) replies[index]
-                            val reply = snapshot[index] ?: return@items
+                            val reply = snapshot[index]?.let(commentActions.deletions::applyComment) ?: return@items
                             CommentThreadItem(
                                 comment = reply.toCommentUi(),
                                 parentCommentId = root.id,
                                 isManager = false,
                                 isRoot = false,
                                 onImageClick = onImageClick,
-                                voteStates = votes.states,
-                                actions = votes.actions { reply },
+                                voteStates = commentActions.states,
+                                actions = commentActions.actions { reply },
                                 blockedUserIds = blocked,
                                 pendingUnblockUserIds = blocklist.pendingUserIds,
                                 onUnblockUser = blocklist.onUnblock,

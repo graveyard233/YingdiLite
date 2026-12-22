@@ -93,7 +93,7 @@ import com.graveyard.feature.mine.ui.localBlocklist.screen.LocalBlocklistRouteSc
 import com.graveyard.feature.mine.ui.readHistory.ReadHistoryRouteScreen
 import com.graveyard.feature.news.navigation.ArticleRoute
 import com.graveyard.feature.news.navigation.ArticleAuthAction
-import com.graveyard.feature.news.navigation.UserRelationshipAuthAction
+import com.graveyard.core.designsystem.navigation.auth.UserRelationshipAuthAction
 import com.graveyard.feature.news.navigation.ArticleRepliesRoute
 import com.graveyard.feature.news.navigation.NewsRoute
 import com.graveyard.feature.news.ui.articleDetail.screen.ArticleRouteScreen
@@ -588,6 +588,7 @@ private fun AppNavEntry(
             LocalNewsPresentation provides LocalNewsPresentation.current.copy(interactive = interactive),
         ) {
             ArticleRouteScreen(
+                actionsHost = commentActionsHost,
                 articleId = key.articleId,
                 articleTitle = key.articleTitle,
                 replyNum = key.replyNum,
@@ -641,6 +642,7 @@ private fun AppNavEntry(
                 parametersOf(key.article.articleId, key.article.articleTitle)
             }
             ArticleRepliesRouteScreen(
+                actionsHost = commentActionsHost,
                 readingSession = articleViewModel.readingSession,
                 articleId = key.article.articleId,
                 commentId = key.commentId,

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
 import androidx.paging.filter
 import androidx.paging.map
+import com.graveyard.core.data.comment.CommentActionsController
 import com.graveyard.core.data.comment.CommentBlocklistController
 import com.graveyard.core.data.comment.CommentVoteSource
 import com.graveyard.core.data.comment.PostVotes
@@ -42,6 +43,7 @@ internal class CommunityPostDetailViewModel(
             ?: CommentOrder.Hot,
     ))
     val comments = session.asStateFlow()
+    val actions = CommentActionsController(viewModelScope, postVotes, settings) { content.value.commentsAvailable }
     val blocklist = CommentBlocklistController(viewModelScope, settings)
     val votes = CommentVoteSource(postVotes, blocklist) { content.value.commentsAvailable }
     private var pagingJob: Job? = null
@@ -50,6 +52,7 @@ internal class CommunityPostDetailViewModel(
         viewModelScope.launch {
             content.collect { state ->
                 if (!state.commentsAvailable) {
+                    actions.dismiss()
                     pagingJob?.cancel()
                     pagingJob = null
                     session.value = PostCommentsState(session.value.order)

@@ -9,6 +9,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.comment.CommentActionsController
+import com.graveyard.core.data.comment.CommentDeletions
 import com.graveyard.core.data.comment.CommentVoteIntent
 import com.graveyard.core.data.comment.CommentVoteSource
 import com.graveyard.core.data.result.DataError
@@ -26,16 +28,21 @@ import yingdilite.feature.community.generated.resources.community_comment_auth_l
 import yingdilite.feature.community.generated.resources.community_comment_vote_failed
 import yingdilite.feature.community.generated.resources.community_comment_vote_missing
 
-internal class CommunityCommentVoteBinding(
+internal class CommunityCommentActionsBinding(
     val states: Map<Long, CommentVoteVisualState> = emptyMap(),
+    val deletions: CommentDeletions = CommentDeletions(),
+    private val viewerId: Long? = null,
+    private val onMore: ((Comment, Long) -> Unit)? = null,
     private val onClick: ((Comment, CommentVote) -> Unit)? = null,
 ) {
-    fun forPane(visible: Boolean) = if (visible) this else CommunityCommentVoteBinding(states)
+    fun forPane(visible: Boolean) = if (visible) this else CommunityCommentActionsBinding(states, deletions)
 
     fun actions(onViewReplies: ((Long) -> Unit)? = null, find: (Long) -> Comment?): CommentItemActions =
         CommentItemActions(
             interactionsEnabled = false,
-            onMoreClicked = { _, _ -> },
+            moreEnabled = onMore != null,
+            viewerId = viewerId,
+            onMoreClicked = { id, parentId -> find(id)?.let { onMore?.invoke(it, parentId) } },
             onViewReplies = onViewReplies,
             voteEnabled = onClick != null,
             onLikeClicked = { id, _ -> find(id)?.let { onClick?.invoke(it, CommentVote.Like) } },
@@ -45,8 +52,9 @@ internal class CommunityCommentVoteBinding(
 
 /** Each route consumes its own auth result and feedback. Both Pager pages use the same callbacks. */
 @Composable
-internal fun rememberCommunityCommentVoteBinding(
+internal fun rememberCommunityCommentActionsBinding(
     source: CommentVoteSource,
+    actions: CommentActionsController,
     postId: Long,
     interactive: Boolean,
     available: Boolean,
@@ -56,8 +64,9 @@ internal fun rememberCommunityCommentVoteBinding(
     onRequireLogin: (AuthContinuation, String) -> Unit,
     canInteractNow: () -> Boolean,
     snackbar: SnackbarHostState,
-): CommunityCommentVoteBinding {
+): CommunityCommentActionsBinding {
     val viewer by source.account.collectAsState()
+    val deletions by actions.deletions.collectAsState()
     val userId = (authState as? AuthState.Authenticated)?.userId
     val guest = authState == AuthState.Guest
     val active by rememberUpdatedState<() -> Boolean>({ interactive && available && canInteractNow() })
@@ -110,8 +119,11 @@ internal fun rememberCommunityCommentVoteBinding(
 
     if (!interactive || !available || authState == AuthState.Restoring || authResult != null ||
         viewer.userId != userId
-    ) return CommunityCommentVoteBinding(states)
-    return CommunityCommentVoteBinding(states) { comment, direction ->
+    ) return CommunityCommentActionsBinding(states, deletions)
+    return CommunityCommentActionsBinding(
+        states, deletions, userId,
+        onMore = { comment, parentId -> if (active()) actions.open(comment, parentId) },
+    ) { comment, direction ->
         if (active()) {
             if (guest) {
                 source.prepareLogin(comment, direction)?.let { intent ->

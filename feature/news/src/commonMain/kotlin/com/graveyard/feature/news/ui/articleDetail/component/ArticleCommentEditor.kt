@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
@@ -22,11 +21,9 @@ import com.graveyard.feature.news.viewmodel.CommentEditorController
 import com.graveyard.feature.news.viewmodel.CommentEditorState
 import com.graveyard.feature.news.viewmodel.CommentMessage
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.getString
 import yingdilite.feature.news.generated.resources.Res
-import yingdilite.feature.news.generated.resources.article_comment_deleted_success
 import yingdilite.feature.news.generated.resources.article_comment_operation_failed
 import yingdilite.feature.news.generated.resources.article_comment_published
 
@@ -70,31 +67,11 @@ internal fun CommentEditorFeedback(
             if (target != null) { requestLogin(target); return@collect }
             val message = when (feedback.message) {
                 CommentMessage.Published -> getString(Res.string.article_comment_published)
-                CommentMessage.Deleted -> getString(Res.string.article_comment_deleted_success)
                 CommentMessage.Failed -> (feedback.error as? DataError.Business)?.retMsg?.takeIf { it.isNotBlank() }
                     ?: getString(Res.string.article_comment_operation_failed)
                 null -> null
             }
             if (message != null) snackbar.showSnackbar(message)
-        }
-    }
-}
-
-/** 由来源页面消费 Sheet 的操作结果，复用 Scaffold 中位于底部工具栏上方的 Snackbar。 */
-@Composable
-internal fun CommentActionFeedback(
-    message: String?,
-    interactive: Boolean,
-    snackbar: SnackbarHostState,
-    onConsumed: () -> Unit,
-) {
-    val currentMessage by rememberUpdatedState(message)
-    val consume by rememberUpdatedState(onConsumed)
-    LaunchedEffect(snackbar, interactive) {
-        if (!interactive) return@LaunchedEffect
-        snapshotFlow { currentMessage }.filterNotNull().collect { pending ->
-            consume()
-            snackbar.showSnackbar(pending)
         }
     }
 }

@@ -4,15 +4,11 @@ import com.graveyard.core.data.post.PostKind
 import com.graveyard.feature.news.viewmodel.ArticleViewModel
 import com.graveyard.feature.news.viewmodel.ArticleRepliesViewModel
 import com.graveyard.feature.news.viewmodel.NewsViewModel
-import com.graveyard.feature.news.viewmodel.UserSettingViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
 val newsModule = module {
-    viewModel { parameters ->
-        UserSettingViewModel(parameters[0], get(), get())
-    }
     viewModel { parameters ->
         ArticleRepliesViewModel(
             commentRepository = get(),

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.filter
+import com.graveyard.core.data.comment.CommentActionsController
 import com.graveyard.core.data.comment.CommentBlocklistController
 import com.graveyard.core.data.comment.CommentVoteSource
 import com.graveyard.core.data.comment.PostVotes
@@ -46,6 +47,7 @@ internal class CommunityPostRepliesViewModel(
     private val content: StateFlow<PostContentState>,
     postVotes: PostVotes,
 ) : ViewModel() {
+    val actions = CommentActionsController(viewModelScope, postVotes, settings) { content.value.commentsAvailable }
     val blocklist = CommentBlocklistController(viewModelScope, settings)
     val votes = CommentVoteSource(postVotes, blocklist) { content.value.commentsAvailable }
     private val session = MutableStateFlow(
@@ -60,6 +62,7 @@ internal class CommunityPostRepliesViewModel(
         viewModelScope.launch {
             content.map { it.commentsAvailable }.distinctUntilChanged().collect { available ->
                 if (!available) {
+                    actions.dismiss()
                     session.value = session.value.copy(feed = null)
                 } else if (session.value.feed == null) {
                     session.value = createSession(session.value.order)

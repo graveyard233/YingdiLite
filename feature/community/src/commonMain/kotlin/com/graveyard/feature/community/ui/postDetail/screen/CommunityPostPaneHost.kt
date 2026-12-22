@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
@@ -42,17 +43,18 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.graveyard.core.designsystem.component.comment.CommentSheetContent
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.feature.community.navigation.CommunityPresentation
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBar
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarActions
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostToolsMenu
 import com.graveyard.feature.community.ui.postDetail.component.rememberPostToolsTransition
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_comments_unavailable
-import kotlin.math.roundToInt
 
 private const val BODY = 0
 private const val COMMENTS = 1
@@ -73,6 +75,7 @@ internal fun CommunityPostPaneHost(
     onViewReplies: (Long) -> Unit,
     likeNum: Int?,
     snackbarHostState: SnackbarHostState,
+    commentMenu: CommentSheetContent?,
     liked: Boolean = false,
     hated: Boolean = false,
     collected: Boolean = false,
@@ -95,6 +98,9 @@ internal fun CommunityPostPaneHost(
     ) -> Unit,
 ) {
     val wide = presentation.panesSideBySide
+    val menuVisible = commentMenu != null
+    val menuOpen by rememberUpdatedState(menuVisible)
+    val toolbarEnabled = presentation.interactive && !menuVisible
     val scope = rememberCoroutineScope()
     val state = rememberSaveableStateHolder()
     var focus by rememberSaveable { mutableStateOf(BODY) }
@@ -110,7 +116,7 @@ internal fun CommunityPostPaneHost(
         BottomAppBarState(-Float.MAX_VALUE, 0f, 0f)
     }
     val toolbarCanFollowScroll by rememberUpdatedState(
-        !wide && presentation.interactive && !toolsExpanded && !predicting && !pager.isScrollInProgress,
+        !wide && toolbarEnabled && !toolsExpanded && !predicting && !pager.isScrollInProgress,
     )
     val toolbarBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(
         state = toolbarState,
@@ -123,8 +129,12 @@ internal fun CommunityPostPaneHost(
         toolbarState.collapsedFraction.coerceIn(0f, 1f)
     }
     val toolbarVisible = toolbarCollapsedFraction < 1f
-    LaunchedEffect(presentation.interactive, toolbarVisible) {
-        if (!presentation.interactive || !toolbarVisible) toolsExpanded = false
+    LaunchedEffect(toolbarEnabled, toolbarVisible) {
+        if (!toolbarEnabled || !toolbarVisible) toolsExpanded = false
+    }
+    LaunchedEffect(menuVisible) {
+        // Record the source once. An inline menu keeps BODY even across a wide layout.
+        if (menuVisible && wide) focus = COMMENTS
     }
     val commentsAtTop by remember(commentsList) {
         derivedStateOf { !commentsList.canScrollBackward }
@@ -167,7 +177,7 @@ internal fun CommunityPostPaneHost(
         }
         snapshotFlow {
             // 菜单手势不能写入 Pager，也不能将 predicting 留在 true。
-            if (toolsExpanded) null
+            if (toolsExpanded || menuOpen) null
             else (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent
         }.collect { event ->
             if (event == null) return@collect
@@ -180,7 +190,7 @@ internal fun CommunityPostPaneHost(
     }
     val returnToBody = commentsAvailable && !wide && (predicting || focus == COMMENTS || pager.targetPage == COMMENTS)
     fun settle(page: Int) {
-        if (!presentation.interactive || wide || !commentsAvailable) return
+        if (!toolbarEnabled || wide || !commentsAvailable) return
         scope.launch {
             try {
                 pager.animateScrollToPage(page)
@@ -192,7 +202,7 @@ internal fun CommunityPostPaneHost(
     }
     NavigationBackHandler(
         state = back,
-        isBackEnabled = presentation.interactive && (toolsExpanded || returnToBody),
+        isBackEnabled = toolbarEnabled && (toolsExpanded || returnToBody),
         onBackCancelled = { if (returnToBody && !toolsExpanded) settle(COMMENTS) },
         onBackCompleted = { if (toolsExpanded) toolsExpanded = false else settle(BODY) },
     )
@@ -221,9 +231,9 @@ internal fun CommunityPostPaneHost(
         if (!wide) {
             HorizontalPager(
                 state = pager,
-                modifier = panesModifier,
+                modifier = panesModifier.blur(if (menuVisible) 24.dp else 0.dp),
                 beyondViewportPageCount = 1,
-                userScrollEnabled = commentsAvailable && presentation.interactive && !toolsExpanded && !predicting,
+                userScrollEnabled = commentsAvailable && toolbarEnabled && !toolsExpanded && !predicting,
             ) { page ->
                 val scrollModifier = if (toolbarCanFollowScroll && page == focus) {
                     Modifier.nestedScroll(toolbarBehavior.nestedScrollConnection)
@@ -239,7 +249,9 @@ internal fun CommunityPostPaneHost(
                 modifier = panesModifier,
                 content = {
                     Box(Modifier.fillMaxSize()) { detailPage() }
-                    if (!presentation.repliesVisible) Box(Modifier.fillMaxSize()) { commentsPage() }
+                    if (!presentation.repliesVisible) {
+                        Box(Modifier.fillMaxSize().blur(if (menuVisible) 24.dp else 0.dp)) { commentsPage() }
+                    }
                 },
             ) { measurables, constraints ->
                 // 与外层 AdaptivePaneLayout 使用相同的像素取整，打开回复时保持正文宽度。
@@ -266,7 +278,7 @@ internal fun CommunityPostPaneHost(
                 likeNum = likeNum,
                 liked = liked,
                 hated = hated,
-                enabled = presentation.interactive,
+                enabled = toolbarEnabled,
                 isVoteCoolingDown = isVoteCoolingDown,
                 voteCooldownProgress = voteCooldownProgress,
                 onWriteCommentClick = onWriteCommentClick,
@@ -280,7 +292,7 @@ internal fun CommunityPostPaneHost(
             expanded = toolsExpanded,
             transition = toolsTransition,
             actionsBoundsInWindow = { toolsActionsBounds },
-            enabled = presentation.interactive && toolsBackProgress == null,
+            enabled = toolbarEnabled && toolsBackProgress == null,
             onDismiss = { toolsExpanded = false },
             // 评论入口按当前窗格定位，正文回顶沿用原有回调。
             onReturnToTop = onBodyReturnToTop,
@@ -304,14 +316,14 @@ internal fun CommunityPostPaneHost(
         ) {
             CommunityPostBottomBarActions(
                 collected = collected,
-                enabled = presentation.interactive,
+                enabled = toolbarEnabled,
                 visible = toolbarVisible,
                 collapsedFraction = toolbarCollapsedFraction,
                 menuExpanded = toolsExpanded,
                 menuTransition = toolsTransition,
                 onFavoriteClick = onFavoriteClick,
                 onToolsClick = {
-                    if (!predicting && toolsBackProgress == null && !pager.isScrollInProgress) {
+                    if (toolbarEnabled && !predicting && toolsBackProgress == null && !pager.isScrollInProgress) {
                         toolsExpanded = !toolsExpanded
                     }
                 },
@@ -337,6 +349,22 @@ internal fun CommunityPostPaneHost(
                 hostState = snackbarHostState,
                 modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
             )
+        }
+        // One overlay above the pager and the full-width bottom bar. Match the scene's
+        // physical pixel bounds, including the hinge gap, without resizing the WebView.
+        if (commentMenu != null) {
+            Layout(
+                modifier = Modifier.fillMaxSize(),
+                content = { Box(Modifier.fillMaxSize().clipToBounds()) { commentMenu() } },
+            ) { measurables, constraints ->
+                val start = if (wide) {
+                    (presentation.commentsStart * density).roundToInt().coerceIn(0, constraints.maxWidth)
+                } else 0
+                val sheet = measurables.single().measure(
+                    Constraints.fixed(constraints.maxWidth - start, constraints.maxHeight),
+                )
+                layout(constraints.maxWidth, constraints.maxHeight) { sheet.place(start, 0) }
+            }
         }
     }
 }

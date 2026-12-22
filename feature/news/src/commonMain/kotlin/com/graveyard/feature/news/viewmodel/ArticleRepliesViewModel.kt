@@ -6,32 +6,33 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.filter
-import com.graveyard.core.data.repository.CommentRepliesFeed
-import com.graveyard.core.data.repository.CommentRepository
-import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.comment.CommentActionsController
 import com.graveyard.core.data.comment.CommentBlocklistController
 import com.graveyard.core.data.comment.CommentVoteSource
+import com.graveyard.core.data.repository.AuthRepository
+import com.graveyard.core.data.repository.CommentRepliesFeed
+import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.result.DataError
+import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentRepliesMetadata
 import com.graveyard.core.model.comment.CommentReplyOrder
 import com.graveyard.feature.news.navigation.ArticleAuthAction
-import com.graveyard.core.designsystem.component.ReplyTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
@@ -50,34 +51,8 @@ class ArticleRepliesViewModel internal constructor(
     internal val commentEditor = CommentEditorController(
         readingSession.postId, viewModelScope, commentRepository, authRepository, commentMutations,
     )
-    val commentMutationState = commentMutations.state
-    private val mutableCommentActionsState = MutableStateFlow<CommentActionsState?>(null)
-    internal val commentActionsState = mutableCommentActionsState.asStateFlow()
-    private val mutableCommentActionMessage = MutableStateFlow<String?>(null)
-    internal val commentActionMessage = mutableCommentActionMessage.asStateFlow()
-
-    internal fun openCommentActions(comment: Comment) {
-        if (comment.author.id <= 0L || mutableCommentActionsState.value != null) return
-        val ownComment = comment.author.id == currentUserId()
-        if (ownComment && !commentEditor.showActions(comment)) return
-        mutableCommentActionsState.value = CommentActionsState(
-            comment.author.id, comment.author.username, comment.author.head,
-            deleteCommentId = comment.id.takeIf { ownComment },
-        )
-    }
-
-    internal fun dismissCommentActions() {
-        mutableCommentActionsState.value = null
-        commentEditor.dismissActions()
-    }
-
-    internal fun completeCommentActions(message: String) {
-        mutableCommentActionMessage.value = message
-        dismissCommentActions()
-    }
-
-    internal fun consumeCommentActionMessage() { mutableCommentActionMessage.value = null }
-
+    val commentMutationState = readingSession.commentChanges
+    internal val commentActions = CommentActionsController(viewModelScope, readingSession.votes, userSettingRepository)
     private val commentBlocklist = CommentBlocklistController(viewModelScope, userSettingRepository)
     val localBlocklistState = commentBlocklist.state
     val localBlockedUserIds = commentBlocklist.blockedUserIds

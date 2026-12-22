@@ -41,7 +41,7 @@ import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentB
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentItem
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentOrderMenu
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
-import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentVoteBinding
+import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentActionsBinding
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarHeight
 import com.graveyard.feature.community.ui.postDetail.component.PostBackButton
 import com.graveyard.feature.community.ui.postDetail.component.commentAppendItems
@@ -57,7 +57,7 @@ internal fun CommunityPostCommentsPage(
     sections: CommunityCommentSections?,
     list: LazyListState,
     blocklist: CommunityCommentBlocklist,
-    votes: CommunityCommentVoteBinding,
+    commentActions: CommunityCommentActionsBinding,
     presentation: CommunityPresentation,
     contentVisible: Boolean,
     commentsFocus: FocusRequester,
@@ -100,9 +100,9 @@ internal fun CommunityPostCommentsPage(
                         sections = sections,
                         prefetch = controlsEnabled,
                         blocklist = blocklist,
-                        votes = votes.forPane(controlsEnabled),
+                        commentActions = commentActions.forPane(presentation.interactive),
                         list = list,
-                        interactive = presentation.interactive,
+                        interactive = controlsEnabled,
                         onImageClick = onImageClick,
                         onViewReplies = onViewReplies.takeIf { controlsEnabled },
                     )
@@ -137,7 +137,7 @@ private fun ColumnScope.CommentList(
     sections: CommunityCommentSections,
     prefetch: Boolean,
     blocklist: CommunityCommentBlocklist,
-    votes: CommunityCommentVoteBinding,
+    commentActions: CommunityCommentActionsBinding,
     list: LazyListState,
     interactive: Boolean,
     onImageClick: (List<String>, Int) -> Unit,
@@ -156,7 +156,7 @@ private fun ColumnScope.CommentList(
     CommonList(
         state = list,
         isRefreshing = hasContent && refresh is LoadState.Loading,
-        onRefresh = if (interactive) comments::refresh else null,
+        onRefresh = { if (interactive) comments.refresh() },
         modifier = Modifier.weight(1f),
         contentPadding = commentsListPadding(CommunityPostBottomBarHeight),
         header = {
@@ -166,7 +166,7 @@ private fun ColumnScope.CommentList(
                 }
                 items(hot, key = { "hot-${it.mainComment.id}" }, contentType = { "comment" }) { thread ->
                     CommunityCommentItem(
-                        thread, blocklist, votes, onImageClick, onViewReplies,
+                        thread, blocklist, commentActions, onImageClick, onViewReplies,
                         showDivider = !hasNormal || thread.mainComment.id != hot.last().mainComment.id,
                     )
                 }
@@ -179,7 +179,7 @@ private fun ColumnScope.CommentList(
         },
         content = {
             when {
-                hasContent -> normalCommentItems(sections, "", prefetch, blocklist, votes, onImageClick, onViewReplies)
+                hasContent -> normalCommentItems(sections, "", prefetch, blocklist, commentActions, onImageClick, onViewReplies)
                 initialError != null -> item(key = "comments-initial-error") {
                     CommentsInitialError(
                         message = initialError.error.communityErrorMessage(),

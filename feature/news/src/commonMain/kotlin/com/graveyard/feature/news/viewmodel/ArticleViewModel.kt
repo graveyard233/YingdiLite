@@ -7,31 +7,32 @@ import androidx.paging.cachedIn
 import androidx.paging.filter
 import androidx.paging.map
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.comment.CommentActionsController
 import com.graveyard.core.data.comment.CommentBlocklistController
 import com.graveyard.core.data.comment.CommentVoteSource
 import com.graveyard.core.data.comment.PostCommentVotes
 import com.graveyard.core.data.post.PostInteractionFeedback
 import com.graveyard.core.data.post.PostInteractions
 import com.graveyard.core.data.post.interactionSnapshot
-import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.repository.AuthRepository
-import com.graveyard.core.data.repository.CommentsFeed
-import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.CardRepository
+import com.graveyard.core.data.repository.CommentRepository
+import com.graveyard.core.data.repository.CommentsFeed
 import com.graveyard.core.data.repository.NewsRepository
+import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataResult
-import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.component.ReplyTarget
-import com.graveyard.core.model.comment.Comment
-import com.graveyard.core.model.comment.CommentOrder
-import com.graveyard.core.model.comment.withVisibleReplies
-import com.graveyard.core.model.comment.CommentsMetadata
+import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.model.author.Author
+import com.graveyard.core.model.comment.CommentOrder
+import com.graveyard.core.model.comment.CommentsMetadata
+import com.graveyard.core.model.comment.withVisibleReplies
 import com.graveyard.core.model.user.ReadHistoryEntry
 import com.graveyard.core.model.user.ReadHistoryKind
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.feature.news.navigation.toIntent
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -45,8 +46,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 
 class ArticleViewModel internal constructor(
     private val repository: NewsRepository,
@@ -65,34 +64,8 @@ class ArticleViewModel internal constructor(
     internal val commentEditor = CommentEditorController(
         readingSession.postId, viewModelScope, commentRepository, authRepository, commentMutations,
     )
-    val commentMutationState = commentMutations.state
-    private val mutableCommentActionsState = MutableStateFlow<CommentActionsState?>(null)
-    internal val commentActionsState = mutableCommentActionsState.asStateFlow()
-    private val mutableCommentActionMessage = MutableStateFlow<String?>(null)
-    internal val commentActionMessage = mutableCommentActionMessage.asStateFlow()
-
-    internal fun openCommentActions(comment: Comment) {
-        if (comment.author.id <= 0L || mutableCommentActionsState.value != null) return
-        val ownComment = comment.author.id == currentUserId()
-        if (ownComment && !commentEditor.showActions(comment)) return
-        mutableCommentActionsState.value = CommentActionsState(
-            comment.author.id, comment.author.username, comment.author.head,
-            deleteCommentId = comment.id.takeIf { ownComment },
-        )
-    }
-
-    internal fun dismissCommentActions() {
-        mutableCommentActionsState.value = null
-        commentEditor.dismissActions()
-    }
-
-    internal fun completeCommentActions(message: String) {
-        mutableCommentActionMessage.value = message
-        dismissCommentActions()
-    }
-
-    internal fun consumeCommentActionMessage() { mutableCommentActionMessage.value = null }
-
+    val commentMutationState = readingSession.commentChanges
+    internal val commentActions = CommentActionsController(viewModelScope, readingSession.votes, userSettingRepository)
     private val commentBlocklist = CommentBlocklistController(viewModelScope, userSettingRepository)
     val localBlocklistState = commentBlocklist.state
     val localBlockedUserIds = commentBlocklist.blockedUserIds

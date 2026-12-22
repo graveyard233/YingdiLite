@@ -1,5 +1,6 @@
 package com.graveyard.feature.news.viewmodel
 
+import com.graveyard.core.data.comment.CommentDeletions
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentThread
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,15 +11,13 @@ import kotlinx.coroutines.flow.update
 data class CommentMutationState(
     val newComments: List<CommentThread> = emptyList(),
     val newReplies: Map<Long, List<Comment>> = emptyMap(),
-    val deletedIds: Set<Long> = emptySet(),
+    val deletions: CommentDeletions = CommentDeletions(),
     val replyCounts: Map<Long, Int> = emptyMap(),
     val articleCount: Long? = null,
 ) {
     fun applyComment(comment: Comment): Comment {
         val updated = comment.copy(replyNum = maxOf(comment.replyNum, replyCounts[comment.id] ?: 0))
-        return if (comment.id in deletedIds) {
-            updated.copy(authorDelete = true, content = "", imageUrls = emptyList())
-        } else updated
+        return deletions.applyComment(updated)
     }
 
     fun applyThread(thread: CommentThread): CommentThread {
@@ -59,8 +58,6 @@ internal class CommentMutationStore {
             )
         }
     }
-
-    fun deleted(commentId: Long) = mutableState.update { it.copy(deletedIds = it.deletedIds + commentId) }
 
     fun clear() {
         mutableState.value = CommentMutationState()

@@ -233,9 +233,8 @@ internal fun ArticlePaneHost(
         },
     )
 
-    // 隐藏的 Pager 页、操作菜单和卡牌弹窗之下的评论只展示赞踩状态，不响应点击。
-    val commentVotesVisible = !presentation.repliesVisible && !commentActionsVisible && !cardDialogVisible &&
-        (presentation.panesSideBySide || pagerState.settledPage == COMMENTS_PAGE)
+    // 切页时保持赞踩和更多按钮的状态，楼中楼、操作菜单和卡牌弹窗仍会阻止操作。
+    val commentVotesVisible = !presentation.repliesVisible && !commentActionsVisible && !cardDialogVisible
 
     // Kept above the pane branches so a layout change keeps the loaded original page and its history.
     var showOriginal by rememberSaveable(uiState.articleId) { mutableStateOf(false) }

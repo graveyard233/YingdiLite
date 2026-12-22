@@ -9,11 +9,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.comment.CommentActionsController
 import com.graveyard.core.data.post.PostInteractionFeedback
 import com.graveyard.core.data.post.PostInteractionState
 import com.graveyard.core.data.result.DataError
+import com.graveyard.core.designsystem.component.comment.CommentActionsHost
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
+import com.graveyard.core.designsystem.navigation.auth.UserRelationshipAuthAction
 import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
@@ -25,8 +28,8 @@ import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.navigation.toAuthAction
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
 import com.graveyard.feature.community.ui.postDetail.component.nativePostSections
+import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentActionsBinding
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentBlocklist
-import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentVoteBinding
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostContentViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
 import kotlinx.coroutines.launch
@@ -46,6 +49,7 @@ import yingdilite.feature.community.generated.resources.community_post_interacti
 /** 正文和评论在社区模块内组合，共用导航层提供的图片查看入口。 */
 @Composable
 fun CommunityPostDetailRouteScreen(
+    actionsHost: CommentActionsHost<CommentActionsController>,
     postId: Long,
     title: String,
     rawType: Int,
@@ -73,11 +77,17 @@ fun CommunityPostDetailRouteScreen(
     val session = viewModel.comments.collectAsState().value
     val presentation = LocalCommunityPresentation.current.copy(interactive = interactive)
     val snackbar = remember { SnackbarHostState() }
+    val menu = actionsHost(
+        viewModel.actions, interactive && !presentation.repliesVisible, snackbar, authResult,
+        onTakeAuthResult, canInteractNow,
+    ) { onRequireLogin(UserRelationshipAuthAction, it) }
+    val commentMenu = menu.takeIf { commentsAvailable && !presentation.repliesVisible }
+    val commentsInteractive = interactive && !presentation.repliesVisible && commentMenu == null
     val blocklist = rememberCommunityCommentBlocklist(
-        viewModel.blocklist, interactive && commentsAvailable && !presentation.repliesVisible, snackbar,
+        viewModel.blocklist, commentsInteractive && commentsAvailable, snackbar,
     )
-    val commentVotes = rememberCommunityCommentVoteBinding(
-        viewModel.votes, postId, interactive, commentsAvailable, authState, authResult,
+    val commentActions = rememberCommunityCommentActionsBinding(
+        viewModel.votes, viewModel.actions, postId, interactive, commentsAvailable, authState, authResult,
         onTakeAuthResult, onRequireLogin, canInteractNow, snackbar,
     )
     val scope = rememberCoroutineScope()
@@ -227,6 +237,7 @@ fun CommunityPostDetailRouteScreen(
         onViewReplies = onViewReplies,
         likeNum = interaction.likeNum?.takeIf { viewer != null } ?: post?.likeNum,
         snackbarHostState = snackbar,
+        commentMenu = commentMenu,
         liked = viewer?.vote == PostVote.Like,
         hated = viewer?.vote == PostVote.Hate,
         collected = viewer?.collected == true,
@@ -273,9 +284,9 @@ fun CommunityPostDetailRouteScreen(
                 commentOrder = session.order,
                 commentSections = sections,
                 blocklist = blocklist.forPane(visible),
-                votes = commentVotes,
+                commentActions = commentActions.forPane(commentsInteractive),
                 includeInlineComments = !presentation.panesSideBySide,
-                presentation = presentation,
+                presentation = presentation.copy(interactive = interactive && (presentation.panesSideBySide || commentMenu == null)),
                 snackbarHostState = snackbar,
                 webContentController = webContentController,
                 onOpenOriginal = ::openOriginal,
@@ -299,7 +310,8 @@ fun CommunityPostDetailRouteScreen(
         },
         comments = { visible, commentsFocus, toolbarCollapsedFraction, backToBody, viewReplies ->
             CommunityPostCommentsPage(
-                session.order, sections, commentsList, blocklist.forPane(visible), commentVotes, presentation,
+                session.order, sections, commentsList, blocklist.forPane(visible), commentActions,
+                presentation.copy(interactive = commentsInteractive),
                 contentVisible = visible,
                 commentsFocus = commentsFocus,
                 toolbarCollapsedFraction = toolbarCollapsedFraction,

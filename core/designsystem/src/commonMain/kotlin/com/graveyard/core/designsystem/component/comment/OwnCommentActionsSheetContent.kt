@@ -1,4 +1,4 @@
-package com.graveyard.feature.news.ui.articleDetail.component
+package com.graveyard.core.designsystem.component.comment
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,42 +26,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.graveyard.core.data.result.DataError
 import com.graveyard.core.designsystem.icons.AppIcon
-import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
-import com.graveyard.feature.news.viewmodel.CommentEditorController
 import org.jetbrains.compose.resources.stringResource
-import yingdilite.feature.news.generated.resources.Res
-import yingdilite.feature.news.generated.resources.article_comment_delete
-import yingdilite.feature.news.generated.resources.article_comment_delete_cancel
-import yingdilite.feature.news.generated.resources.article_comment_delete_confirm
+import yingdilite.core.designsystem.generated.resources.Res
+import yingdilite.core.designsystem.generated.resources.comment_delete
+import yingdilite.core.designsystem.generated.resources.comment_delete_cancel
+import yingdilite.core.designsystem.generated.resources.comment_delete_confirm
 
-/** 使用来源条目的控制器，删除结果继续进入原有评论反馈和共享列表状态。 */
 @Composable
-internal fun OwnCommentActionsSheetContent(
-    controller: CommentEditorController,
+fun OwnCommentActionsSheetContent(
     commentId: Long,
     interactive: Boolean,
-    onClosed: () -> Unit,
+    busy: Boolean,
+    error: String?,
+    onDelete: () -> Unit,
 ) {
-    val state by controller.state.collectAsStateWithLifecycle()
     var confirming by rememberSaveable(commentId) { mutableStateOf(false) }
-    val busy = state.deletingId != null
     val enabled = interactive && !busy
-    LaunchedEffect(state.actionComment?.id, busy, interactive) {
-        if (interactive && !busy && state.actionComment?.id != commentId) onClosed()
-    }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         if (confirming) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                Text(stringResource(Res.string.article_comment_delete_confirm), style = MaterialTheme.typography.titleLarge)
-                state.actionError?.let { error ->
+                Text(stringResource(Res.string.comment_delete_confirm), style = MaterialTheme.typography.titleLarge)
+                error?.let { message ->
                     Text(
-                        (error as? DataError.Business)?.retMsg?.takeIf { it.isNotBlank() } ?: error.newsErrorMessage(),
+                        message,
                         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -72,15 +62,15 @@ internal fun OwnCommentActionsSheetContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(onClick = { confirming = false }, enabled = enabled) {
-                        Text(stringResource(Res.string.article_comment_delete_cancel))
+                        Text(stringResource(Res.string.comment_delete_cancel))
                     }
                     Button(
-                        onClick = controller::delete, enabled = enabled,
+                        onClick = onDelete, enabled = enabled,
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     ) {
                         if (busy) CircularProgressIndicator(
                             Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onError,
-                        ) else Text(stringResource(Res.string.article_comment_delete))
+                        ) else Text(stringResource(Res.string.comment_delete))
                     }
                 }
             }
@@ -95,7 +85,7 @@ internal fun OwnCommentActionsSheetContent(
                     tint = MaterialTheme.colorScheme.error,
                 )
                 Text(
-                    stringResource(Res.string.article_comment_delete),
+                    stringResource(Res.string.comment_delete),
                     style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error,
                 )
             }

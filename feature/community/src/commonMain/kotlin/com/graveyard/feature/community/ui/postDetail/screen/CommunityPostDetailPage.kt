@@ -51,7 +51,7 @@ import com.graveyard.feature.community.ui.component.communityErrorMessage
 import com.graveyard.feature.community.ui.component.relativeCommunityTime
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentBlocklist
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
-import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentVoteBinding
+import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentActionsBinding
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarHeight
 import com.graveyard.feature.community.ui.postDetail.component.NativePostSection
 import com.graveyard.feature.community.ui.postDetail.component.PostBackButton
@@ -81,7 +81,7 @@ internal fun CommunityPostDetailPage(
     commentOrder: CommentOrder,
     commentSections: CommunityCommentSections?,
     blocklist: CommunityCommentBlocklist,
-    votes: CommunityCommentVoteBinding,
+    commentActions: CommunityCommentActionsBinding,
     includeInlineComments: Boolean,
     presentation: CommunityPresentation,
     snackbarHostState: SnackbarHostState,
@@ -284,7 +284,7 @@ internal fun CommunityPostDetailPage(
                                 sections = commentSections,
                                 replyCount = detail.replyNum,
                                 blocklist = blocklist,
-                                votes = votes.forPane(presentation.interactive && contentVisible),
+                                commentActions = commentActions.forPane(presentation.interactive),
                                 controlsEnabled = presentation.interactive && contentVisible,
                                 onImageClick = onImageClick,
                                 onViewReplies = onViewReplies.takeIf { presentation.interactive && contentVisible },

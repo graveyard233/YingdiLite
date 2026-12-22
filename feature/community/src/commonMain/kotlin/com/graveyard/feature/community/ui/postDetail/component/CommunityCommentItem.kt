@@ -8,21 +8,22 @@ import com.graveyard.core.model.comment.CommentThread
 internal fun CommunityCommentItem(
     thread: CommentThread,
     blocklist: CommunityCommentBlocklist,
-    votes: CommunityCommentVoteBinding,
+    commentActions: CommunityCommentActionsBinding,
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: ((Long) -> Unit)?,
     showDivider: Boolean = true,
 ) {
+    val visible = commentActions.deletions.applyThread(thread)
     CommentItem(
-        thread = thread.toCommentThreadUi(),
+        thread = visible.toCommentThreadUi(),
         showDivider = showDivider,
         onImageClick = onImageClick,
         blockedUserIds = blocklist.blockedUserIds,
         pendingUnblockUserIds = blocklist.pendingUserIds,
         onUnblockUser = blocklist.onUnblock,
-        voteStates = votes.states,
-        actions = votes.actions(onViewReplies) { id ->
-            thread.mainComment.takeIf { it.id == id } ?: thread.replies.firstOrNull { it.id == id }
+        voteStates = commentActions.states,
+        actions = commentActions.actions(onViewReplies) { id ->
+            visible.mainComment.takeIf { it.id == id } ?: visible.replies.firstOrNull { it.id == id }
         },
     )
 }

@@ -1,6 +1,5 @@
-package com.graveyard.feature.news.navigation
+package com.graveyard.core.designsystem.navigation.auth
 
-import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

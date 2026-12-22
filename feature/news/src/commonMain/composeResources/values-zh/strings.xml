@@ -98,11 +98,7 @@
     <string name="article_interaction_failed">操作失败，请重试</string>
     <string name="article_auth_comment">登录后发表评论</string>
     <string name="article_comment_published">发表成功</string>
-    <string name="article_comment_deleted_success">删除成功</string>
     <string name="article_comment_operation_failed">评论操作失败，请重试</string>
-    <string name="article_comment_delete">删除评论</string>
-    <string name="article_comment_delete_cancel">取消</string>
-    <string name="article_comment_delete_confirm">确定删除这条评论吗？</string>
     <!-- 正文卡牌查询 -->
     <string name="article_card_title">炉石卡牌</string>
     <string name="article_card_loading">正在加载卡牌…</string>
@@ -111,28 +107,4 @@
     <string name="article_card_attack">攻击：%1$d</string>
     <string name="article_card_health">生命：%1$d</string>
     <string name="article_card_series">系列：%1$s</string>
-    <!-- 用户关系操作 -->
-    <string name="relationship_follow">关注</string>
-    <string name="relationship_unfollow">取消关注</string>
-    <string name="relationship_block">屏蔽该用户</string>
-    <string name="relationship_unblock">解除屏蔽</string>
-    <string name="relationship_followed">已关注</string>
-    <string name="relationship_unfollowed">已取消关注</string>
-    <string name="relationship_blocked">已屏蔽</string>
-    <string name="relationship_unblocked">已解除屏蔽</string>
-    <string name="relationship_block_confirm">确认屏蔽</string>
-    <string name="relationship_block_explanation">屏蔽后，推荐页将不再展示该用户的帖子，对方也无法向你发私信、评论或 @你。资讯和社区中仍可能看到对方的帖子与评论。</string>
-    <string name="relationship_back">返回</string>
-    <string name="relationship_login_hint">登录后可关注或屏蔽该用户</string>
-    <string name="relationship_login">登录</string>
-    <string name="relationship_load_failed">关系状态加载失败</string>
-    <string name="relationship_self">不能关注或屏蔽自己</string>
-    <string name="local_block_user">本地屏蔽该用户</string>
-    <string name="local_unblock_user">解除本地屏蔽</string>
-    <string name="local_block_explanation">在本机屏蔽该用户的评论和帖子。</string>
-    <string name="local_block_loading">正在读取本地黑名单…</string>
-    <string name="local_block_load_failed">本地黑名单读取失败，请重试。</string>
-    <string name="local_block_action_failed">本地黑名单保存失败，请重试。</string>
-    <string name="local_user_blocked">已在本地屏蔽该用户</string>
-    <string name="local_user_unblocked">已解除本地屏蔽</string>
 </resources>

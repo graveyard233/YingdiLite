@@ -224,7 +224,7 @@ private fun CommentBody(
     }
     CommentItemHeader(
         comment, isManager, showLevel = showLevel, onMoreClicked = onMoreClicked,
-        moreEnabled = actions?.interactionsEnabled == true,
+        moreEnabled = actions?.canOpenMenu(comment) == true,
     )
     CommentItemContent(comment, Modifier.padding(top = 6.dp), collapsible = collapsible)
     if (!comment.isDeleted) {
@@ -622,7 +622,7 @@ private fun CommentActions(
                     icon = AppIcon.MoreVert,
                     label = stringResource(Res.string.comment_more),
                     onClick = { onMoreClick(comment.id, parentCommentId) },
-                    enabled = actions.interactionsEnabled,
+                    enabled = actions.canOpenMenu(comment),
                 )
             }
         }
