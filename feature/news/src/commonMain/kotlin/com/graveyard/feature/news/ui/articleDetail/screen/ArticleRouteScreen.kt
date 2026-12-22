@@ -26,6 +26,7 @@ import com.graveyard.core.designsystem.component.comment.CommentActionsHost
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.core.designsystem.navigation.auth.UserRelationshipAuthAction
+import com.graveyard.core.designsystem.navigation.auth.OpenCommentEditorAuthAction
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.core.model.post.PostVote
@@ -40,7 +41,7 @@ import com.graveyard.feature.news.ui.articleDetail.component.LocalBlocklistFeedb
 import com.graveyard.feature.news.ui.articleDetail.component.rememberArticleCommentVoteBinding
 import com.graveyard.feature.news.ui.articleDetail.component.toAuthAction
 import com.graveyard.feature.news.viewmodel.ArticleViewModel
-import com.graveyard.feature.news.viewmodel.CommentMutationState
+import com.graveyard.core.data.comment.CommentMutationState
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -126,6 +127,8 @@ fun ArticleRouteScreen(
         ?: parsedContent?.likeNum.orEmpty().ifEmpty { likeNum }
     val actionsEnabled = presentation.interactive && authState != AuthState.Restoring &&
         !uiState.isLoading && parsedContent != null && !interaction.isBusy && authResult == null
+    val writeEnabled = presentation.interactive && authState != AuthState.Restoring &&
+        !uiState.isLoading && parsedContent != null && authResult == null
     val voteEnabled = actionsEnabled && !interaction.isVoteCoolingDown
     val likeMessage = stringResource(Res.string.article_auth_like)
     val hateMessage = stringResource(Res.string.article_auth_hate)
@@ -174,7 +177,15 @@ fun ArticleRouteScreen(
     fun submit(action: ArticleAuthAction) {
         if (!actionsEnabled || !currentCanInteract()) return
         when (authState) {
-            AuthState.Guest -> onRequireLogin(action, loginMessage(action))
+            AuthState.Guest -> {
+                if (action is ArticleAuthAction.OpenCommentEditor) {
+                    onRequireLogin(
+                        OpenCommentEditorAuthAction(action.postId, action.parentId, action.rootCommentId,
+                            action.authorName, action.excerpt, action.imageCount),
+                        commentMessage,
+                    )
+                } else onRequireLogin(action, loginMessage(action))
+            }
             // 同向点击也交给 ViewModel：先静默回查，回查后仍同向才提示“已经点赞了”。
             is AuthState.Authenticated -> viewModel.performInteraction(action, authState.userId) { currentCanInteract() }
             AuthState.Restoring -> Unit
@@ -194,14 +205,22 @@ fun ArticleRouteScreen(
     }
     LaunchedEffect(authResult?.request?.requestId, userId, presentation.interactive, uiState.isLoading, interaction.isBusy) {
         // 评论赞踩的续接由 rememberArticleCommentVoteBinding 认领，不受文章加载和互动 isBusy 影响。
-        if (authResult?.request?.continuation is ArticleAuthAction.SetCommentVote ||
+        if (authResult?.request?.continuation is OpenCommentEditorAuthAction ||
+            authResult?.request?.continuation is ArticleAuthAction.OpenCommentEditor ||
+            authResult?.request?.continuation is ArticleAuthAction.SetCommentVote ||
             authResult?.request?.continuation == UserRelationshipAuthAction) return@LaunchedEffect
         if (presentation.interactive && authResult != null && userId == authResult.userId &&
-            (authResult.request.continuation is ArticleAuthAction.OpenCommentEditor ||
-                viewModel.canAcceptInteraction(authResult.userId))) {
+            viewModel.canAcceptInteraction(authResult.userId)) {
             if (!currentCanInteract()) return@LaunchedEffect
             val claimed = onTakeAuthResult(authResult) ?: return@LaunchedEffect
-            val action = claimed.request.continuation as? ArticleAuthAction
+            val action = when (val continuation = claimed.request.continuation) {
+                is OpenCommentEditorAuthAction -> ArticleAuthAction.OpenCommentEditor(
+                    continuation.postId, continuation.parentId, continuation.rootCommentId,
+                    continuation.authorName, continuation.excerpt, continuation.imageCount,
+                )
+                is ArticleAuthAction -> continuation
+                else -> null
+            }
             if (action != null) {
                 viewModel.performInteraction(action, claimed.userId, resumedAfterLogin = true) { currentCanInteract() }
             }
@@ -260,6 +279,7 @@ fun ArticleRouteScreen(
         collected = viewer?.collected == true,
         interactionEnabled = actionsEnabled,
         voteEnabled = voteEnabled,
+        writeEnabled = writeEnabled,
         isVoteCoolingDown = interaction.isVoteCoolingDown,
         voteCooldownProgress = { voteCooldownProgress.value },
         presentation = presentation,

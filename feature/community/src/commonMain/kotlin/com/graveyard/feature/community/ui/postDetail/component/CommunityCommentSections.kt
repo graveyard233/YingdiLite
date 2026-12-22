@@ -5,6 +5,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import com.graveyard.core.data.comment.CommentMutationState
 import com.graveyard.core.designsystem.component.comment.CommentsAppendError
 import com.graveyard.core.designsystem.component.comment.CommentsAppendLoading
 import com.graveyard.core.model.comment.CommentOrder
@@ -18,16 +19,20 @@ internal class CommunityCommentSections(
     val comments: LazyPagingItems<CommentThread>,
     order: CommentOrder,
     metadata: CommentsMetadata?,
+    val mutations: CommentMutationState = CommentMutationState(),
 ) {
     val hot = if (order == CommentOrder.Hot) {
         metadata?.hotComments.orEmpty()
             .filter { it.mainComment.isVisible }
             .distinctBy { it.mainComment.id }
-            .map { it.withVisibleReplies() }
+            .map { mutations.applyThread(it.withVisibleReplies()) }
     } else emptyList()
     val hotIds: Set<Long> = hot.mapTo(mutableSetOf()) { it.mainComment.id }
+    val localNormal = mutations.newComments
+        .filter { it.mainComment.id !in hotIds }
+        .map(mutations::applyThread)
     val hasNormal by derivedStateOf {
-        comments.itemSnapshotList.items.any { it.mainComment.id !in hotIds }
+        localNormal.isNotEmpty() || comments.itemSnapshotList.items.any { it.mainComment.id !in hotIds }
     }
     val hasContent get() = hot.isNotEmpty() || hasNormal
 
@@ -62,20 +67,25 @@ internal fun LazyListScope.normalCommentItems(
 ) {
     val comments = sections.comments
     val snapshot = comments.itemSnapshotList
-    val rowType = "${keyPrefix}comment"
+    val remoteRows = snapshot.items.mapIndexedNotNull { index, thread ->
+        thread?.takeIf { it.mainComment.id !in sections.hotIds }?.let { index to it }
+    }
+    val localRows = sections.localNormal.filter { local -> remoteRows.none { it.second.mainComment.id == local.mainComment.id } }
+    val rows = localRows.map { null to it } + remoteRows
     items(
-        count = snapshot.size,
-        key = { index ->
-            snapshot[index]?.mainComment?.id?.let { "${keyPrefix}normal-$it" } ?: "${keyPrefix}placeholder-$index"
-        },
-        contentType = { rowType },
+        count = rows.size,
+        key = { index -> "${keyPrefix}normal-${rows[index].second.mainComment.id}" },
+        contentType = { "${keyPrefix}comment" },
     ) { index ->
-        // 预组合的隐藏页只读快照。可见页先提交原始索引，再去重，整页热评重复也能继续加载。
-        if (prefetch && comments.itemSnapshotList === snapshot) comments[index]
-        val thread = snapshot[index] ?: return@items
-        if (thread.mainComment.id !in sections.hotIds) {
-            CommunityCommentItem(thread, blocklist, commentActions, onImageClick, onViewReplies)
+        if (index < localRows.size) {
+            CommunityCommentItem(rows[index].second, blocklist, commentActions, onImageClick, onViewReplies)
+            return@items
         }
+        val (remoteIndex, thread) = rows[index]
+        if (remoteIndex == null) return@items
+        // 预组合的隐藏页只读快照。可见页先提交原始索引，再去重，整页热评重复也能继续加载。
+        if (prefetch && comments.itemSnapshotList === snapshot) comments[remoteIndex]
+        CommunityCommentItem(sections.mutations.applyThread(thread), blocklist, commentActions, onImageClick, onViewReplies)
     }
 }
 

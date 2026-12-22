@@ -68,6 +68,7 @@ internal fun ArticleCommentsBottomBar(
     likeNum: String,
     vote: PostVote,
     interactionEnabled: Boolean,
+    writeEnabled: Boolean = interactionEnabled,
     isVoteCoolingDown: Boolean,
     voteCooldownProgress: () -> Float,
     commentOrder: CommentOrder,
@@ -170,7 +171,7 @@ internal fun ArticleCommentsBottomBar(
                     }
                     IconButton(
                         onClick = onWriteCommentClick,
-                        enabled = interactive && interactionEnabled,
+                        enabled = interactive && writeEnabled,
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(AppIcon.Edit.imageVector, stringResource(Res.string.article_comments_write_short))

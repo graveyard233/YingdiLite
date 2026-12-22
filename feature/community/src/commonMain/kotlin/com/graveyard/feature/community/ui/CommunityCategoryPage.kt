@@ -50,6 +50,7 @@ internal fun CommunityCategoryPage(
     tag: CommunityTagUiState,
     presenter: CommunityPostPresenter,
     listLikeCounts: Map<Long, Int>,
+    listReplyCounts: Map<Long, Int>,
     isCurrentPage: () -> Boolean,
     onRefreshTopPosts: () -> Unit,
     onSelectOrder: (CommunityPostOrder) -> Unit,
@@ -207,7 +208,10 @@ internal fun CommunityCategoryPage(
                     },
                 ) { index ->
                     posts[index]?.let { post ->
-                        val updated = listLikeCounts[post.id]?.let { post.copy(likeNum = it) } ?: post
+                        val updated = post.copy(
+                            likeNum = listLikeCounts[post.id] ?: post.likeNum,
+                            replyNum = listReplyCounts[post.id] ?: post.replyNum,
+                        )
                         CommunityPostCard(
                             post = updated,
                             nowEpochSeconds = nowEpochSeconds,

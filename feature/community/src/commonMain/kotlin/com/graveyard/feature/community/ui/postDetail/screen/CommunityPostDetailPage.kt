@@ -76,6 +76,7 @@ internal fun CommunityPostDetailPage(
     title: String,
     rawType: Int,
     result: CommunityPostResult?,
+    replyCountOverride: Int? = null,
     list: LazyListState,
     nativeSections: List<NativePostSection>,
     commentOrder: CommentOrder,
@@ -202,7 +203,8 @@ internal fun CommunityPostDetailPage(
                     val time = if (detail.html != null) {
                         relativeCommunityTime(detail.created, remember(detail.id) { Clock.System.now().epochSeconds })
                     } else null
-                    val counts = stringResource(Res.string.community_counts, detail.likeNum, detail.replyNum)
+                    val replyCount = replyCountOverride ?: detail.replyNum
+                    val counts = stringResource(Res.string.community_counts, detail.likeNum, replyCount)
                     val meta = listOfNotNull(time, detail.ipHome, counts).filter { it.isNotBlank() }.joinToString(" · ")
                     val tags = detail.tags.joinToString("  ") { "#$it" }
                     val isHtml = detail.html != null
@@ -282,7 +284,7 @@ internal fun CommunityPostDetailPage(
                             communityPostInlineCommentItems(
                                 order = commentOrder,
                                 sections = commentSections,
-                                replyCount = detail.replyNum,
+                                replyCount = replyCount,
                                 blocklist = blocklist,
                                 commentActions = commentActions.forPane(presentation.interactive),
                                 controlsEnabled = presentation.interactive && contentVisible,

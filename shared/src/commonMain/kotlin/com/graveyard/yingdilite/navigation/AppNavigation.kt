@@ -94,6 +94,7 @@ import com.graveyard.feature.mine.ui.readHistory.ReadHistoryRouteScreen
 import com.graveyard.feature.news.navigation.ArticleRoute
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.core.designsystem.navigation.auth.UserRelationshipAuthAction
+import com.graveyard.core.designsystem.navigation.auth.OpenCommentEditorAuthAction
 import com.graveyard.feature.news.navigation.ArticleRepliesRoute
 import com.graveyard.feature.news.navigation.NewsRoute
 import com.graveyard.feature.news.ui.articleDetail.screen.ArticleRouteScreen
@@ -201,6 +202,7 @@ fun AppNavigation(
                 subclass(ArticleAuthAction.SetCollected::class, ArticleAuthAction.SetCollected.serializer())
                 subclass(ArticleAuthAction.SetCommentVote::class, ArticleAuthAction.SetCommentVote.serializer())
                 subclass(ArticleAuthAction.OpenCommentEditor::class, ArticleAuthAction.OpenCommentEditor.serializer())
+                subclass(OpenCommentEditorAuthAction::class, OpenCommentEditorAuthAction.serializer())
                 subclass(UserRelationshipAuthAction::class, UserRelationshipAuthAction.serializer())
                 subclass(CommunityCommentVoteAuthAction::class, CommunityCommentVoteAuthAction.serializer())
                 subclass(CommunityPostAuthAction.SetVote::class, CommunityPostAuthAction.SetVote.serializer())

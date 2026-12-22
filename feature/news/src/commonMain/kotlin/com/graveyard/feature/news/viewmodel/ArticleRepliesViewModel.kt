@@ -8,6 +8,7 @@ import androidx.paging.cachedIn
 import androidx.paging.filter
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.comment.CommentActionsController
+import com.graveyard.core.data.comment.CommentMutationState
 import com.graveyard.core.data.comment.CommentBlocklistController
 import com.graveyard.core.data.comment.CommentVoteSource
 import com.graveyard.core.data.repository.AuthRepository
@@ -42,6 +43,7 @@ class ArticleRepliesViewModel internal constructor(
     private val commentRepository: CommentRepository,
     private val authRepository: AuthRepository,
     userSettingRepository: UserSettingRepository,
+    draftStore: CommentDraftStore,
     internal val readingSession: ArticleReadingSession,
     private val articleId: String,
     private val commentId: Long,
@@ -50,6 +52,7 @@ class ArticleRepliesViewModel internal constructor(
     private val commentMutations = readingSession.mutations
     internal val commentEditor = CommentEditorController(
         readingSession.postId, viewModelScope, commentRepository, authRepository, commentMutations,
+        draftStore = draftStore, draftScope = "article",
     )
     val commentMutationState = readingSession.commentChanges
     internal val commentActions = CommentActionsController(viewModelScope, readingSession.votes, userSettingRepository)

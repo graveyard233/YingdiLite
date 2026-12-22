@@ -7,6 +7,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.map
 import com.graveyard.core.data.post.PostInteractions
+import com.graveyard.core.data.comment.PostCommentVotes
 import com.graveyard.core.data.repository.CommunityRepository
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.community.CommunityPost
@@ -28,10 +29,12 @@ import kotlinx.coroutines.launch
 internal class CommunityViewModel(
     private val repository: CommunityRepository,
     private val interactions: PostInteractions,
+    commentVotes: PostCommentVotes,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(CommunityUiState())
     val uiState = mutableUiState.asStateFlow()
     val listLikeCounts = interactions.listLikeCounts
+    val listReplyCounts = commentVotes.listReplyCounts
 
     private val sessions = mutableMapOf<Int, CommunityTagSession>()
 

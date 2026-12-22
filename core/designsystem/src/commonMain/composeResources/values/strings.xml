@@ -18,6 +18,7 @@
 
     <!-- Reply editor -->
     <string name="reply_editor_to_author">Reply to %1$s</string>
+    <string name="reply_editor_post_title">Write a comment</string>
     <string name="reply_editor_input_hint">Write your reply…</string>
     <string name="reply_editor_show_keyboard">Switch to keyboard</string>
     <string name="reply_editor_close">Close</string>

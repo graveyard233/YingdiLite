@@ -44,6 +44,7 @@ fun CommunityRouteScreen(
     val viewModel = koinViewModel<CommunityViewModel>()
     val uiState by viewModel.uiState.collectAsState()
     val listLikeCounts by viewModel.listLikeCounts.collectAsState(initial = emptyMap())
+    val listReplyCounts by viewModel.listReplyCounts.collectAsState(initial = emptyMap())
     val tagIds = remember(categories) { categories.map { it.id } }
     val pager = rememberCategoryPager(tagIds, selectedTagId, interactive, onSelectTag)
     val stateHolder = rememberSaveableStateHolder()
@@ -91,6 +92,7 @@ fun CommunityRouteScreen(
                     tag = tag,
                     presenter = presenter,
                     listLikeCounts = listLikeCounts,
+                    listReplyCounts = listReplyCounts,
                     isCurrentPage = { pager.isCurrentPage(tagId) },
                     onRefreshTopPosts = { viewModel.refreshTopPosts(tagId) },
                     onSelectOrder = { order -> viewModel.selectOrder(tagId, order) },

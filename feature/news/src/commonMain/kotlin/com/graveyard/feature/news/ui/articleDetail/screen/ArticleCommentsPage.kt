@@ -43,7 +43,7 @@ import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentsBott
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentsBottomBarHeight
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
 import com.graveyard.feature.news.viewmodel.ArticleCommentsUiState
-import com.graveyard.feature.news.viewmodel.CommentMutationState
+import com.graveyard.core.data.comment.CommentMutationState
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_back_to_detail
@@ -64,6 +64,7 @@ internal fun ArticleCommentsPage(
     vote: PostVote = PostVote.None,
     showBack: Boolean = true,
     interactionEnabled: Boolean = true,
+    writeEnabled: Boolean = interactionEnabled,
     isVoteCoolingDown: Boolean = false,
     voteCooldownProgress: () -> Float = { 1f },
     onFireClick: (SnackbarHostState) -> Unit = {},
@@ -100,6 +101,7 @@ internal fun ArticleCommentsPage(
                 likeNum = likeNum,
                 vote = vote,
                 interactionEnabled = interactionEnabled && !composerVisible,
+                writeEnabled = writeEnabled && !composerVisible,
                 isVoteCoolingDown = isVoteCoolingDown,
                 voteCooldownProgress = voteCooldownProgress,
                 commentOrder = commentsState.order,

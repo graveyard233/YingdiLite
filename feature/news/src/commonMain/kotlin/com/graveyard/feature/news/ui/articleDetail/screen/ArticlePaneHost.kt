@@ -45,7 +45,7 @@ import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentEdito
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentVoteBinding
 import com.graveyard.feature.news.viewmodel.CommentEditorController
 import com.graveyard.feature.news.viewmodel.CommentEditorState
-import com.graveyard.feature.news.viewmodel.CommentMutationState
+import com.graveyard.core.data.comment.CommentMutationState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -86,6 +86,7 @@ internal fun ArticlePaneHost(
     collected: Boolean = false,
     interactionEnabled: Boolean = true,
     voteEnabled: Boolean = true,
+    writeEnabled: Boolean = interactionEnabled,
     isVoteCoolingDown: Boolean = false,
     voteCooldownProgress: () -> Float = { 1f },
     editor: CommentEditorController,
@@ -316,6 +317,7 @@ internal fun ArticlePaneHost(
                             onBack = ::handleBack,
                             showBack = false,
                             interactionEnabled = voteEnabled,
+                            writeEnabled = writeEnabled,
                             isVoteCoolingDown = isVoteCoolingDown,
                             voteCooldownProgress = voteCooldownProgress,
                             onFireClick = onFireClick,
@@ -377,6 +379,7 @@ internal fun ArticlePaneHost(
                         vote = vote,
                         onBack = ::handleBack,
                         interactionEnabled = voteEnabled,
+                        writeEnabled = writeEnabled,
                         isVoteCoolingDown = isVoteCoolingDown,
                         voteCooldownProgress = voteCooldownProgress,
                         onFireClick = onFireClick,

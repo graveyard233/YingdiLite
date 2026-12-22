@@ -33,7 +33,7 @@ import com.graveyard.feature.news.ui.articleDetail.component.ArticleThreadCommen
 import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
 import com.graveyard.feature.news.viewmodel.ArticleRepliesUiState
-import com.graveyard.feature.news.viewmodel.CommentMutationState
+import com.graveyard.core.data.comment.CommentMutationState
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_replies_load_failed

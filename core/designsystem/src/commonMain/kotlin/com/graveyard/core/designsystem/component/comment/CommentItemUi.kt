@@ -58,6 +58,7 @@ data class CommentItemActions(
     val interactionsEnabled: Boolean = true,
     val voteEnabled: Boolean = interactionsEnabled,
     val moreEnabled: Boolean = interactionsEnabled,
+    val replyEnabled: Boolean = interactionsEnabled,
     val viewerId: Long? = null,
 ) {
     internal fun canOpenMenu(comment: CommentUi) =

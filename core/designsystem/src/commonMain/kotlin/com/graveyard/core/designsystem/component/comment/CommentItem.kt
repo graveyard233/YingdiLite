@@ -586,7 +586,7 @@ private fun CommentActions(
                     icon = AppIcon.Reply,
                     label = stringResource(Res.string.comment_reply),
                     onClick = { actions.onReplyClick(comment.id, parentCommentId) },
-                    enabled = actions.interactionsEnabled,
+                    enabled = actions.replyEnabled,
                 )
                 Spacer(Modifier.weight(1f))
                 CommentAction(

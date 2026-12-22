@@ -3,11 +3,14 @@ package com.graveyard.yingdilite.navigation.community
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation3.runtime.NavKey
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.DisposableEffect
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.designsystem.navigation.Navigator
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.core.model.card.Game
+import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.news.TagInfo
 import com.graveyard.feature.community.navigation.CommunityPostRepliesRoute
 import com.graveyard.feature.community.navigation.CommunityPostRoute
@@ -19,6 +22,7 @@ import com.graveyard.feature.community.ui.postDetail.screen.CommunityPostReplies
 import com.graveyard.yingdilite.navigation.cards.openCard
 import com.graveyard.yingdilite.navigation.cards.openDeck
 import com.graveyard.yingdilite.navigation.commentActionsHost
+import com.graveyard.yingdilite.navigation.rememberCommunityCommentEditorBinding
 import com.graveyard.yingdilite.navigation.news.openArticleFromCurrentStack
 import com.graveyard.yingdilite.navigation.openImages
 
@@ -71,6 +75,16 @@ internal fun CommunityAppNavEntry(
             fun openDeck(game: Game, id: Long) {
                 if (active()) navigator.openDeck(game, id, source = key)
             }
+            val editor = rememberCommunityCommentEditorBinding(
+                postId = key.postId,
+                interactive = interactive && !LocalCommunityPresentation.current.repliesVisible,
+                authState = authState,
+                authResult = authResult,
+                onTakeAuthResult = { if (active()) onTakeAuthResult(it) else null },
+                onRequireLogin = { action, message -> if (active()) onRequireLogin(action, message) },
+                canInteractNow = ::active,
+            )
+            DisposableEffect(editor) { onDispose { editor.clearDrafts() } }
             CommunityPostDetailRouteScreen(
                 actionsHost = commentActionsHost,
                 postId = key.postId,
@@ -87,6 +101,8 @@ internal fun CommunityAppNavEntry(
                 onViewReplies = { commentId ->
                     if (active()) navigator.openCommunityPostReplies(key, commentId)
                 },
+                onOpenEditor = editor.open,
+                editorContent = editor.content.takeIf { editor.isVisible },
                 onDeckClick = ::openDeck,
                 onDeckLinkClick = { type, game, id ->
                     if (type.equals("old", true) && game.equals("hearthstone", true)) {
@@ -107,9 +123,19 @@ internal fun CommunityAppNavEntry(
                     }
                 },
             )
+            editor.feedbackHost()
         }
         is CommunityPostRepliesRoute -> {
             fun active() = interactive && canInteractNow() && navigator.state.currentKey == key
+            val editor = rememberCommunityCommentEditorBinding(
+                postId = key.post.postId,
+                interactive = interactive,
+                authState = authState,
+                authResult = authResult,
+                onTakeAuthResult = { if (active()) onTakeAuthResult(it) else null },
+                onRequireLogin = { action, message -> if (active()) onRequireLogin(action, message) },
+                canInteractNow = ::active,
+            )
             CommunityPostRepliesRouteScreen(
                 actionsHost = commentActionsHost,
                 postId = key.post.postId,
@@ -125,7 +151,10 @@ internal fun CommunityAppNavEntry(
                 onImageClick = { urls, index ->
                     if (active()) navigator.openImages(urls, index, source = key)
                 },
+                onOpenEditor = editor.open,
+                editorContent = editor.content.takeIf { editor.isVisible },
             )
+            editor.feedbackHost()
         }
         else -> error("Unsupported community route: $key")
     }

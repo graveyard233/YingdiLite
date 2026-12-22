@@ -10,6 +10,7 @@ import com.graveyard.core.data.comment.CommentActionsController
 import com.graveyard.core.data.comment.CommentBlocklistController
 import com.graveyard.core.data.comment.CommentVoteSource
 import com.graveyard.core.data.comment.PostVotes
+import com.graveyard.core.data.comment.CommentMutationState
 import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.designsystem.webview.RichContentReadingState
@@ -21,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -32,7 +34,7 @@ internal class CommunityPostDetailViewModel(
     private val postId: Long,
     private val savedState: SavedStateHandle,
     private val content: StateFlow<PostContentState>,
-    postVotes: PostVotes,
+    private val postVotes: PostVotes,
 ) : ViewModel() {
     val readingState = RichContentReadingState(
         savedSnapshot = savedState["post.readingPosition"],
@@ -46,6 +48,9 @@ internal class CommunityPostDetailViewModel(
     val actions = CommentActionsController(viewModelScope, postVotes, settings) { content.value.commentsAvailable }
     val blocklist = CommentBlocklistController(viewModelScope, settings)
     val votes = CommentVoteSource(postVotes, blocklist) { content.value.commentsAvailable }
+    val commentMutations = combine(postVotes.mutations.state, postVotes.deletions.state) { mutations, deletions ->
+        mutations.copy(deletions = deletions)
+    }
     private var pagingJob: Job? = null
 
     init {
@@ -61,8 +66,12 @@ internal class CommunityPostDetailViewModel(
         }
         viewModelScope.launch {
             votes.account.drop(1).collect {
+                content.value.post?.let { postVotes.mutations.recordPostReplyCount(it.replyNum.toLong()) }
                 if (session.value.feed != null) loadComments(force = true)
             }
+        }
+        viewModelScope.launch {
+            content.collect { state -> state.post?.let { postVotes.mutations.recordPostReplyCount(it.replyNum.toLong()) } }
         }
     }
 
@@ -80,7 +89,9 @@ internal class CommunityPostDetailViewModel(
         savedState["post.order"] = order.name
         session.value = PostCommentsState(order, feed.copy(
             comments = feed.comments.map { page ->
-                page.filter { it.mainComment.isVisible }.map { it.withVisibleReplies() }
+                page.filter { it.mainComment.isVisible }.map { thread ->
+                    thread.withVisibleReplies().also(postVotes.mutations::recordRemoteThread)
+                }
             }.cachedIn(scope),
         ))
     }

@@ -18,6 +18,7 @@
 
     <!-- 回复编辑器 -->
     <string name="reply_editor_to_author">回复 %1$s</string>
+    <string name="reply_editor_post_title">写评论</string>
     <string name="reply_editor_input_hint">写下你的回复…</string>
     <string name="reply_editor_show_keyboard">切换到键盘</string>
     <string name="reply_editor_close">关闭</string>

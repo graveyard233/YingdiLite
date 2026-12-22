@@ -24,6 +24,7 @@ import com.graveyard.core.designsystem.component.comment.CommentActionsHost
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.core.designsystem.navigation.auth.UserRelationshipAuthAction
+import com.graveyard.core.designsystem.navigation.auth.OpenCommentEditorAuthAction
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
@@ -34,7 +35,7 @@ import com.graveyard.feature.news.ui.articleDetail.component.rememberArticleComm
 import com.graveyard.feature.news.ui.articleDetail.component.toAuthAction
 import com.graveyard.feature.news.viewmodel.ArticleReadingSession
 import com.graveyard.feature.news.viewmodel.ArticleRepliesViewModel
-import com.graveyard.feature.news.viewmodel.CommentMutationState
+import com.graveyard.core.data.comment.CommentMutationState
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -107,12 +108,23 @@ fun ArticleRepliesRouteScreen(
     )
     LaunchedEffect(authResult?.request?.requestId, userId, interactive) {
         // 评论赞踩的续接由 rememberArticleCommentVoteBinding 认领。
-        if (authResult?.request?.continuation is ArticleAuthAction.SetCommentVote ||
+        if (authResult?.request?.continuation is OpenCommentEditorAuthAction ||
+            authResult?.request?.continuation is ArticleAuthAction.OpenCommentEditor ||
+            authResult?.request?.continuation is ArticleAuthAction.SetCommentVote ||
             authResult?.request?.continuation == UserRelationshipAuthAction) return@LaunchedEffect
         if (interactive && authResult != null && userId == authResult.userId &&
             viewModel.canAcceptInteraction(authResult.userId)) {
             val claimed = onTakeAuthResult(authResult) ?: return@LaunchedEffect
-            (claimed.request.continuation as? ArticleAuthAction)?.let { viewModel.performInteraction(it, claimed.userId) }
+            val continuation = claimed.request.continuation
+            val action = when (continuation) {
+                is OpenCommentEditorAuthAction -> ArticleAuthAction.OpenCommentEditor(
+                    continuation.postId, continuation.parentId, continuation.rootCommentId,
+                    continuation.authorName, continuation.excerpt, continuation.imageCount,
+                )
+                is ArticleAuthAction -> continuation
+                else -> null
+            }
+            action?.let { viewModel.performInteraction(it, claimed.userId) }
         }
     }
     LocalBlocklistFeedback(

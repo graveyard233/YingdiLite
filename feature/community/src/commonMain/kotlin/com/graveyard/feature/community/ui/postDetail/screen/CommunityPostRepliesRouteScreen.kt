@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.comment.CommentActionsController
@@ -25,6 +26,9 @@ import com.graveyard.core.designsystem.component.comment.RepliesScaffold
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.core.designsystem.navigation.auth.UserRelationshipAuthAction
+import com.graveyard.core.data.comment.CommentMutationState
+import com.graveyard.core.designsystem.component.ReplyTarget
+import com.graveyard.core.model.comment.Comment
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentActionsBinding
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentBlocklist
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostContentViewModel
@@ -46,6 +50,8 @@ fun CommunityPostRepliesRouteScreen(
     canInteractNow: () -> Boolean,
     onBack: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
+    onOpenEditor: (ReplyTarget) -> Unit,
+    editorContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val content = koinViewModel<CommunityPostContentViewModel>(viewModelStoreOwner = parentOwner) {
         parametersOf(postId)
@@ -59,10 +65,23 @@ fun CommunityPostRepliesRouteScreen(
     val menu = actionsHost(viewModel.actions, interactive, snackbar, authResult, onTakeAuthResult, canInteractNow) {
         onRequireLogin(UserRelationshipAuthAction, it)
     }
-    val commentsInteractive = interactive && menu == null
+    val editorVisible = editorContent != null
+    val activeMenu = menu.takeIf { !editorVisible }
+    val commentsInteractive = interactive && menu == null && !editorVisible
+    val blocklist = rememberCommunityCommentBlocklist(viewModel.blocklist, commentsInteractive, snackbar)
     val commentActions = rememberCommunityCommentActionsBinding(
         viewModel.votes, viewModel.actions, postId, interactive, state.commentsAvailable, authState, authResult,
         onTakeAuthResult, onRequireLogin, canInteractNow, snackbar,
+        onReply = { comment, rootId ->
+            if (rootId == commentId && comment.id > 0L && comment.isVisible && !comment.authorDelete &&
+                comment.author.id !in blocklist.blockedUserIds
+            ) {
+                val excerpt = comment.content.replace(Regex("<[^>]*>"), "").trim().take(120)
+                onOpenEditor(ReplyTarget(postId.toString(), comment.id, comment.author.username, excerpt,
+                    comment.imageUrls.size, commentId))
+            }
+        },
+        blockedUserIds = blocklist.blockedUserIds,
     )
     if (!state.commentsAvailable) {
         RepliesScaffold(listState = list, replyCount = null, onBack = onBack, showReplyBar = false) {
@@ -71,9 +90,9 @@ fun CommunityPostRepliesRouteScreen(
         return
     }
     val session by viewModel.uiState.collectAsState()
-    val blocklist = rememberCommunityCommentBlocklist(viewModel.blocklist, commentsInteractive, snackbar)
     val metadata by viewModel.metadata.collectAsState()
-    val replies = viewModel.replies.collectAsLazyPagingItems()
+    val commentMutations by viewModel.commentMutations.collectAsState(initial = CommentMutationState())
+    val replies: LazyPagingItems<Comment> = viewModel.replies.collectAsLazyPagingItems()
     var lastOrder by rememberSaveable { mutableStateOf(session.order.name) }
     LaunchedEffect(session.order) {
         // 只在用户切换排序后回顶，图库返回和窗口变化沿用原位置。
@@ -83,9 +102,10 @@ fun CommunityPostRepliesRouteScreen(
         }
     }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().blur(if (menu == null) 0.dp else 24.dp)) {
+        Box(Modifier.fillMaxSize().blur(if (activeMenu == null) 0.dp else 24.dp)) {
             CommunityPostRepliesPage(
                 metadata = metadata,
+                mutations = commentMutations,
                 replies = replies,
                 order = session.order,
                 list = list,
@@ -96,8 +116,16 @@ fun CommunityPostRepliesRouteScreen(
                 snackbarHost = { SnackbarHost(snackbar) },
                 onToggleOrder = { if (commentsInteractive) viewModel.toggleOrder() },
                 onImageClick = { urls, index -> if (commentsInteractive) onImageClick(urls, index) },
+                onReplyRoot = metadata?.mainComment?.takeIf {
+                    commentsInteractive && it.isVisible && !it.authorDelete &&
+                        it.id !in commentActions.deletions.deletedIds && it.id !in commentActions.deletions.pendingIds
+                }?.let { root ->
+                    { onOpenEditor(ReplyTarget(postId.toString(), root.id, root.author.username,
+                        root.content.replace(Regex("<[^>]*>"), "").trim().take(120), root.imageUrls.size, root.id)) }
+                },
             )
         }
-        menu?.invoke()
+        activeMenu?.invoke()
+        editorContent?.invoke(Modifier.fillMaxSize())
     }
 }

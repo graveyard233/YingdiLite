@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
+import kotlin.uuid.Uuid
 import coil3.compose.AsyncImage
 import com.graveyard.core.designsystem.icons.AppIcon
 import kotlinx.coroutines.delay
@@ -72,6 +73,7 @@ import yingdilite.core.designsystem.generated.resources.reply_editor_send
 import yingdilite.core.designsystem.generated.resources.reply_editor_sticker
 import yingdilite.core.designsystem.generated.resources.reply_editor_stickers
 import yingdilite.core.designsystem.generated.resources.reply_editor_to_author
+import yingdilite.core.designsystem.generated.resources.reply_editor_post_title
 import yingdilite.core.designsystem.generated.resources.reply_sticker_pack_tx
 import yingdilite.core.designsystem.generated.resources.reply_sticker_pack_ydw
 import yingdilite.core.designsystem.generated.resources.ydw_1
@@ -100,7 +102,11 @@ data class ReplyTarget(
     val rootCommentId: Long? = if (parentId == 0L) null else parentId,
 )
 data class ReplyLocalImage(val bytes: ByteArray, val mimeType: String = "image/*", val sourceKey: String = "")
-sealed interface ReplyAttachment { data class Local(val image: ReplyLocalImage) : ReplyAttachment; data class Sticker(val item: ReplySticker) : ReplyAttachment }
+sealed interface ReplyAttachment {
+    val id: String
+    data class Local(val image: ReplyLocalImage, override val id: String = Uuid.random().toString()) : ReplyAttachment
+    data class Sticker(val item: ReplySticker, override val id: String = Uuid.random().toString()) : ReplyAttachment
+}
 data class ReplySticker(val packId: String, val id: String, val resource: DrawableResource, val remoteUrl: String)
 data class ReplyStickerPack(val id: String, val title: StringResource, val stickers: List<ReplySticker>)
 
@@ -184,7 +190,8 @@ fun ReplyEditorSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(Res.string.reply_editor_to_author, target.authorName),
+                        text = if (target.parentId == 0L) stringResource(Res.string.reply_editor_post_title)
+                        else stringResource(Res.string.reply_editor_to_author, target.authorName),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     if (target.excerpt.isNotBlank()) {

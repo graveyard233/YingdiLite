@@ -16,6 +16,7 @@ import com.graveyard.core.data.result.DataError
 import com.graveyard.core.designsystem.component.ReplyEditorHost
 import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.feature.news.navigation.ArticleAuthAction
+import com.graveyard.core.designsystem.navigation.auth.OpenCommentEditorAuthAction
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
 import com.graveyard.feature.news.viewmodel.CommentEditorController
 import com.graveyard.feature.news.viewmodel.CommentEditorState
@@ -27,7 +28,7 @@ import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_comment_operation_failed
 import yingdilite.feature.news.generated.resources.article_comment_published
 
-internal fun ReplyTarget.toAuthAction() = ArticleAuthAction.OpenCommentEditor(
+internal fun ReplyTarget.toAuthAction() = OpenCommentEditorAuthAction(
     postId.toLong(), parentId, rootCommentId, authorName, excerpt, imageCount,
 )
 
@@ -67,6 +68,7 @@ internal fun CommentEditorFeedback(
             if (target != null) { requestLogin(target); return@collect }
             val message = when (feedback.message) {
                 CommentMessage.Published -> getString(Res.string.article_comment_published)
+                CommentMessage.Submitted -> "评论已提交"
                 CommentMessage.Failed -> (feedback.error as? DataError.Business)?.retMsg?.takeIf { it.isNotBlank() }
                     ?: getString(Res.string.article_comment_operation_failed)
                 null -> null

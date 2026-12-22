@@ -13,11 +13,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Only open posts retain votes. Each parent entry owns one reference, including its replies. */
@@ -26,9 +27,17 @@ class PostCommentVotes(
     private val auth: AuthRepository,
 ) {
     private val posts = mutableMapOf<Long, PostVotes>()
+    private val mutableListReplyCounts = MutableStateFlow<Map<Long, Int>>(emptyMap())
+    val listReplyCounts: StateFlow<Map<Long, Int>> = mutableListReplyCounts.asStateFlow()
 
-    fun acquire(postId: Long): PostVotes =
-        posts.getOrPut(postId) { PostVotes(postId, comments, auth) }.also { it.readers++ }
+    fun acquire(postId: Long, reportReplyCount: Boolean = true): PostVotes =
+        posts.getOrPut(postId) {
+            PostVotes(postId, comments, auth) { id, count ->
+                if (reportReplyCount) mutableListReplyCounts.update { current ->
+                    if (count == null) current - id else current + (id to count)
+                }
+            }
+        }.also { it.readers++ }
 
     fun release(postId: Long) {
         val post = posts[postId] ?: return
@@ -38,6 +47,7 @@ class PostCommentVotes(
     fun close() {
         posts.values.forEach { it.close() }
         posts.clear()
+        mutableListReplyCounts.value = emptyMap()
     }
 }
 
@@ -57,17 +67,24 @@ class PostVotes internal constructor(
     val postId: Long,
     comments: CommentRepository,
     internal val auth: AuthRepository,
+    private val onPostReplyCountChanged: (Long, Int?) -> Unit,
 ) {
     internal var readers = 0
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val deletions = CommentDeletionStore(scope, comments, auth)
+    val mutations = CommentMutationStore()
     private val current = MutableStateFlow(CommentVoteAccount(null, null))
     val account: StateFlow<CommentVoteAccount> = current.asStateFlow()
 
     init {
         scope.launch {
+            mutations.state.map { it.postReplyCount?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt() }
+                .distinctUntilChanged().collect { onPostReplyCountChanged(postId, it) }
+        }
+        scope.launch {
             auth.state.map { (it as? AuthState.Authenticated)?.userId }.distinctUntilChanged().collect { id ->
                 deletions.cancelPending()
+                mutations.clear()
                 current.value.coordinator?.close()
                 current.value = CommentVoteAccount(
                     id, id?.let { CommentVoteCoordinator(postId, it, scope, comments, auth) },

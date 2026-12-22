@@ -9,7 +9,7 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val communityModule = module {
-    viewModel { CommunityViewModel(get(), get(PostKind.Community.qualifier)) }
+    viewModel { CommunityViewModel(get(), get(PostKind.Community.qualifier), get()) }
     viewModel { parameters ->
         CommunityPostContentViewModel(get(), get(PostKind.Community.qualifier), get(), parameters[0])
     }

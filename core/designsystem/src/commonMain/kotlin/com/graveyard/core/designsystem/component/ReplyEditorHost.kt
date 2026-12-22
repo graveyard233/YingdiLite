@@ -9,6 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 
 /**
  * Shared overlay host for reply composition. The host itself stays in the layout tree when hidden
@@ -30,6 +33,12 @@ fun ReplyEditorHost(
     isSending: Boolean = false,
     errorMessage: String? = null,
 ) {
+    val backState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = backState,
+        isBackEnabled = visible,
+        onBackCompleted = { if (!isSending) onDismiss() },
+    )
     Box(modifier = modifier.zIndex(if (visible) 1f else 0f)) {
         if (visible) {
             Box(

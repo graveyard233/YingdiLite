@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.data.auth.AuthState
@@ -21,6 +22,8 @@ import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.comment.CommentOrder
+import com.graveyard.core.model.comment.Comment
+import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.model.post.PostVoteCooldownMillis
 import com.graveyard.feature.community.navigation.CommunityPostAuthAction
@@ -62,6 +65,8 @@ fun CommunityPostDetailRouteScreen(
     onBack: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: (Long) -> Unit,
+    onOpenEditor: (ReplyTarget) -> Unit,
+    editorContent: (@Composable (Modifier) -> Unit)? = null,
     onDeckClick: (Game, Long) -> Unit,
     onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit = { _, _, _ -> },
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
@@ -75,20 +80,29 @@ fun CommunityPostDetailRouteScreen(
     val state by content.state.collectAsState()
     val commentsAvailable = state.commentsAvailable
     val session = viewModel.comments.collectAsState().value
-    val presentation = LocalCommunityPresentation.current.copy(interactive = interactive)
+    val commentMutations by viewModel.commentMutations.collectAsState(initial = com.graveyard.core.data.comment.CommentMutationState())
+    val currentPresentation = LocalCommunityPresentation.current
+    val editorVisible = editorContent != null && !currentPresentation.repliesVisible
+    val presentation = currentPresentation.copy(interactive = interactive && !editorVisible)
     val snackbar = remember { SnackbarHostState() }
     val menu = actionsHost(
         viewModel.actions, interactive && !presentation.repliesVisible, snackbar, authResult,
         onTakeAuthResult, canInteractNow,
     ) { onRequireLogin(UserRelationshipAuthAction, it) }
-    val commentMenu = menu.takeIf { commentsAvailable && !presentation.repliesVisible }
-    val commentsInteractive = interactive && !presentation.repliesVisible && commentMenu == null
+    val commentMenu = menu.takeIf { commentsAvailable && !presentation.repliesVisible && !editorVisible }
+    val commentsInteractive = interactive && !presentation.repliesVisible && commentMenu == null && !editorVisible
     val blocklist = rememberCommunityCommentBlocklist(
         viewModel.blocklist, commentsInteractive && commentsAvailable, snackbar,
     )
     val commentActions = rememberCommunityCommentActionsBinding(
-        viewModel.votes, viewModel.actions, postId, interactive, commentsAvailable, authState, authResult,
+        viewModel.votes, viewModel.actions, postId, interactive && !editorVisible, commentsAvailable, authState, authResult,
         onTakeAuthResult, onRequireLogin, canInteractNow, snackbar,
+        onReply = { comment, rootId ->
+            val excerpt = comment.content.replace(Regex("<[^>]*>"), "").trim().take(120)
+            onOpenEditor(ReplyTarget(postId.toString(), comment.id, comment.author.username, excerpt,
+                comment.imageUrls.size, rootId))
+        },
+        blockedUserIds = blocklist.blockedUserIds,
     )
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
@@ -98,8 +112,8 @@ fun CommunityPostDetailRouteScreen(
         key(feed) {
             val comments = feed.comments.collectAsLazyPagingItems()
             val metadata = feed.state.collectAsState().value.metadata
-            remember(comments, session.order, metadata) {
-                CommunityCommentSections(comments, session.order, metadata)
+            remember(comments, session.order, metadata, commentMutations) {
+                CommunityCommentSections(comments, session.order, metadata, commentMutations)
             }
         }
     }
@@ -238,6 +252,10 @@ fun CommunityPostDetailRouteScreen(
         likeNum = interaction.likeNum?.takeIf { viewer != null } ?: post?.likeNum,
         snackbarHostState = snackbar,
         commentMenu = commentMenu,
+        commentEditor = editorContent.takeIf { editorVisible },
+        onWriteCommentClick = if (interactive && commentsAvailable && post != null && !editorVisible) {
+            { onOpenEditor(ReplyTarget(postId.toString(), 0L, title, "")) }
+        } else null,
         liked = viewer?.vote == PostVote.Like,
         hated = viewer?.vote == PostVote.Hate,
         collected = viewer?.collected == true,
@@ -279,6 +297,7 @@ fun CommunityPostDetailRouteScreen(
                 title = title,
                 rawType = rawType,
                 result = state.result,
+                replyCountOverride = commentMutations.postReplyCount?.toInt(),
                 list = bodyList,
                 nativeSections = nativeSections,
                 commentOrder = session.order,

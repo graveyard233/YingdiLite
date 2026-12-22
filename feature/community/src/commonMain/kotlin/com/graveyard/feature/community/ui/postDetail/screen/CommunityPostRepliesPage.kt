@@ -29,6 +29,7 @@ import com.graveyard.core.model.author.Author
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentRepliesMetadata
 import com.graveyard.core.model.comment.CommentReplyOrder
+import com.graveyard.core.data.comment.CommentMutationState
 import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.feature.community.ui.component.CommunityErrorState
 import com.graveyard.feature.community.ui.component.communityErrorMessage
@@ -44,6 +45,7 @@ import yingdilite.feature.community.generated.resources.community_replies_refres
 @Composable
 internal fun CommunityPostRepliesPage(
     metadata: CommentRepliesMetadata?,
+    mutations: CommentMutationState = CommentMutationState(),
     replies: LazyPagingItems<Comment>,
     order: CommentReplyOrder,
     list: LazyListState,
@@ -54,8 +56,9 @@ internal fun CommunityPostRepliesPage(
     onBack: () -> Unit,
     onToggleOrder: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
+    onReplyRoot: (() -> Unit)? = null,
 ) {
-    val root = metadata?.mainComment?.let(commentActions.deletions::applyComment)
+    val root = metadata?.mainComment?.let(mutations::applyComment)?.let(commentActions.deletions::applyComment)
     val blocked = blocklist.blockedUserIds
     val snapshot = replies.itemSnapshotList
     val refresh = replies.loadState.refresh
@@ -66,7 +69,9 @@ internal fun CommunityPostRepliesPage(
         replyCount = root?.replyNum,
         onBack = onBack,
         snackbarHost = snackbarHost,
-        showReplyBar = root != null && blocklist.state.isLoaded && root.author.id !in blocked,
+        showReplyBar = root != null && root.isVisible && !root.authorDelete && root.id !in commentActions.deletions.deletedIds &&
+            root.id !in commentActions.deletions.pendingIds && blocklist.state.isLoaded && root.author.id !in blocked,
+        onReply = onReplyRoot,
     ) { contentModifier ->
         CommentBlocklistGate(
             loaded = blocklist.state.isLoaded,
@@ -120,25 +125,38 @@ internal fun CommunityPostRepliesPage(
                             )
                         }
                         root == null -> item(key = "loading") { RepliesSkeleton() }
-                        snapshot.isNotEmpty() -> items(
-                            count = snapshot.size,
-                            key = { index -> snapshot[index]?.id?.let { "reply-$it" } ?: "placeholder-$index" },
-                            contentType = { "reply" },
-                        ) { index ->
-                            if (interactive && replies.itemSnapshotList === snapshot) replies[index]
-                            val reply = snapshot[index]?.let(commentActions.deletions::applyComment) ?: return@items
-                            CommentThreadItem(
-                                comment = reply.toCommentUi(),
-                                parentCommentId = root.id,
-                                isManager = false,
-                                isRoot = false,
-                                onImageClick = onImageClick,
-                                voteStates = commentActions.states,
-                                actions = commentActions.actions { reply },
-                                blockedUserIds = blocked,
-                                pendingUnblockUserIds = blocklist.pendingUserIds,
-                                onUnblockUser = blocklist.onUnblock,
-                            )
+                        snapshot.isNotEmpty() || mutations.newReplies[root.id].orEmpty().isNotEmpty() -> {
+                            val remoteRows = snapshot.items.filterNotNull()
+                            val remoteIds = remoteRows.mapTo(mutableSetOf()) { it.id }
+                            val added = mutations.newReplies[root.id].orEmpty().filter { it.id !in remoteIds }
+                            val localRows = when {
+                                order == CommentReplyOrder.Descending -> added
+                                append is LoadState.NotLoading && append.endOfPaginationReached -> added.reversed()
+                                else -> emptyList()
+                            }
+                            val rows = if (order == CommentReplyOrder.Descending) localRows + remoteRows else remoteRows + localRows
+                            items(
+                                count = rows.size,
+                                key = { index -> "reply-${rows[index].id}" },
+                                contentType = { "reply" },
+                            ) { index ->
+                                val current = rows[index]
+                                val remoteIndex = snapshot.items.indexOf(current)
+                                if (interactive && replies.itemSnapshotList === snapshot && remoteIndex >= 0) replies[remoteIndex]
+                                val reply = mutations.applyComment(current).let(commentActions.deletions::applyComment)
+                                CommentThreadItem(
+                                    comment = reply.toCommentUi(),
+                                    parentCommentId = root.id,
+                                    isManager = false,
+                                    isRoot = false,
+                                    onImageClick = onImageClick,
+                                    voteStates = commentActions.states,
+                                    actions = commentActions.actions { id -> reply.takeIf { it.id == id } },
+                                    blockedUserIds = blocked,
+                                    pendingUnblockUserIds = blocklist.pendingUserIds,
+                                    onUnblockUser = blocklist.onUnblock,
+                                )
+                            }
                         }
                         // 整页不可见时仍可能有下一页，只有游标耗尽才显示空态。
                         refresh is LoadState.NotLoading && append is LoadState.NotLoading &&

@@ -76,6 +76,7 @@ internal fun CommunityPostPaneHost(
     likeNum: Int?,
     snackbarHostState: SnackbarHostState,
     commentMenu: CommentSheetContent?,
+    commentEditor: (@Composable (Modifier) -> Unit)? = null,
     liked: Boolean = false,
     hated: Boolean = false,
     collected: Boolean = false,
@@ -352,10 +353,15 @@ internal fun CommunityPostPaneHost(
         }
         // One overlay above the pager and the full-width bottom bar. Match the scene's
         // physical pixel bounds, including the hinge gap, without resizing the WebView.
-        if (commentMenu != null) {
+        if (commentMenu != null || commentEditor != null) {
             Layout(
                 modifier = Modifier.fillMaxSize(),
-                content = { Box(Modifier.fillMaxSize().clipToBounds()) { commentMenu() } },
+                content = {
+                    Box(Modifier.fillMaxSize().clipToBounds()) {
+                        commentMenu?.invoke()
+                        commentEditor?.invoke(Modifier.fillMaxSize())
+                    }
+                },
             ) { measurables, constraints ->
                 val start = if (wide) {
                     (presentation.commentsStart * density).roundToInt().coerceIn(0, constraints.maxWidth)

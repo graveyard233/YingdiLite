@@ -54,6 +54,7 @@ class ArticleViewModel internal constructor(
     private val authRepository: AuthRepository,
     private val userSettingRepository: UserSettingRepository,
     postCommentVotes: PostCommentVotes,
+    private val draftStore: CommentDraftStore,
     private val interactions: PostInteractions,
     private val articleId: String,
     articleTitle: String,
@@ -63,6 +64,7 @@ class ArticleViewModel internal constructor(
     private val commentMutations = readingSession.mutations
     internal val commentEditor = CommentEditorController(
         readingSession.postId, viewModelScope, commentRepository, authRepository, commentMutations,
+        draftStore = draftStore, draftScope = "article",
     )
     val commentMutationState = readingSession.commentChanges
     internal val commentActions = CommentActionsController(viewModelScope, readingSession.votes, userSettingRepository)
@@ -107,7 +109,6 @@ class ArticleViewModel internal constructor(
         viewModelScope.launch {
             // 切号后清掉上一账号的本地评论变更，并按新账号重建分页，避免沿用旧账号的赞踩状态。
             commentVotes.account.drop(1).collect {
-                commentMutations.clear()
                 if (mutableCommentsState.value.feed != null) startCommentsSession()
             }
         }
@@ -260,6 +261,7 @@ class ArticleViewModel internal constructor(
     }
 
     override fun onCleared() {
+        draftStore.clearPost("article", readingSession.postId)
         readingSession.close()
         super.onCleared()
     }

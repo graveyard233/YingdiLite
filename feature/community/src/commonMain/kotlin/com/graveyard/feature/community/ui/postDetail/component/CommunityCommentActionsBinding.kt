@@ -32,8 +32,10 @@ internal class CommunityCommentActionsBinding(
     val states: Map<Long, CommentVoteVisualState> = emptyMap(),
     val deletions: CommentDeletions = CommentDeletions(),
     private val viewerId: Long? = null,
+    private val blockedUserIds: Set<Long> = emptySet(),
     private val onMore: ((Comment, Long) -> Unit)? = null,
     private val onClick: ((Comment, CommentVote) -> Unit)? = null,
+    private val onReply: ((Comment, Long) -> Unit)? = null,
 ) {
     fun forPane(visible: Boolean) = if (visible) this else CommunityCommentActionsBinding(states, deletions)
 
@@ -45,6 +47,13 @@ internal class CommunityCommentActionsBinding(
             onMoreClicked = { id, parentId -> find(id)?.let { onMore?.invoke(it, parentId) } },
             onViewReplies = onViewReplies,
             voteEnabled = onClick != null,
+            replyEnabled = onReply != null,
+            onReplyClick = { id, rootId -> find(id)?.let { comment ->
+                if (comment.id > 0L && comment.isVisible && !comment.authorDelete &&
+                    comment.id !in deletions.deletedIds && comment.id !in deletions.pendingIds &&
+                    comment.author.id !in blockedUserIds
+                ) onReply?.invoke(comment, rootId)
+            } },
             onLikeClicked = { id, _ -> find(id)?.let { onClick?.invoke(it, CommentVote.Like) } },
             onDislikeClicked = { id, _ -> find(id)?.let { onClick?.invoke(it, CommentVote.Dislike) } },
         )
@@ -64,6 +73,8 @@ internal fun rememberCommunityCommentActionsBinding(
     onRequireLogin: (AuthContinuation, String) -> Unit,
     canInteractNow: () -> Boolean,
     snackbar: SnackbarHostState,
+    onReply: ((Comment, Long) -> Unit)? = null,
+    blockedUserIds: Set<Long> = emptySet(),
 ): CommunityCommentActionsBinding {
     val viewer by source.account.collectAsState()
     val deletions by actions.deletions.collectAsState()
@@ -121,20 +132,23 @@ internal fun rememberCommunityCommentActionsBinding(
         viewer.userId != userId
     ) return CommunityCommentActionsBinding(states, deletions)
     return CommunityCommentActionsBinding(
-        states, deletions, userId,
+        states = states,
+        deletions = deletions,
+        viewerId = userId,
+        blockedUserIds = blockedUserIds,
         onMore = { comment, parentId -> if (active()) actions.open(comment, parentId) },
-    ) { comment, direction ->
-        if (active()) {
-            if (guest) {
-                source.prepareLogin(comment, direction)?.let { intent ->
+        onClick = { comment, direction ->
+            if (active()) {
+                if (guest) source.prepareLogin(comment, direction)?.let { intent ->
                     onRequireLogin(
                         CommunityCommentVoteAuthAction(intent.postId, intent.commentId, intent.vote),
                         if (direction == CommentVote.Like) loginLike else loginDislike,
                     )
+                } else {
+                    source.vote(viewer, comment, direction)
                 }
-            } else {
-                source.vote(viewer, comment, direction)
             }
-        }
-    }
+        },
+        onReply = onReply?.let { callback -> { comment, rootId -> if (active()) callback(comment, rootId) } },
+    )
 }
