@@ -5,3 +5,9 @@ data class PostViewerState(
     val vote: PostVote = PostVote.None,
     val collected: Boolean = false,
 )
+
+/** 已与本次请求的登录账号核对过的本人状态；[userId] 说明这份状态属于谁。 */
+data class PostViewer(
+    val userId: Long,
+    val interaction: PostViewerState,
+)

@@ -16,9 +16,11 @@ import com.graveyard.core.data.network.model.NewsListResponse
 import com.graveyard.core.data.network.model.TagDetail
 import com.graveyard.core.data.network.model.TopContentResponse
 import com.graveyard.core.data.network.sign.YingdiSignedForm
+import com.graveyard.core.data.repository.ArticleViewerState
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.model.community.CommunityPostDetail
+import com.graveyard.core.model.post.PostViewer
 import io.ktor.client.HttpClient
 import io.ktor.client.request.accept
 import io.ktor.client.request.get
@@ -146,7 +148,16 @@ internal class YingdiNetData(
                 replyNum = page.replyNum,
                 likeNum = page.likeNum,
                 hateNum = page.hateNum,
-                viewer = page.viewer?.takeIf { session != null && page.ssrUserId == session.userId },
+                viewer = session?.userId?.takeIf { it == page.ssrUserId }?.let { userId ->
+                    val nuxt = page.viewer ?: return@let null
+                    ArticleViewerState(
+                        viewer = PostViewer(userId, nuxt.interaction),
+                        rawAction = nuxt.rawAction,
+                        followAuthor = nuxt.followAuthor,
+                        isManager = nuxt.isManager,
+                        voteFaction = nuxt.voteFaction,
+                    )
+                },
             )
         }
     }

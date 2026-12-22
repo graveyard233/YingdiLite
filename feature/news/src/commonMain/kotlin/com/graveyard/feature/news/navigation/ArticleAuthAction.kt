@@ -1,5 +1,6 @@
 package com.graveyard.feature.news.navigation
 
+import com.graveyard.core.data.post.PostInteractionIntent
 import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
@@ -38,4 +39,16 @@ sealed interface ArticleAuthAction : AuthContinuation {
         val commentId: Long,
         val vote: CommentVote,
     ) : ArticleAuthAction
+}
+
+/** 只有文章本身的点火、点踩、收藏走公共互动流程；评论相关的续接返回 null。 */
+internal fun ArticleAuthAction.toIntent(): PostInteractionIntent? = when (this) {
+    is ArticleAuthAction.SetVote -> PostInteractionIntent.SetVote(postId, vote)
+    is ArticleAuthAction.SetCollected -> PostInteractionIntent.SetCollected(postId, collected)
+    is ArticleAuthAction.OpenCommentEditor, is ArticleAuthAction.SetCommentVote -> null
+}
+
+internal fun PostInteractionIntent.toAuthAction(): ArticleAuthAction = when (this) {
+    is PostInteractionIntent.SetVote -> ArticleAuthAction.SetVote(postId, vote)
+    is PostInteractionIntent.SetCollected -> ArticleAuthAction.SetCollected(postId, collected)
 }

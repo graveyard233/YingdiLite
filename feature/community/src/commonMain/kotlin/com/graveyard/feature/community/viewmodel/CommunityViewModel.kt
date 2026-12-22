@@ -5,11 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import androidx.paging.map
+import com.graveyard.core.data.post.PostInteractions
 import com.graveyard.core.data.repository.CommunityRepository
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.model.community.CommunityPost
 import com.graveyard.core.model.community.CommunityPostOrder
-import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostInteractions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -19,13 +20,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal class CommunityViewModel(
     private val repository: CommunityRepository,
-    interactions: CommunityPostInteractions,
+    private val interactions: PostInteractions,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(CommunityUiState())
     val uiState = mutableUiState.asStateFlow()
@@ -64,6 +66,8 @@ internal class CommunityViewModel(
         session.paging?.let { return it.posts }
         val scope = session.scope.childScope()
         val posts = repository.getPosts(tagId, tag.order)
+            // 放在 cachedIn 之前，只在分页真正从服务端加载时执行：新数据已包含本地写入，丢弃覆盖。
+            .map { page -> page.map { post -> post.also { interactions.discardListLikeCount(it.id) } } }
             .onStart {
                 if (uiState.value.tags[tagId]?.topPosts == null) refreshTopPosts(tagId)
             }

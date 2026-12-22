@@ -3,6 +3,8 @@ package com.graveyard.feature.news.ui.articleDetail.screen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
@@ -10,10 +12,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
+import com.graveyard.core.data.post.PostInteractionFeedback
+import com.graveyard.core.data.post.PostInteractionState
 import com.graveyard.core.model.post.PostVote
+import com.graveyard.core.model.post.PostVoteCooldownMillis
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.model.comment.CommentVote
@@ -21,6 +27,7 @@ import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.feature.news.navigation.UserRelationshipAuthAction
+import com.graveyard.feature.news.navigation.toAuthAction
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import com.graveyard.feature.news.navigation.NewsPresentation
 import com.graveyard.core.designsystem.component.ReplyTarget
@@ -35,11 +42,8 @@ import com.graveyard.feature.news.ui.articleDetail.component.toAuthAction
 import com.graveyard.feature.news.viewmodel.CommentMutationState
 import yingdilite.feature.news.generated.resources.article_auth_comment
 import com.graveyard.feature.news.viewmodel.ArticleViewModel
-import com.graveyard.feature.news.viewmodel.ArticleInteractionMessage
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_auth_like
@@ -49,7 +53,6 @@ import yingdilite.feature.news.generated.resources.article_comment_auth_dislike
 import yingdilite.feature.news.generated.resources.article_comment_auth_like
 import yingdilite.feature.news.generated.resources.article_interaction_sync_failed
 import yingdilite.feature.news.generated.resources.article_interaction_failed
-import yingdilite.feature.news.generated.resources.article_interaction_saved_sync_failed
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import yingdilite.feature.news.generated.resources.article_already_hated
@@ -90,11 +93,13 @@ fun ArticleRouteScreen(
     val commentActionsState by viewModel.commentActionsState.collectAsStateWithLifecycle()
     val commentActionMessage by viewModel.commentActionMessage.collectAsStateWithLifecycle()
     val commentActionsVisible = commentActionsState != null && !presentation.repliesVisible
+    val interaction by viewModel.interaction.collectAsState(initial = PostInteractionState())
+    val interactionFeedback by viewModel.interactionFeedback.collectAsStateWithLifecycle()
     val voteCooldownProgress = remember { Animatable(1f) }
-    LaunchedEffect(uiState.isVoteCoolingDown) {
-        if (uiState.isVoteCoolingDown) {
+    LaunchedEffect(interaction.isVoteCoolingDown) {
+        if (interaction.isVoteCoolingDown) {
             voteCooldownProgress.snapTo(0f)
-            voteCooldownProgress.animateTo(1f, tween(durationMillis = 5_000))
+            voteCooldownProgress.animateTo(1f, tween(durationMillis = PostVoteCooldownMillis))
         } else {
             voteCooldownProgress.snapTo(1f)
         }
@@ -108,18 +113,17 @@ fun ArticleRouteScreen(
         onTakeAuthResult, onRequireLogin, canInteractNow, commentsSnackbarHostState,
     )
     val parsedContent = uiState.content
-    val interaction = uiState.interaction
-    val viewer = interaction.viewer?.interaction?.takeIf { userId != null && interaction.userId == userId }
+    val viewer = interaction.viewer?.takeIf { userId != null && it.userId == userId }?.interaction
     val coroutineScope = rememberCoroutineScope()
     val remoteReplyNum = parsedContent?.replyNum.orEmpty().ifEmpty { replyNum }
     val resolvedReplyNum = mutations.articleCount?.let { count ->
         maxOf(count, remoteReplyNum.toLongOrNull() ?: 0L).toString()
     } ?: remoteReplyNum
-    val resolvedLikeNum = interaction.likeNum.takeIf { userId != null && interaction.userId == userId }
-        .orEmpty().ifEmpty { parsedContent?.likeNum.orEmpty().ifEmpty { likeNum } }
+    val resolvedLikeNum = interaction.likeNum?.takeIf { viewer != null }?.toString()
+        ?: parsedContent?.likeNum.orEmpty().ifEmpty { likeNum }
     val actionsEnabled = presentation.interactive && authState != AuthState.Restoring &&
         !uiState.isLoading && parsedContent != null && !interaction.isBusy && authResult == null
-    val voteEnabled = actionsEnabled && !uiState.isVoteCoolingDown
+    val voteEnabled = actionsEnabled && !interaction.isVoteCoolingDown
     val likeMessage = stringResource(Res.string.article_auth_like)
     val hateMessage = stringResource(Res.string.article_auth_hate)
     val collectMessage = stringResource(Res.string.article_auth_collect)
@@ -161,30 +165,28 @@ fun ArticleRouteScreen(
         is ArticleAuthAction.SetCollected -> collectMessage
         is ArticleAuthAction.SetCommentVote -> if (action.vote == CommentVote.Dislike) commentDislikeMessage else commentLikeMessage
     }
+    val currentCanInteract by rememberUpdatedState(canInteractNow)
+    // 点火、点踩失败时在发起点击的底栏上提示（正文页或评论页）。
+    var voteSnackbarHostState by remember { mutableStateOf(articleSnackbarHostState) }
     fun submit(action: ArticleAuthAction) {
-        if (!actionsEnabled) return
+        if (!actionsEnabled || !currentCanInteract()) return
         when (authState) {
             AuthState.Guest -> onRequireLogin(action, loginMessage(action))
-            is AuthState.Authenticated -> viewModel.performInteraction(action, authState.userId)
+            // 同向点击也交给 ViewModel：先静默回查，回查后仍同向才提示“已经点赞了”。
+            is AuthState.Authenticated -> viewModel.performInteraction(action, authState.userId) { currentCanInteract() }
             AuthState.Restoring -> Unit
         }
     }
     fun submitVote(vote: PostVote, snackbarHostState: SnackbarHostState) {
         if (!voteEnabled) return
-        if (viewer?.vote == vote) {
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar(
-                    if (vote == PostVote.Like) alreadyLikedMessage else alreadyHatedMessage,
-                )
-            }
-            return
-        }
+        voteSnackbarHostState = snackbarHostState
         articleId.toLongOrNull()?.let { submit(ArticleAuthAction.SetVote(it, vote)) }
     }
 
     LaunchedEffect(userId, presentation.interactive, uiState.isLoading) {
-        if (userId != null && presentation.interactive && !uiState.isLoading && authResult == null) {
-            viewModel.syncInteraction()
+        if (userId != null && presentation.interactive && !uiState.isLoading && authResult == null &&
+            currentCanInteract()) {
+            viewModel.syncInteraction(userId)
         }
     }
     LaunchedEffect(authResult?.request?.requestId, userId, presentation.interactive, uiState.isLoading, interaction.isBusy) {
@@ -194,26 +196,36 @@ fun ArticleRouteScreen(
             (authResult.request.continuation == UserRelationshipAuthAction ||
                 authResult.request.continuation is ArticleAuthAction.OpenCommentEditor ||
                 viewModel.canAcceptInteraction(authResult.userId))) {
+            if (!currentCanInteract()) return@LaunchedEffect
             val claimed = onTakeAuthResult(authResult) ?: return@LaunchedEffect
             val action = claimed.request.continuation as? ArticleAuthAction
-            if (action != null) viewModel.performInteraction(action, claimed.userId)
+            if (action != null) {
+                viewModel.performInteraction(action, claimed.userId, resumedAfterLogin = true) { currentCanInteract() }
+            }
         }
     }
-    val requestLogin by rememberUpdatedState({ action: ArticleAuthAction -> onRequireLogin(action, loginMessage(action)) })
-    LaunchedEffect(viewModel, presentation.interactive) {
-        if (!presentation.interactive) return@LaunchedEffect
-        // Consuming feedback must not cancel the coroutine showing its snackbar.
-        viewModel.uiState.map { it.interactionFeedback }.distinctUntilChanged().collect { pending ->
-            val consumed = pending?.let { viewModel.consumeInteractionFeedback(it.id) } ?: return@collect
-            consumed.requiresLogin?.let(requestLogin)
-            val message = when (consumed.message) {
-                ArticleInteractionMessage.SyncFailed -> getString(Res.string.article_interaction_sync_failed)
-                ArticleInteractionMessage.SavedSyncFailed -> getString(Res.string.article_interaction_saved_sync_failed)
-                ArticleInteractionMessage.OperationFailed -> (consumed.error as? DataError.Business)?.retMsg
-                    ?.takeIf { it.isNotBlank() } ?: getString(Res.string.article_interaction_failed)
-                null -> null
+    LaunchedEffect(interactionFeedback, presentation.interactive) {
+        val pending = interactionFeedback ?: return@LaunchedEffect
+        if (!presentation.interactive || !currentCanInteract()) return@LaunchedEffect
+        val feedback = viewModel.takeInteractionFeedback(pending) ?: return@LaunchedEffect
+        // 认领后再显示：显示期间 interactionFeedback 变为 null 会取消本协程，但提示已经认领，不会重复。
+        coroutineScope.launch {
+            when (feedback) {
+                is PostInteractionFeedback.LoginRequired -> {
+                    val action = feedback.intent.toAuthAction()
+                    onRequireLogin(action, loginMessage(action))
+                }
+                is PostInteractionFeedback.AlreadyVoted -> voteSnackbarHostState.showSnackbar(
+                    if (feedback.vote == PostVote.Like) alreadyLikedMessage else alreadyHatedMessage,
+                )
+                PostInteractionFeedback.SyncFailed -> articleSnackbarHostState.showSnackbar(
+                    getString(Res.string.article_interaction_sync_failed),
+                )
+                is PostInteractionFeedback.WriteFailed -> articleSnackbarHostState.showSnackbar(
+                    (feedback.error as? DataError.Business)?.retMsg?.takeIf { it.isNotBlank() }
+                        ?: getString(Res.string.article_interaction_failed),
+                )
             }
-            if (message != null) articleSnackbarHostState.showSnackbar(message)
         }
     }
     CommentActionFeedback(
@@ -250,7 +262,7 @@ fun ArticleRouteScreen(
         collected = viewer?.collected == true,
         interactionEnabled = actionsEnabled,
         voteEnabled = voteEnabled,
-        isVoteCoolingDown = uiState.isVoteCoolingDown,
+        isVoteCoolingDown = interaction.isVoteCoolingDown,
         voteCooldownProgress = { voteCooldownProgress.value },
         presentation = presentation,
         commentActionsVisible = commentActionsVisible,

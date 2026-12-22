@@ -96,7 +96,6 @@
     <string name="article_already_hated">You already disliked this article.</string>
     <string name="article_interaction_sync_failed">Could not sync your reactions. Please try again.</string>
     <string name="article_interaction_failed">Could not update your reaction. Please try again.</string>
-    <string name="article_interaction_saved_sync_failed">Your change was saved, but the latest counts could not be synced.</string>
     <string name="article_auth_comment">Sign in to comment</string>
     <string name="article_comment_published">Comment published</string>
     <string name="article_comment_deleted_success">Comment deleted</string>

@@ -1,6 +1,10 @@
 package com.graveyard.core.data.di
 
 import com.graveyard.core.data.comment.PostCommentVotes
+import com.graveyard.core.data.post.PostInteractions
+import com.graveyard.core.data.post.PostKind
+import com.graveyard.core.data.post.communityPostReader
+import com.graveyard.core.data.post.newsPostReader
 import com.graveyard.core.data.repository.DefaultNewsRepository
 import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.DefaultCommentRepository
@@ -35,4 +39,10 @@ val repositoryModule = module {
     singleOf(::DefaultCommunityRepository).bind(CommunityRepository::class)
     singleOf(::UserSettingRepository)
     single { PostCommentVotes(get(), get()) } onClose { it?.close() }
+    single(PostKind.News.qualifier) {
+        PostInteractions(newsPostReader(get()), get(), get())
+    } onClose { it?.close() }
+    single(PostKind.Community.qualifier) {
+        PostInteractions(communityPostReader(get()), get(), get())
+    } onClose { it?.close() }
 }

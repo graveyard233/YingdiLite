@@ -3,8 +3,13 @@ package com.graveyard.feature.community.viewmodel.postDetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.graveyard.core.data.comment.PostCommentVotes
+import com.graveyard.core.data.post.PostInteractionFeedback
+import com.graveyard.core.data.post.PostInteractions
+import com.graveyard.core.data.post.interactionSnapshot
 import com.graveyard.core.data.repository.CommunityPostResult
+import com.graveyard.core.data.repository.CommunityRepository
 import com.graveyard.feature.community.navigation.CommunityPostAuthAction
+import com.graveyard.feature.community.navigation.toIntent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -19,7 +24,7 @@ internal data class PostContentState(
 
 internal data class CommunityPostFeedback(
     val userId: Long,
-    val message: CommunityPostInteractionFeedback,
+    val message: PostInteractionFeedback,
 )
 
 /**
@@ -27,7 +32,8 @@ internal data class CommunityPostFeedback(
  * 这里不依赖 SavedStateHandle，阅读位置和排序仍由各自的页面保存。
  */
 internal class CommunityPostContentViewModel(
-    private val interactions: CommunityPostInteractions,
+    private val repository: CommunityRepository,
+    private val interactions: PostInteractions,
     private val commentVotes: PostCommentVotes,
     private val postId: Long,
 ) : ViewModel() {
@@ -70,20 +76,20 @@ internal class CommunityPostContentViewModel(
     ) {
         if (action.postId != postId || !canSubmit(userId)) return
         viewModelScope.launch {
-            interactions.interact(postId, userId, action) {
+            interactions.interact(postId, userId, action.toIntent()) {
                 state.value.post != null && canWrite()
             }?.let { message ->
-                if (!resumedAfterLogin || message !is CommunityPostInteractionFeedback.AlreadyVoted) {
+                if (!resumedAfterLogin || message !is PostInteractionFeedback.AlreadyVoted) {
                     mutableFeedback.value = CommunityPostFeedback(userId, message)
                 }
             }
         }
     }
 
-    fun takeFeedback(feedback: CommunityPostFeedback): CommunityPostInteractionFeedback? {
+    fun takeFeedback(feedback: CommunityPostFeedback): PostInteractionFeedback? {
         if (!mutableFeedback.compareAndSet(feedback, null)) return null
         val message = feedback.message
-        val eligible = if (message is CommunityPostInteractionFeedback.LoginRequired) {
+        val eligible = if (message is PostInteractionFeedback.LoginRequired) {
             isGuest()
         } else {
             interactions.isCurrentUser(feedback.userId)
@@ -96,7 +102,9 @@ internal class CommunityPostContentViewModel(
         val previous = content.value
         content.value = previous.copy(result = null)
         viewModelScope.launch {
-            val result = interactions.loadPost(postId)
+            val result = interactions.load(postId, { repository.getPostDetail(postId) }) {
+                (it as? CommunityPostResult.Content)?.post?.interactionSnapshot()
+            }
             val commentsAvailable = when (result) {
                 is CommunityPostResult.Content -> true
                 is CommunityPostResult.Unavailable -> false

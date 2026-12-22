@@ -4,6 +4,7 @@ import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.result.DataError
+import com.graveyard.core.data.result.requiresLogin
 import com.graveyard.core.data.result.DataResult
 import com.graveyard.core.designsystem.component.ReplyAttachment
 import com.graveyard.core.designsystem.component.ReplyTarget
@@ -201,7 +202,7 @@ internal class CommentEditorController(
 
     private suspend fun fail(error: DataError, target: ReplyTarget) {
         mutableState.update { it.copy(error = error) }
-        if ((error as? DataError.Business)?.retCode in setOf("200002", "200022")) {
+        if (error.requiresLogin()) {
             withTimeoutOrNull(1_000L) { authRepository.state.first { it == AuthState.Guest } }
             if (authRepository.state.value == AuthState.Guest) requireLogin(target)
         }

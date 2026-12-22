@@ -10,10 +10,11 @@ import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.comment.CommentBlocklistController
 import com.graveyard.core.data.comment.CommentVoteSource
 import com.graveyard.core.data.comment.PostCommentVotes
+import com.graveyard.core.data.post.PostInteractionFeedback
+import com.graveyard.core.data.post.PostInteractions
+import com.graveyard.core.data.post.interactionSnapshot
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.repository.AuthRepository
-import com.graveyard.core.data.repository.ArticleContent
-import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.data.repository.CommentsFeed
 import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.CardRepository
@@ -30,23 +31,20 @@ import com.graveyard.core.model.author.Author
 import com.graveyard.core.model.user.ReadHistoryEntry
 import com.graveyard.core.model.user.ReadHistoryKind
 import com.graveyard.feature.news.navigation.ArticleAuthAction
-import kotlinx.coroutines.CancellationException
+import com.graveyard.feature.news.navigation.toIntent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -57,6 +55,7 @@ class ArticleViewModel internal constructor(
     private val authRepository: AuthRepository,
     private val userSettingRepository: UserSettingRepository,
     postCommentVotes: PostCommentVotes,
+    private val interactions: PostInteractions,
     private val articleId: String,
     articleTitle: String,
     savedStateHandle: SavedStateHandle,
@@ -123,19 +122,15 @@ class ArticleViewModel internal constructor(
     private var hearthstoneCardGeneration = 0L
     private var request: Job? = null
     private var commentsSessionJob: Job? = null
-    private var interactionJob: Job? = null
-    private var voteCooldownJob: Job? = null
-    private var interactionGeneration = 0L
-    private var feedbackId = 0L
     private var readRecordSaved = false
-    private var interactionIdentity = currentUserId()
+    private val postId = articleId.toLongOrNull()?.takeIf { it > 0 } ?: 0L
+
+    /** 点火、点踩、收藏按账号和文章 ID 共享，同一篇文章从不同入口打开时状态一致。 */
+    val interaction = interactions.observe(postId)
+    private val mutableInteractionFeedback = MutableStateFlow<ArticleInteractionFeedback?>(null)
+    internal val interactionFeedback = mutableInteractionFeedback.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            authRepository.state.map { (it as? AuthState.Authenticated)?.userId }.distinctUntilChanged().collect {
-                updateInteractionIdentity(currentUserId())
-            }
-        }
         viewModelScope.launch {
             // 切号后清掉上一账号的本地评论变更，并按新账号重建分页，避免沿用旧账号的赞踩状态。
             commentVotes.account.drop(1).collect {
@@ -150,9 +145,17 @@ class ArticleViewModel internal constructor(
         request?.cancel()
         mutableUiState.update { it.copy(isLoading = true, error = null) }
         request = viewModelScope.launch {
-            val viewerUserId = currentUserId()
             val id = articleId.toLongOrNull()?.takeIf { it > 0 }
-            val result = if (id == null) DataResult.Failure(DataError.Parsing) else repository.getArticleContent(id)
+            val result = if (id == null) {
+                DataResult.Failure(DataError.Parsing)
+            } else {
+                interactions.load(id, { repository.getArticleContent(id) }) {
+                    when (it) {
+                        is DataResult.Success -> it.data.interactionSnapshot()
+                        is DataResult.Failure -> null
+                    }
+                }
+            }
             currentCoroutineContext().ensureActive()
             mutableUiState.update {
                 when (result) {
@@ -169,10 +172,6 @@ class ArticleViewModel internal constructor(
                         error = result.error,
                     )
                 }
-            }
-            if (result is DataResult.Success && viewerUserId != null && viewerUserId == currentUserId() &&
-                !uiState.value.interaction.isBusy) {
-                applyInteraction(result.data, viewerUserId)
             }
             if (result is DataResult.Success) {
                 result.data.replyNum.toLongOrNull()?.let { commentMutations.recordArticleCount(it) }
@@ -235,35 +234,26 @@ class ArticleViewModel internal constructor(
 
     private fun currentUserId(): Long? = (authRepository.state.value as? AuthState.Authenticated)?.userId
 
-    private fun updateInteractionIdentity(userId: Long?) {
-        if (interactionIdentity == userId) return
-        interactionIdentity = userId
-        interactionGeneration++
-        voteCooldownJob?.cancel()
-        // A request that invalidates its own session must return its explicit auth error first.
-        // A normal logout still invalidates its generation, so it cannot start another request.
-        if (userId != null) interactionJob?.cancel()
-        mutableUiState.update {
-            it.copy(
-                interaction = ArticleInteractionState(),
-                isVoteCoolingDown = false,
-                interactionFeedback = null,
-            )
+    fun syncInteraction(userId: Long) {
+        if (!canAcceptInteraction(userId)) return
+        viewModelScope.launch {
+            interactions.interact(postId, userId)?.let { mutableInteractionFeedback.value = ArticleInteractionFeedback(userId, it) }
         }
     }
 
-    fun syncInteraction() {
-        val userId = currentUserId() ?: return
-        if (uiState.value.interaction.let { it.userId == userId && it.viewer != null && it.isSynchronized }) return
-        startInteraction(null, userId)
-    }
-
     /** The route claims a saved result only after this VM can accept it. */
-    fun canAcceptInteraction(userId: Long): Boolean = currentUserId() == userId &&
-        !uiState.value.isLoading && uiState.value.content != null && !uiState.value.interaction.isBusy
+    fun canAcceptInteraction(userId: Long): Boolean = !uiState.value.isLoading && uiState.value.content != null &&
+        interactions.canSubmit(postId, userId)
 
-    fun performInteraction(action: ArticleAuthAction, userId: Long) {
-        if (action.postId != articleId.toLongOrNull()) return
+    fun isGuest() = interactions.isGuest()
+
+    fun performInteraction(
+        action: ArticleAuthAction,
+        userId: Long,
+        resumedAfterLogin: Boolean = false,
+        canWrite: () -> Boolean = { true },
+    ) {
+        if (action.postId != postId) return
         if (action is ArticleAuthAction.OpenCommentEditor) {
             if (currentUserId() == userId) commentEditor.open(
                 ReplyTarget(articleId, action.parentId, action.authorName, action.excerpt, action.imageCount, action.rootCommentId),
@@ -271,184 +261,30 @@ class ArticleViewModel internal constructor(
             return
         }
         // 评论赞踩的登录续接由评论区自行认领，不经过文章互动。
-        if (action is ArticleAuthAction.SetCommentVote) return
-        startInteraction(action, userId)
-    }
-
-    fun consumeInteractionFeedback(id: Long): ArticleInteractionFeedback? {
-        val feedback = uiState.value.interactionFeedback?.takeIf { it.id == id } ?: return null
-        mutableUiState.update { it.copy(interactionFeedback = null) }
-        return feedback
-    }
-
-    private fun startVoteCooldown() {
-        voteCooldownJob?.cancel()
-        mutableUiState.update { it.copy(isVoteCoolingDown = true) }
-        voteCooldownJob = viewModelScope.launch {
-            delay(5_000L)
-            mutableUiState.update { it.copy(isVoteCoolingDown = false) }
-        }
-    }
-
-    private fun startInteraction(action: ArticleAuthAction?, userId: Long) {
-        // A result can arrive before the auth-state collector resumes after login.
-        updateInteractionIdentity(currentUserId())
+        val intent = action.toIntent() ?: return
         if (!canAcceptInteraction(userId)) return
-        if (action is ArticleAuthAction.SetVote && uiState.value.isVoteCoolingDown) return
-        val generation = ++interactionGeneration
-        mutableUiState.update { it.copy(interaction = it.interaction.copy(isBusy = true)) }
-        interactionJob = viewModelScope.launch {
-            fun checkIdentity() {
-                if (generation != interactionGeneration || currentUserId() != userId) throw CancellationException("Article account changed")
-            }
-            try {
-                val cached = uiState.value.interaction.takeIf {
-                    it.userId == userId && it.viewer != null && it.isSynchronized
-                }
-                if (cached == null) {
-                    when (val synced = readInteraction(userId)) {
-                        is DataResult.Success -> {
-                            checkIdentity()
-                            applyInteraction(synced.data, userId)
-                        }
-                        is DataResult.Failure -> {
-                            handleAuthFailure(synced.error, action, userId, generation)
-                            checkIdentity()
-                            reportInteraction(ArticleInteractionMessage.SyncFailed, synced.error)
-                            return@launch
-                        }
-                    }
-                }
-                checkIdentity()
-                if (action == null) return@launch
-                if (action is ArticleAuthAction.SetCommentVote || action is ArticleAuthAction.OpenCommentEditor) return@launch
-                val before = uiState.value.interaction
-                val viewer = before.viewer ?: return@launch
-                val current = viewer.interaction
-                val changed = when (action) {
-                    is ArticleAuthAction.SetVote -> current.vote != action.vote
-                    is ArticleAuthAction.SetCollected -> current.collected != action.collected
-                }
-                if (!changed) return@launch
-                val result = when (action) {
-                    is ArticleAuthAction.SetVote -> {
-                        startVoteCooldown()
-                        repository.setPostVote(action.postId, action.vote, userId)
-                    }
-                    is ArticleAuthAction.SetCollected -> repository.togglePostCollection(action.postId, userId)
-                }
-                if (result is DataResult.Failure) handleAuthFailure(result.error, action, userId, generation)
-                checkIdentity()
-                when (result) {
-                    is DataResult.Success -> {
-                        val updated = when (action) {
-                            is ArticleAuthAction.SetVote -> before.copy(
-                                viewer = viewer.copy(
-                                    interaction = current.copy(vote = action.vote),
-                                    rawAction = action.vote.action,
-                                ),
-                                likeNum = before.likeNum.adjustCount((if (action.vote == PostVote.Like) 1 else 0) -
-                                    (if (current.vote == PostVote.Like) 1 else 0)),
-                                hateNum = before.hateNum.adjustCount((if (action.vote == PostVote.Hate) 1 else 0) -
-                                    (if (current.vote == PostVote.Hate) 1 else 0)),
-                            )
-                            is ArticleAuthAction.SetCollected -> before.copy(
-                                viewer = viewer.copy(interaction = current.copy(collected = action.collected)),
-                            )
-                        }
-                        mutableUiState.update { it.copy(interaction = updated) }
-                    }
-                    is DataResult.Failure -> {
-                        // An ambiguous response must never cause an automatic second toggle.
-                        mutableUiState.update { it.copy(interaction = it.interaction.copy(isSynchronized = false)) }
-                        reportInteraction(ArticleInteractionMessage.OperationFailed, result.error)
-                    }
-                }
-                // 注释部分的代码是执行完请求后和服务端对其数据的静默重读逻辑，目前不需要，先注释
-//                when (val refreshed = readInteraction(userId)) {
-//                    is DataResult.Success -> {
-//                        checkIdentity()
-//                        applyInteraction(refreshed.data, userId)
-//                    }
-//                    is DataResult.Failure -> {
-//                        checkIdentity()
-//                        if (result is DataResult.Success) reportInteraction(ArticleInteractionMessage.SavedSyncFailed, refreshed.error)
-//                    }
-//                }
-            } finally {
-                if (generation == interactionGeneration) {
-                    mutableUiState.update { it.copy(interaction = it.interaction.copy(isBusy = false)) }
+        viewModelScope.launch {
+            interactions.interact(postId, userId, intent) {
+                uiState.value.content != null && canWrite()
+            }?.let { message ->
+                // 登录后目标已达成时不提示。
+                if (!resumedAfterLogin || message !is PostInteractionFeedback.AlreadyVoted) {
+                    mutableInteractionFeedback.value = ArticleInteractionFeedback(userId, message)
                 }
             }
         }
     }
 
-    private suspend fun handleAuthFailure(
-        error: DataError,
-        action: ArticleAuthAction?,
-        userId: Long,
-        generation: Long,
-    ) {
-        if (action == null) return
-        val code = (error as? DataError.Business)?.retCode
-        if (code != "200022" && code != "200002") return
-        if (code == "200022") {
-            // Token refresher has cleared the session; wait for AuthRepository to publish it.
-            withTimeoutOrNull(1_000L) {
-                authRepository.state.first { it !is AuthState.Authenticated || it.userId != userId }
-            }
+    internal fun takeInteractionFeedback(feedback: ArticleInteractionFeedback): PostInteractionFeedback? {
+        if (!mutableInteractionFeedback.compareAndSet(feedback, null)) return null
+        val message = feedback.message
+        val eligible = if (message is PostInteractionFeedback.LoginRequired) {
+            isGuest()
+        } else {
+            interactions.isCurrentUser(feedback.userId)
         }
-        val sameAttempt = generation == interactionGeneration ||
-            (generation + 1 == interactionGeneration && interactionIdentity == null)
-        if (sameAttempt && authRepository.state.value == AuthState.Guest) {
-            updateInteractionIdentity(null)
-            mutableUiState.update {
-                it.copy(interactionFeedback = ArticleInteractionFeedback(++feedbackId, requiresLogin = action))
-            }
-        }
+        return message.takeIf { eligible }
     }
-
-    private suspend fun readInteraction(userId: Long): DataResult<ArticleContent> {
-        suspend fun read(): DataResult<ArticleContent> {
-            if (currentUserId() != userId) throw CancellationException("Article account changed")
-            return repository.getArticleContent(articleId.toLong())
-        }
-        val first = read()
-        when (first) {
-            is DataResult.Failure -> return first
-            is DataResult.Success -> if (first.data.viewer != null) return first
-        }
-        // SSR silently serves a guest page on expired tokens. Exercise the existing refresh path once.
-        if (currentUserId() != userId) throw CancellationException("Article account changed")
-        when (val validation = authRepository.refreshCurrentUser()) {
-            is DataResult.Failure -> return validation
-            is DataResult.Success -> Unit
-        }
-        return when (val second = read()) {
-            is DataResult.Failure -> second
-            is DataResult.Success -> if (second.data.viewer == null) DataResult.Failure(DataError.Parsing) else second
-        }
-    }
-
-    private fun applyInteraction(content: ArticleContent, userId: Long) {
-        if (currentUserId() != userId) return
-        updateInteractionIdentity(userId)
-        mutableUiState.update {
-            it.copy(interaction = ArticleInteractionState(
-                userId = userId, viewer = content.viewer, likeNum = content.likeNum, hateNum = content.hateNum,
-                isSynchronized = content.viewer != null,
-                isBusy = it.interaction.isBusy,
-            ))
-        }
-    }
-
-    private fun reportInteraction(message: ArticleInteractionMessage, error: DataError) {
-        mutableUiState.update { it.copy(interactionFeedback = ArticleInteractionFeedback(++feedbackId, message, error)) }
-    }
-
-    private fun String.adjustCount(delta: Int): String = toLongOrNull()?.let {
-        (it + delta).coerceAtLeast(0).toString()
-    } ?: this
 
     override fun onCleared() {
         readingSession.close()

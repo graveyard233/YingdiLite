@@ -1,24 +1,9 @@
 package com.graveyard.feature.news.viewmodel
 
-import com.graveyard.core.data.repository.ArticleViewerState
-import com.graveyard.core.data.result.DataError
-import com.graveyard.feature.news.navigation.ArticleAuthAction
+import com.graveyard.core.data.post.PostInteractionFeedback
 
-data class ArticleInteractionState(
-    val userId: Long? = null,
-    val viewer: ArticleViewerState? = null,
-    /** Keep the last confirmed presentation after a failure, but re-read before another mutation. */
-    val isSynchronized: Boolean = false,
-    val likeNum: String = "",
-    val hateNum: String = "",
-    val isBusy: Boolean = false,
-)
-
-enum class ArticleInteractionMessage { SyncFailed, OperationFailed, SavedSyncFailed }
-
-data class ArticleInteractionFeedback(
-    val id: Long,
-    val message: ArticleInteractionMessage? = null,
-    val error: DataError? = null,
-    val requiresLogin: ArticleAuthAction? = null,
+/** 文章互动的一次反馈，[userId] 用于丢弃切换账号前发出的提示。 */
+internal data class ArticleInteractionFeedback(
+    val userId: Long,
+    val message: PostInteractionFeedback,
 )

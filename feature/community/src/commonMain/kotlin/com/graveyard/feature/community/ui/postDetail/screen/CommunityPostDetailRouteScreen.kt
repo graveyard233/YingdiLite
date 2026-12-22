@@ -9,6 +9,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.post.PostInteractionFeedback
+import com.graveyard.core.data.post.PostInteractionState
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
@@ -17,17 +19,16 @@ import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.core.model.post.PostVote
+import com.graveyard.core.model.post.PostVoteCooldownMillis
 import com.graveyard.feature.community.navigation.CommunityPostAuthAction
 import com.graveyard.feature.community.navigation.LocalCommunityPresentation
+import com.graveyard.feature.community.navigation.toAuthAction
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
 import com.graveyard.feature.community.ui.postDetail.component.nativePostSections
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentBlocklist
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentVoteBinding
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostContentViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
-import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostInteractionFeedback
-import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostInteractionState
-import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostVoteCooldownMillis
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -99,7 +100,7 @@ fun CommunityPostDetailRouteScreen(
     val commentsList = rememberLazyListState()
     val post = state.post
     val userId = (authState as? AuthState.Authenticated)?.userId
-    val interaction by content.interaction.collectAsState(initial = CommunityPostInteractionState())
+    val interaction by content.interaction.collectAsState(initial = PostInteractionState())
     val viewer = interaction.viewer?.takeIf { it.userId == userId }?.interaction
     val actionsEnabled = interactive && post != null && authState != AuthState.Restoring &&
         !interaction.isBusy && authResult == null
@@ -108,7 +109,7 @@ fun CommunityPostDetailRouteScreen(
     LaunchedEffect(progress, interaction.isVoteCoolingDown) {
         if (interaction.isVoteCoolingDown) {
             progress.snapTo(0f)
-            progress.animateTo(1f, tween(CommunityPostVoteCooldownMillis))
+            progress.animateTo(1f, tween(PostVoteCooldownMillis))
         } else {
             progress.snapTo(1f)
         }
@@ -155,17 +156,17 @@ fun CommunityPostDetailRouteScreen(
             currentCanInteract()
         }
     }
-    val handleFeedback by rememberUpdatedState<(CommunityPostInteractionFeedback) -> Unit>({ feedback ->
+    val handleFeedback by rememberUpdatedState<(PostInteractionFeedback) -> Unit>({ feedback ->
         if (currentCanInteract()) {
             val message = when (feedback) {
-                is CommunityPostInteractionFeedback.LoginRequired -> {
-                    requireLogin(feedback.action)
+                is PostInteractionFeedback.LoginRequired -> {
+                    requireLogin(feedback.intent.toAuthAction())
                     null
                 }
-                is CommunityPostInteractionFeedback.AlreadyVoted ->
+                is PostInteractionFeedback.AlreadyVoted ->
                     if (feedback.vote == PostVote.Hate) alreadyHated else alreadyLiked
-                CommunityPostInteractionFeedback.SyncFailed -> syncFailed
-                is CommunityPostInteractionFeedback.WriteFailed ->
+                PostInteractionFeedback.SyncFailed -> syncFailed
+                is PostInteractionFeedback.WriteFailed ->
                     (feedback.error as? DataError.Business)?.retMsg?.takeIf { it.isNotBlank() } ?: writeFailed
             }
             if (message != null) scope.launch {

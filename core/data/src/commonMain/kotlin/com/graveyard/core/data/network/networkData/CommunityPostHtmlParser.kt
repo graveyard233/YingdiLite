@@ -12,7 +12,7 @@ import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.model.author.Author
 import com.graveyard.core.model.community.CommunityPostDetail
-import com.graveyard.core.model.community.CommunityPostViewer
+import com.graveyard.core.model.post.PostViewer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -25,7 +25,7 @@ internal class CommunityPostHiddenException : Exception()
 internal data class CommunityNuxtPost(
     val author: Author,
     val fields: Map<String, String>,
-    val viewer: CommunityPostViewer?,
+    val viewer: PostViewer?,
 )
 
 /** DOM 提供展示内容，Nuxt 补齐精确时间、作者资料、未渲染的图片和结构化数据。 */

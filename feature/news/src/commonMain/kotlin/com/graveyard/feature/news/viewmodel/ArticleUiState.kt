@@ -11,7 +11,4 @@ data class ArticleUiState(
     val newsAuthor: Author = Author(),
     val isLoading: Boolean = true,
     val error: DataError? = null,
-    val interaction: ArticleInteractionState = ArticleInteractionState(),
-    val isVoteCoolingDown: Boolean = false,
-    val interactionFeedback: ArticleInteractionFeedback? = null,
 )

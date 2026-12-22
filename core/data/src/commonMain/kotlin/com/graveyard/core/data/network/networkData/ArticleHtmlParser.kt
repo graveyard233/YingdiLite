@@ -1,11 +1,10 @@
 package com.graveyard.core.data.network.networkData
 
 import com.fleeksoft.ksoup.nodes.Document
-import com.graveyard.core.data.repository.ArticleViewerState
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.model.author.Author
-import com.graveyard.core.model.community.CommunityPostViewer
+import com.graveyard.core.model.post.PostViewer
 import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.model.post.PostViewerState
 import kotlinx.serialization.decodeFromString
@@ -18,9 +17,18 @@ internal data class ArticlePageMeta(
     val likeNum: String = "",
     val hateNum: String = "",
     /** 当前用户与文章的关系；页面没有互动数据时为 null。 */
-    val viewer: ArticleViewerState? = null,
+    val viewer: NuxtArticleViewer? = null,
     /** SSR 认定的登录用户（`state.user.user_id`）；游客页为 null，用于校验 [viewer] 是否可信。 */
     val ssrUserId: Long? = null,
+)
+
+/** 尚未核对账号的文章本人状态，由网络层与本地会话比较后转成 [ArticleViewerState]。 */
+internal data class NuxtArticleViewer(
+    val interaction: PostViewerState,
+    val rawAction: Int,
+    val followAuthor: Boolean,
+    val isManager: Boolean,
+    val voteFaction: Int,
 )
 
 /**
@@ -112,7 +120,7 @@ internal class NuxtPageReader(source: String, private val json: Json) {
         val viewer = expectedUserId?.takeIf { it == readSsrUserId(root) }?.let { userId ->
             val user = readViewerObject(detail.first)
             val action = readViewerAction(user, data.first + 1)
-            readPostViewer(user, action)?.let { CommunityPostViewer(userId, it) }
+            readPostViewer(user, action)?.let { PostViewer(userId, it) }
         }
         return CommunityNuxtPost(readAuthor(detail.first) ?: Author(), fields, viewer)
     }
@@ -163,11 +171,11 @@ internal class NuxtPageReader(source: String, private val json: Json) {
      * `data[0].isPostLike` 名字像布尔，实际与 `action` 取值完全一致（0/1/2），只在缺少 `action` 时兜底。
      * 两者都不存在时返回 null。
      */
-    private fun readViewer(detailStart: Int, dataItemStart: Int): ArticleViewerState? {
+    private fun readViewer(detailStart: Int, dataItemStart: Int): NuxtArticleViewer? {
         val user = readViewerObject(detailStart)
         val reportedAction = readViewerAction(user, dataItemStart)
         val interaction = readPostViewer(user, reportedAction) ?: return null
-        return ArticleViewerState(
+        return NuxtArticleViewer(
             interaction = interaction,
             rawAction = reportedAction ?: PostVote.None.action,
             followAuthor = user?.let { readBool(it, "follow_author") } ?: false,
