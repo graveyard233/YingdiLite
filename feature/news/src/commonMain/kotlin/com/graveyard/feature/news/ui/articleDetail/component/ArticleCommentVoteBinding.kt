@@ -1,4 +1,4 @@
-package com.graveyard.feature.community.ui.postDetail.component
+package com.graveyard.feature.news.ui.articleDetail.component
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -9,6 +9,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.comment.CommentVoteIntent
+import com.graveyard.core.data.comment.CommentVoteSource
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.designsystem.component.comment.CommentItemActions
 import com.graveyard.core.designsystem.component.comment.CommentVoteVisualState
@@ -16,58 +18,62 @@ import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentVote
-import com.graveyard.feature.community.navigation.CommunityCommentVoteAuthAction
-import com.graveyard.feature.community.viewmodel.postDetail.CommunityVoteSource
+import com.graveyard.feature.news.navigation.ArticleAuthAction
 import org.jetbrains.compose.resources.stringResource
-import yingdilite.feature.community.generated.resources.Res
-import yingdilite.feature.community.generated.resources.community_comment_auth_dislike
-import yingdilite.feature.community.generated.resources.community_comment_auth_like
-import yingdilite.feature.community.generated.resources.community_comment_vote_failed
-import yingdilite.feature.community.generated.resources.community_comment_vote_missing
+import yingdilite.feature.news.generated.resources.Res
+import yingdilite.feature.news.generated.resources.article_comment_auth_dislike
+import yingdilite.feature.news.generated.resources.article_comment_auth_like
+import yingdilite.feature.news.generated.resources.article_comment_vote_failed
+import yingdilite.feature.news.generated.resources.article_comment_vote_missing
 
-internal class CommunityCommentVoteUi(
+internal class ArticleCommentVoteBinding(
     val states: Map<Long, CommentVoteVisualState> = emptyMap(),
     private val onClick: ((Comment, CommentVote) -> Unit)? = null,
 ) {
-    fun forPane(visible: Boolean) = if (visible) this else CommunityCommentVoteUi(states)
+    /** A hidden pager page or a page under a sheet keeps its vote states but ignores clicks. */
+    fun forPane(visible: Boolean) = if (visible) this else ArticleCommentVoteBinding(states)
 
-    fun actions(onViewReplies: ((Long) -> Unit)? = null, find: (Long) -> Comment?): CommentItemActions =
-        CommentItemActions(
-            interactionsEnabled = false,
-            onMoreClicked = { _, _ -> },
-            onViewReplies = onViewReplies,
-            voteEnabled = onClick != null,
-            onLikeClicked = { id, _ -> find(id)?.let { onClick?.invoke(it, CommentVote.Like) } },
-            onDislikeClicked = { id, _ -> find(id)?.let { onClick?.invoke(it, CommentVote.Dislike) } },
-        )
+    fun actions(
+        onMoreClicked: (Comment, Long) -> Unit,
+        onReplyClick: (Comment, Long) -> Unit,
+        onViewReplies: ((Long) -> Unit)? = null,
+        find: (Long) -> Comment?,
+    ): CommentItemActions = CommentItemActions(
+        onLikeClicked = { id, _ -> find(id)?.let { onClick?.invoke(it, CommentVote.Like) } },
+        onDislikeClicked = { id, _ -> find(id)?.let { onClick?.invoke(it, CommentVote.Dislike) } },
+        onMoreClicked = { id, parentId -> find(id)?.let { onMoreClicked(it, parentId) } },
+        onReplyClick = { id, parentId -> find(id)?.let { onReplyClick(it, parentId) } },
+        onViewReplies = onViewReplies,
+        voteEnabled = onClick != null,
+    )
 }
 
-/** Each route consumes its own auth result and feedback. Both Pager pages use the same callbacks. */
+/** Each route consumes its own comment-vote auth result and feedback, apart from article interactions. */
 @Composable
-internal fun rememberCommunityCommentVotes(
-    source: CommunityVoteSource,
+internal fun rememberArticleCommentVoteBinding(
+    source: CommentVoteSource,
     postId: Long,
     interactive: Boolean,
-    available: Boolean,
     authState: AuthState,
     authResult: AuthResult?,
     onTakeAuthResult: (AuthResult) -> AuthResult?,
     onRequireLogin: (AuthContinuation, String) -> Unit,
     canInteractNow: () -> Boolean,
     snackbar: SnackbarHostState,
-): CommunityCommentVoteUi {
+): ArticleCommentVoteBinding {
     val viewer by source.account.collectAsState()
     val userId = (authState as? AuthState.Authenticated)?.userId
     val guest = authState == AuthState.Guest
+    val available = postId > 0L
     val active by rememberUpdatedState<() -> Boolean>({ interactive && available && canInteractNow() })
-    val loginLike = stringResource(Res.string.community_comment_auth_like)
-    val loginDislike = stringResource(Res.string.community_comment_auth_dislike)
-    val failed = stringResource(Res.string.community_comment_vote_failed)
-    val missing = stringResource(Res.string.community_comment_vote_missing)
+    val loginLike = stringResource(Res.string.article_comment_auth_like)
+    val loginDislike = stringResource(Res.string.article_comment_auth_dislike)
+    val failed = stringResource(Res.string.article_comment_vote_failed)
+    val missing = stringResource(Res.string.article_comment_vote_missing)
     val coordinator = viewer.coordinator
     val states: Map<Long, CommentVoteVisualState> = if (userId != null && viewer.userId == userId && coordinator != null) {
         key(viewer) {
-            val votes by remember(viewer) { coordinator.observe(userId) }.collectAsState(initial = emptyMap())
+            val votes by coordinator.states.collectAsState()
             remember(votes) {
                 votes.mapValues { (_, vote) ->
                     CommentVoteVisualState(
@@ -85,15 +91,16 @@ internal fun rememberCommunityCommentVotes(
 
     LaunchedEffect(authResult, interactive, available, userId, viewer) {
         val result = authResult ?: return@LaunchedEffect
-        val action = result.request.continuation as? CommunityCommentVoteAuthAction ?: return@LaunchedEffect
+        val action = result.request.continuation as? ArticleAuthAction.SetCommentVote ?: return@LaunchedEffect
         if (!interactive || userId != result.userId || !canInteractNow()) return@LaunchedEffect
         if (!available || action.postId != postId) {
             onTakeAuthResult(result)
             return@LaunchedEffect
         }
+        // 等待会话池切换到新账号，再按原意提交。
         if (viewer.userId != userId) return@LaunchedEffect
         onTakeAuthResult(result) ?: return@LaunchedEffect
-        source.resume(viewer, action)
+        source.resume(viewer, CommentVoteIntent(action.postId, action.commentId, action.vote))
     }
     LaunchedEffect(source, viewer, snackbar) {
         source.failures.collect { failure ->
@@ -109,12 +116,15 @@ internal fun rememberCommunityCommentVotes(
 
     if (!interactive || !available || authState == AuthState.Restoring || authResult != null ||
         viewer.userId != userId
-    ) return CommunityCommentVoteUi(states)
-    return CommunityCommentVoteUi(states) { comment, direction ->
+    ) return ArticleCommentVoteBinding(states)
+    return ArticleCommentVoteBinding(states) { comment, direction ->
         if (active()) {
             if (guest) {
-                source.prepareLogin(comment, direction)?.let { action ->
-                    onRequireLogin(action, if (direction == CommentVote.Like) loginLike else loginDislike)
+                source.prepareLogin(comment, direction)?.let { intent ->
+                    onRequireLogin(
+                        ArticleAuthAction.SetCommentVote(intent.postId, intent.commentId, intent.vote),
+                        if (direction == CommentVote.Like) loginLike else loginDislike,
+                    )
                 }
             } else {
                 source.vote(viewer, comment, direction)

@@ -17,7 +17,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
-import com.graveyard.core.data.comment.CommentVoteUiState
 import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.data.result.DataError
@@ -39,6 +38,7 @@ import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.core.model.comment.CommentThread
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentItem
+import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentVoteBinding
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentsBottomBar
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentsBottomBarHeight
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
@@ -74,12 +74,10 @@ internal fun ArticleCommentsPage(
     onLoadComments: () -> Unit,
     onOrderSelected: (CommentOrder) -> Unit,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
-    onLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
-    onDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    votes: ArticleCommentVoteBinding,
     onMoreClicked: (comment: Comment, parentCommentId: Long) -> Unit,
     onViewReplies: (commentId: Long) -> Unit,
     onReplyClick: (Comment, Long) -> Unit = { _, _ -> },
-    voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
     snackbarHostState: SnackbarHostState,
 ) {
     val blockedUserIds = localBlocklist.snapshot?.blockedUserIds.orEmpty()
@@ -161,9 +159,8 @@ internal fun ArticleCommentsPage(
                         }
                         items(hotComments, key = { "hot-${it.mainComment.id}" }, contentType = { "comment" }) { thread ->
                             ArticleCommentItem(
-                                thread, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, onViewReplies,
+                                thread, votes, onImageClick, onMoreClicked, onViewReplies,
                                 showDivider = !showSectionBreak || thread.mainComment.id != hotComments.last().mainComment.id,
-                                voteStates = voteStates,
                                 blockedUserIds = blockedUserIds,
                                 pendingUnblockUserIds = pendingUnblockUserIds,
                                 onUnblockUser = onUnblockUser,
@@ -215,8 +212,8 @@ internal fun ArticleCommentsPage(
                                     ?: commentsSnapshot.items.getOrNull(remoteIndex)?.let(mutations::applyThread)
                                 presented?.let { thread ->
                                     ArticleCommentItem(
-                                        thread, onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, onViewReplies,
-                                        onReplyClick = onReplyClick, voteStates = voteStates, blockedUserIds = blockedUserIds,
+                                        thread, votes, onImageClick, onMoreClicked, onViewReplies,
+                                        onReplyClick = onReplyClick, blockedUserIds = blockedUserIds,
                                         pendingUnblockUserIds = pendingUnblockUserIds, onUnblockUser = onUnblockUser,
                                     )
                                 }

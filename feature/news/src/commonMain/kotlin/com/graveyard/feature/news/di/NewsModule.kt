@@ -30,6 +30,7 @@ val newsModule = module {
             cardRepository = get(),
             authRepository = get(),
             userSettingRepository = get(),
+            postCommentVotes = get(),
             articleId = parameters[0],
             articleTitle = parameters[1],
             savedStateHandle = get(),

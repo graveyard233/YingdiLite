@@ -33,7 +33,7 @@ import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.feature.community.ui.component.CommunityErrorState
 import com.graveyard.feature.community.ui.component.communityErrorMessage
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentBlocklist
-import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentVoteUi
+import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentVoteBinding
 import com.graveyard.feature.community.ui.postDetail.component.toCommentUi
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.stringResource
@@ -48,7 +48,7 @@ internal fun CommunityPostRepliesPage(
     order: CommentReplyOrder,
     list: LazyListState,
     blocklist: CommunityCommentBlocklist,
-    votes: CommunityCommentVoteUi = CommunityCommentVoteUi(),
+    votes: CommunityCommentVoteBinding = CommunityCommentVoteBinding(),
     interactive: Boolean,
     snackbarHost: @Composable () -> Unit,
     onBack: () -> Unit,

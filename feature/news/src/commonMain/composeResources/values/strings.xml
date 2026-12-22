@@ -87,6 +87,10 @@
     <string name="article_replies_refresh_failed">Refresh failed. Showing previous replies.</string>
     <string name="article_auth_like">Sign in to like this article</string>
     <string name="article_auth_hate">Sign in to dislike this article</string>
+    <string name="article_comment_auth_like">Sign in to like this comment</string>
+    <string name="article_comment_auth_dislike">Sign in to dislike this comment</string>
+    <string name="article_comment_vote_failed">Could not update your vote. Please try again.</string>
+    <string name="article_comment_vote_missing">Could not verify this comment. Return to the comment and try again.</string>
     <string name="article_auth_collect">Sign in to save this article</string>
     <string name="article_already_liked">You already liked this article.</string>
     <string name="article_already_hated">You already disliked this article.</string>

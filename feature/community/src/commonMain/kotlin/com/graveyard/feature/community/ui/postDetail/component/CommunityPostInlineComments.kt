@@ -35,7 +35,7 @@ internal fun LazyListScope.communityPostInlineCommentItems(
     sections: CommunityCommentSections?,
     replyCount: Int,
     blocklist: CommunityCommentBlocklist,
-    votes: CommunityCommentVoteUi,
+    votes: CommunityCommentVoteBinding,
     controlsEnabled: Boolean,
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: ((Long) -> Unit)?,

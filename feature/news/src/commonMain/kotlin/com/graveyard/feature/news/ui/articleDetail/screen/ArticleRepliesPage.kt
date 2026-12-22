@@ -14,7 +14,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
-import com.graveyard.core.data.comment.CommentVoteUiState
 import com.graveyard.core.data.result.DataException
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.repository.LocalBlocklistState
@@ -29,6 +28,7 @@ import com.graveyard.core.designsystem.component.comment.RepliesScaffold
 import com.graveyard.core.designsystem.component.comment.RepliesSkeleton
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentReplyOrder
+import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentVoteBinding
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleThreadCommentItem
 import com.graveyard.feature.news.ui.newsList.component.NewsErrorState
 import com.graveyard.feature.news.ui.newsList.component.newsErrorMessage
@@ -54,13 +54,11 @@ internal fun ArticleRepliesPage(
     onLoad: () -> Unit,
     onOrderSelected: (CommentReplyOrder) -> Unit,
     onImageClick: (urls: List<String>, index: Int) -> Unit,
-    onLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
-    onDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    votes: ArticleCommentVoteBinding,
     onMoreClicked: (comment: Comment, parentCommentId: Long) -> Unit,
     onReplyClick: (Comment, Long) -> Unit = { _, _ -> },
     composerVisible: Boolean = false,
     commentActionsVisible: Boolean = false,
-    voteStates: Map<Long, CommentVoteUiState> = emptyMap(),
     snackbarHostState: SnackbarHostState,
 ) {
     val root = state.metadata?.mainComment?.let(mutations::applyComment)
@@ -110,8 +108,8 @@ internal fun ArticleRepliesPage(
                     if (root != null) {
                         item(key = "root", contentType = "root") {
                             ArticleThreadCommentItem(
-                                root, root.id, state.metadata?.isManager == true, true,
-                                onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick,
+                                root, root.id, state.metadata?.isManager == true, true, votes,
+                                onImageClick, onMoreClicked, onReplyClick,
                                 isBlocked = root.author.id in blockedUserIds,
                                 unblockPending = root.author.id in pendingUnblockUserIds, onUnblockUser = onUnblockUser,
                             )
@@ -149,8 +147,8 @@ internal fun ArticleRepliesPage(
                                 ?: snapshot.items.getOrNull(remoteIndex)?.let(mutations::applyComment)
                             presented?.let { reply ->
                                 ArticleThreadCommentItem(
-                                    reply, commentId, false, false,
-                                    onImageClick, onLikeClicked, onDislikeClicked, onMoreClicked, voteStates, onReplyClick,
+                                    reply, commentId, false, false, votes,
+                                    onImageClick, onMoreClicked, onReplyClick,
                                     isBlocked = reply.author.id in blockedUserIds,
                                     unblockPending = reply.author.id in pendingUnblockUserIds, onUnblockUser = onUnblockUser,
                                 )

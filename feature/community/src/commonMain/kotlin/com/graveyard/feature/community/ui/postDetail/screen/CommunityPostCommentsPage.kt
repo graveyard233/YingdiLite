@@ -41,7 +41,7 @@ import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentB
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentItem
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentOrderMenu
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
-import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentVoteUi
+import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentVoteBinding
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarHeight
 import com.graveyard.feature.community.ui.postDetail.component.PostBackButton
 import com.graveyard.feature.community.ui.postDetail.component.commentAppendItems
@@ -57,7 +57,7 @@ internal fun CommunityPostCommentsPage(
     sections: CommunityCommentSections?,
     list: LazyListState,
     blocklist: CommunityCommentBlocklist,
-    votes: CommunityCommentVoteUi,
+    votes: CommunityCommentVoteBinding,
     presentation: CommunityPresentation,
     contentVisible: Boolean,
     commentsFocus: FocusRequester,
@@ -137,7 +137,7 @@ private fun ColumnScope.CommentList(
     sections: CommunityCommentSections,
     prefetch: Boolean,
     blocklist: CommunityCommentBlocklist,
-    votes: CommunityCommentVoteUi,
+    votes: CommunityCommentVoteBinding,
     list: LazyListState,
     interactive: Boolean,
     onImageClick: (List<String>, Int) -> Unit,

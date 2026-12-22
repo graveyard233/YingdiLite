@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.dp
 import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.result.DataError
-import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
@@ -25,7 +24,7 @@ import com.graveyard.feature.news.navigation.UserRelationshipAuthAction
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import com.graveyard.feature.news.navigation.NewsPresentation
 import com.graveyard.core.designsystem.component.ReplyTarget
-import com.graveyard.feature.news.ui.articleDetail.component.CommentVoteFeedback
+import com.graveyard.feature.news.ui.articleDetail.component.rememberArticleCommentVoteBinding
 import com.graveyard.feature.news.ui.articleDetail.component.CommentEditorFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.CommentActionFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.CommentActionsSheet
@@ -46,6 +45,8 @@ import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_auth_like
 import yingdilite.feature.news.generated.resources.article_auth_hate
 import yingdilite.feature.news.generated.resources.article_auth_collect
+import yingdilite.feature.news.generated.resources.article_comment_auth_dislike
+import yingdilite.feature.news.generated.resources.article_comment_auth_like
 import yingdilite.feature.news.generated.resources.article_interaction_sync_failed
 import yingdilite.feature.news.generated.resources.article_interaction_failed
 import yingdilite.feature.news.generated.resources.article_interaction_saved_sync_failed
@@ -67,6 +68,7 @@ fun ArticleRouteScreen(
     authResult: AuthResult?,
     onTakeAuthResult: (AuthResult) -> AuthResult?,
     onRequireLogin: (AuthContinuation, String) -> Unit,
+    canInteractNow: () -> Boolean = { true },
     onDeckLinkClick: (type: String?, game: String?, id: String?) -> Unit = { _, _, _ -> },
     onCardOpen: (id: String, title: String) -> Unit = { _, _ -> },
     onCommunityPostOpen: (id: String, title: String) -> Unit = { _, _ -> },
@@ -101,9 +103,10 @@ fun ArticleRouteScreen(
     val localBlocklist by viewModel.localBlocklistState.collectAsStateWithLifecycle()
     val localBlocklistActions by viewModel.localBlocklistActions.collectAsStateWithLifecycle()
     val userId = (authState as? AuthState.Authenticated)?.userId
-    val commentVoteStatesFlow = remember(viewModel, userId) { viewModel.commentVoteStates(userId) }
-    val commentVoteStates by commentVoteStatesFlow
-        .collectAsStateWithLifecycle(initialValue = emptyMap())
+    val commentVotes = rememberArticleCommentVoteBinding(
+        viewModel.commentVotes, articleId.toLongOrNull() ?: 0L, presentation.interactive, authState, authResult,
+        onTakeAuthResult, onRequireLogin, canInteractNow, commentsSnackbarHostState,
+    )
     val parsedContent = uiState.content
     val interaction = uiState.interaction
     val viewer = interaction.viewer?.interaction?.takeIf { userId != null && interaction.userId == userId }
@@ -120,6 +123,8 @@ fun ArticleRouteScreen(
     val likeMessage = stringResource(Res.string.article_auth_like)
     val hateMessage = stringResource(Res.string.article_auth_hate)
     val collectMessage = stringResource(Res.string.article_auth_collect)
+    val commentLikeMessage = stringResource(Res.string.article_comment_auth_like)
+    val commentDislikeMessage = stringResource(Res.string.article_comment_auth_dislike)
     val commentMessage = stringResource(Res.string.article_auth_comment)
     val openEditor: (ReplyTarget) -> Unit = open@{ target ->
         if (!presentation.interactive || authState == AuthState.Restoring || authResult != null) return@open
@@ -154,7 +159,7 @@ fun ArticleRouteScreen(
         is ArticleAuthAction.OpenCommentEditor -> commentMessage
         is ArticleAuthAction.SetVote -> if (action.vote == PostVote.Hate) hateMessage else likeMessage
         is ArticleAuthAction.SetCollected -> collectMessage
-        is ArticleAuthAction.SetCommentVote -> if (action.vote == CommentVote.Dislike) hateMessage else likeMessage
+        is ArticleAuthAction.SetCommentVote -> if (action.vote == CommentVote.Dislike) commentDislikeMessage else commentLikeMessage
     }
     fun submit(action: ArticleAuthAction) {
         if (!actionsEnabled) return
@@ -176,19 +181,6 @@ fun ArticleRouteScreen(
         }
         articleId.toLongOrNull()?.let { submit(ArticleAuthAction.SetVote(it, vote)) }
     }
-    fun submitCommentVote(comment: Comment, target: CommentVote) {
-        if (!presentation.interactive || authState == AuthState.Restoring || authResult != null) return
-        viewModel.cacheCommentSnapshot(comment)
-        val postId = articleId.toLongOrNull() ?: return
-        when (authState) {
-            AuthState.Guest -> onRequireLogin(
-                ArticleAuthAction.SetCommentVote(postId, comment.id, target),
-                if (target == CommentVote.Dislike) hateMessage else likeMessage,
-            )
-            is AuthState.Authenticated -> viewModel.voteComment(comment.id, target, authState.userId)
-            AuthState.Restoring -> Unit
-        }
-    }
 
     LaunchedEffect(userId, presentation.interactive, uiState.isLoading) {
         if (userId != null && presentation.interactive && !uiState.isLoading && authResult == null) {
@@ -196,6 +188,8 @@ fun ArticleRouteScreen(
         }
     }
     LaunchedEffect(authResult?.request?.requestId, userId, presentation.interactive, uiState.isLoading, interaction.isBusy) {
+        // 评论赞踩的续接由 rememberArticleCommentVoteBinding 认领，不受文章加载和互动 isBusy 影响。
+        if (authResult?.request?.continuation is ArticleAuthAction.SetCommentVote) return@LaunchedEffect
         if (presentation.interactive && authResult != null && userId == authResult.userId &&
             (authResult.request.continuation == UserRelationshipAuthAction ||
                 authResult.request.continuation is ArticleAuthAction.OpenCommentEditor ||
@@ -205,10 +199,6 @@ fun ArticleRouteScreen(
             if (action != null) viewModel.performInteraction(action, claimed.userId)
         }
     }
-    CommentVoteFeedback(
-        viewModel.readingSession, userId, presentation.interactive && !presentation.repliesVisible && !commentActionsVisible,
-        commentsSnackbarHostState,
-    )
     val requestLogin by rememberUpdatedState({ action: ArticleAuthAction -> onRequireLogin(action, loginMessage(action)) })
     LaunchedEffect(viewModel, presentation.interactive) {
         if (!presentation.interactive) return@LaunchedEffect
@@ -291,9 +281,8 @@ fun ArticleRouteScreen(
         onScanningCardOpen = ::openScanningCard,
         onLoadComments = viewModel::loadComments,
         onCommentOrderSelected = viewModel::selectCommentOrder,
-        onCommentLikeClicked = { comment, _ -> submitCommentVote(comment, CommentVote.Like) },
-        onCommentDislikeClicked = { comment, _ -> submitCommentVote(comment, CommentVote.Dislike) },
-        commentVoteStates = commentVoteStates,
+        commentVotes = commentVotes,
+        cardDialogVisible = cardDialogVisible,
         articleSnackbarHostState = articleSnackbarHostState,
         commentsSnackbarHostState = commentsSnackbarHostState,
         onCommentMoreClicked = { comment, _ ->

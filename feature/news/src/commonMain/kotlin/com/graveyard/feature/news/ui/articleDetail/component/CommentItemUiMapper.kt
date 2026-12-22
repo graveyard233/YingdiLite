@@ -1,11 +1,9 @@
 package com.graveyard.feature.news.ui.articleDetail.component
 
 import androidx.compose.runtime.Composable
-import com.graveyard.core.data.comment.CommentVoteUiState
 import com.graveyard.core.designsystem.component.comment.CommentAuthorUi
 import com.graveyard.core.designsystem.component.comment.CommentThreadUi
 import com.graveyard.core.designsystem.component.comment.CommentUi
-import com.graveyard.core.designsystem.component.comment.CommentVoteVisualState
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentThread
 import com.graveyard.core.model.comment.CommentVote
@@ -48,15 +46,3 @@ internal fun CommentThread.toCommentThreadUi(): CommentThreadUi = CommentThreadU
     replies = replies.map { reply -> reply.toCommentUi() },
     isManager = isManager,
 )
-
-internal fun CommentVoteUiState.toVisualState(): CommentVoteVisualState = CommentVoteVisualState(
-    liked = vote == CommentVote.Like,
-    disliked = vote == CommentVote.Dislike,
-    likeNum = likeNum,
-    hateNum = hateNum,
-    isPending = isPending,
-    cooldownUntilMillis = cooldownUntilMillis,
-)
-
-internal fun Map<Long, CommentVoteUiState>.toVisualStates(): Map<Long, CommentVoteVisualState> =
-    mapValues { it.value.toVisualState() }

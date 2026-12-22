@@ -8,7 +8,7 @@ import com.graveyard.core.model.comment.CommentThread
 internal fun CommunityCommentItem(
     thread: CommentThread,
     blocklist: CommunityCommentBlocklist,
-    votes: CommunityCommentVoteUi,
+    votes: CommunityCommentVoteBinding,
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: ((Long) -> Unit)?,
     showDivider: Boolean = true,

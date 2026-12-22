@@ -22,12 +22,11 @@ import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.comment.Comment
-import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.feature.news.navigation.UserRelationshipAuthAction
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentEditor
-import com.graveyard.feature.news.ui.articleDetail.component.CommentVoteFeedback
+import com.graveyard.feature.news.ui.articleDetail.component.rememberArticleCommentVoteBinding
 import com.graveyard.feature.news.ui.articleDetail.component.CommentEditorFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.CommentActionFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.CommentActionsSheet
@@ -41,8 +40,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import yingdilite.feature.news.generated.resources.Res
-import yingdilite.feature.news.generated.resources.article_auth_hate
-import yingdilite.feature.news.generated.resources.article_auth_like
 
 @Composable
 fun ArticleRepliesRouteScreen(
@@ -55,6 +52,7 @@ fun ArticleRepliesRouteScreen(
     authResult: AuthResult?,
     onTakeAuthResult: (AuthResult) -> AuthResult?,
     onRequireLogin: (AuthContinuation, String) -> Unit,
+    canInteractNow: () -> Boolean = { true },
     viewModel: ArticleRepliesViewModel = koinViewModel { parametersOf(articleId, commentId, readingSession) },
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -71,10 +69,10 @@ fun ArticleRepliesRouteScreen(
     val commentActionsVisible = commentActionsState != null
     val commentsInteractive = interactive && !commentActionsVisible
     val userId = (authState as? AuthState.Authenticated)?.userId
-    val voteStatesFlow = remember(viewModel, userId) { viewModel.commentVoteStates(userId) }
-    val voteStates by voteStatesFlow.collectAsStateWithLifecycle(initialValue = emptyMap())
-    val likeMessage = stringResource(Res.string.article_auth_like)
-    val dislikeMessage = stringResource(Res.string.article_auth_hate)
+    val votes = rememberArticleCommentVoteBinding(
+        viewModel.commentVotes, articleId.toLongOrNull() ?: 0L, interactive, authState, authResult,
+        onTakeAuthResult, onRequireLogin, canInteractNow, snackbarHostState,
+    )
     val commentMessage = stringResource(Res.string.article_auth_comment)
     val openEditor: (Comment, Long) -> Unit = open@{ comment, rootId ->
         if (!commentsInteractive || authState == AuthState.Restoring || authResult != null) return@open
@@ -82,17 +80,6 @@ fun ArticleRepliesRouteScreen(
         when (authState) {
             AuthState.Guest -> onRequireLogin(target.toAuthAction(), commentMessage)
             is AuthState.Authenticated -> editor.open(target)
-            AuthState.Restoring -> Unit
-        }
-    }
-    fun submitVote(comment: Comment, target: CommentVote) {
-        if (!commentsInteractive || authState == AuthState.Restoring || authResult != null) return
-        viewModel.cacheCommentSnapshot(comment)
-        val postId = articleId.toLongOrNull() ?: return
-        when (authState) {
-            AuthState.Guest -> onRequireLogin(ArticleAuthAction.SetCommentVote(postId, comment.id, target),
-                if (target == CommentVote.Dislike) dislikeMessage else likeMessage)
-            is AuthState.Authenticated -> viewModel.vote(comment, target, authState.userId)
             AuthState.Restoring -> Unit
         }
     }
@@ -117,13 +104,14 @@ fun ArticleRepliesRouteScreen(
         onBackCompleted = editor::dismiss,
     )
     LaunchedEffect(authResult?.request?.requestId, userId, interactive) {
+        // 评论赞踩的续接由 rememberArticleCommentVoteBinding 认领。
+        if (authResult?.request?.continuation is ArticleAuthAction.SetCommentVote) return@LaunchedEffect
         if (interactive && authResult != null && userId == authResult.userId &&
             viewModel.canAcceptInteraction(authResult.userId)) {
             val claimed = onTakeAuthResult(authResult) ?: return@LaunchedEffect
             (claimed.request.continuation as? ArticleAuthAction)?.let { viewModel.performInteraction(it, claimed.userId) }
         }
     }
-    CommentVoteFeedback(viewModel.readingSession, userId, commentsInteractive, snackbarHostState)
     CommentActionFeedback(commentActionMessage, commentsInteractive, snackbarHostState, viewModel::consumeCommentActionMessage)
     LocalBlocklistFeedback(
         localBlocklistActions.feedback, commentsInteractive, snackbarHostState, viewModel::consumeLocalBlocklistFeedback,
@@ -145,15 +133,14 @@ fun ArticleRepliesRouteScreen(
             }, onLoad = viewModel::loadReplies,
             onOrderSelected = { if (commentsInteractive) viewModel.selectOrder(it) },
             onImageClick = { urls, index -> if (commentsInteractive) onImageClick(urls, index) },
-            onLikeClicked = { comment, _ -> submitVote(comment, CommentVote.Like) },
-            onDislikeClicked = { comment, _ -> submitVote(comment, CommentVote.Dislike) },
+            votes = votes.forPane(commentsInteractive),
             onMoreClicked = { comment, _ ->
                 if (commentsInteractive) viewModel.openCommentActions(comment)
             },
             onReplyClick = openEditor,
             composerVisible = editorVisible,
             commentActionsVisible = commentActionsVisible,
-            voteStates = voteStates, snackbarHostState = snackbarHostState,
+            snackbarHostState = snackbarHostState,
         )
         ArticleCommentEditor(editor, editorState, commentsInteractive, editorSnackbarHostState)
         commentActionsState?.let { state ->

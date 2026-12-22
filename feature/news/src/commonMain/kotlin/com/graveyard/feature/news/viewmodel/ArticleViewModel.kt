@@ -8,6 +8,8 @@ import androidx.paging.filter
 import androidx.paging.map
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.comment.CommentBlocklistController
+import com.graveyard.core.data.comment.CommentVoteSource
+import com.graveyard.core.data.comment.PostCommentVotes
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.ArticleContent
@@ -23,7 +25,6 @@ import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.core.model.comment.withVisibleReplies
-import com.graveyard.core.model.comment.CommentVote
 import com.graveyard.core.model.comment.CommentsMetadata
 import com.graveyard.core.model.author.Author
 import com.graveyard.core.model.user.ReadHistoryEntry
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -54,15 +56,13 @@ class ArticleViewModel internal constructor(
     private val cardRepository: CardRepository,
     private val authRepository: AuthRepository,
     private val userSettingRepository: UserSettingRepository,
+    postCommentVotes: PostCommentVotes,
     private val articleId: String,
     articleTitle: String,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
-    val readingSession = ArticleReadingSession(
-        articleId.toLongOrNull() ?: 0L, viewModelScope, commentRepository, authRepository,
-    )
+    val readingSession = ArticleReadingSession(articleId.toLongOrNull() ?: 0L, postCommentVotes)
     private val commentMutations = readingSession.mutations
-    private val commentVoteCoordinator = readingSession.votes
     internal val commentEditor = CommentEditorController(
         readingSession.postId, viewModelScope, commentRepository, authRepository, commentMutations,
     )
@@ -98,6 +98,7 @@ class ArticleViewModel internal constructor(
     val localBlocklistState = commentBlocklist.state
     val localBlockedUserIds = commentBlocklist.blockedUserIds
     val localBlocklistActions = commentBlocklist.actions
+    internal val commentVotes = CommentVoteSource(readingSession.votes, commentBlocklist)
 
     fun retryLocalBlocklist() = commentBlocklist.retry()
     fun unblockUser(userId: Long) = commentBlocklist.unblockUser(userId)
@@ -128,12 +129,18 @@ class ArticleViewModel internal constructor(
     private var feedbackId = 0L
     private var readRecordSaved = false
     private var interactionIdentity = currentUserId()
-    private val commentSnapshots = mutableMapOf<Long, Comment>()
 
     init {
         viewModelScope.launch {
             authRepository.state.map { (it as? AuthState.Authenticated)?.userId }.distinctUntilChanged().collect {
                 updateInteractionIdentity(currentUserId())
+            }
+        }
+        viewModelScope.launch {
+            // 切号后清掉上一账号的本地评论变更，并按新账号重建分页，避免沿用旧账号的赞踩状态。
+            commentVotes.account.drop(1).collect {
+                commentMutations.clear()
+                if (mutableCommentsState.value.feed != null) startCommentsSession()
             }
         }
         loadArticle()
@@ -263,41 +270,9 @@ class ArticleViewModel internal constructor(
             )
             return
         }
-        if (action is ArticleAuthAction.SetCommentVote) {
-            voteComment(action.commentId, action.vote, userId)
-            return
-        }
+        // 评论赞踩的登录续接由评论区自行认领，不经过文章互动。
+        if (action is ArticleAuthAction.SetCommentVote) return
         startInteraction(action, userId)
-    }
-
-    fun commentVoteStates(userId: Long?) = commentVoteCoordinator.observe(userId)
-
-    fun onCommentLikeClicked(comment: Comment, parentCommentId: Long) =
-        voteComment(comment, CommentVote.Like, currentUserId())
-
-    fun onCommentDislikeClicked(comment: Comment, parentCommentId: Long) =
-        voteComment(comment, CommentVote.Dislike, currentUserId())
-
-    fun voteComment(commentId: Long, vote: CommentVote, userId: Long?) {
-        val comment = commentSnapshots[commentId] ?: findComment(commentId) ?: return
-        voteComment(comment, vote, userId)
-    }
-
-    fun cacheCommentSnapshot(comment: Comment) {
-        commentSnapshots[comment.id] = comment
-    }
-
-    private fun voteComment(comment: Comment, vote: CommentVote, userId: Long?) {
-        val authenticatedUserId = userId?.takeIf { it == currentUserId() } ?: return
-        commentVoteCoordinator.vote(authenticatedUserId, comment, vote)
-    }
-
-    private fun findComment(commentId: Long): Comment? {
-        commentsState.value.metadata?.hotComments?.forEach { thread ->
-            if (thread.mainComment.id == commentId) return thread.mainComment
-            thread.replies.firstOrNull { it.id == commentId }?.let { return it }
-        }
-        return null
     }
 
     fun consumeInteractionFeedback(id: Long): ArticleInteractionFeedback? {
@@ -477,12 +452,16 @@ class ArticleViewModel internal constructor(
 
     override fun onCleared() {
         readingSession.close()
-        commentSnapshots.clear()
         super.onCleared()
     }
 
     fun loadComments() {
         if (mutableCommentsState.value.feed != null) return
+        startCommentsSession()
+    }
+
+    /** Creates a paging session for the current order and account, replacing any previous one. */
+    private fun startCommentsSession() {
         val postId = articleId.toLongOrNull()?.takeIf { it > 0L }
         if (postId == null) {
             mutableCommentsState.update { it.copy(error = DataError.Parsing) }
@@ -491,9 +470,7 @@ class ArticleViewModel internal constructor(
         val feed = commentRepository.getComments(
             postId = postId,
             order = mutableCommentsState.value.order,
-            onCommentsLoaded = { comments ->
-                currentUserId()?.let { commentVoteCoordinator.acceptRemoteComments(it, comments) }
-            },
+            onCommentsLoaded = commentVotes.account.value::onCommentsLoaded,
         )
         commentsSessionJob?.cancel()
         val sessionJob = SupervisorJob(viewModelScope.coroutineContext[Job])

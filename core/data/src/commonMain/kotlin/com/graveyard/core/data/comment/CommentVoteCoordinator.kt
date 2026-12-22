@@ -14,17 +14,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
-
-internal data class CommentVoteKey(val userId: Long, val commentId: Long)
 
 data class CommentVoteUiState(
     val vote: CommentVote,
@@ -37,68 +33,47 @@ data class CommentVoteUiState(
     val isCoolingDown: Boolean get() = cooldownUntilMillis > nowMillis()
 }
 
-data class CommentVoteFeedback(val id: Long, val userId: Long, val error: DataError)
-
-/** Shared by readers of one post. Only comments that have been acted on need overrides. */
-class CommentVoteCoordinator(
+/**
+ * One account's votes on one post. [PostVotes] creates a new instance per account and closes the
+ * old one, so states are keyed by comment ID only. Only comments that have been acted on need overrides.
+ */
+class CommentVoteCoordinator internal constructor(
     private val postId: Long,
+    val userId: Long,
     private val scope: CoroutineScope,
     private val repository: CommentRepository,
     private val authRepository: AuthRepository,
 ) {
-    private val mutableStates = MutableStateFlow<Map<CommentVoteKey, CommentVoteUiState>>(emptyMap())
-    private val mutableFeedback = MutableStateFlow<List<CommentVoteFeedback>>(emptyList())
-    val feedback = mutableFeedback.asStateFlow()
-    private val requestJobs = mutableMapOf<CommentVoteKey, Job>()
-    private val cooldownJobs = mutableMapOf<CommentVoteKey, Job>()
-    private var feedbackId = 0L
+    private val mutableStates = MutableStateFlow<Map<Long, CommentVoteUiState>>(emptyMap())
+    val states: StateFlow<Map<Long, CommentVoteUiState>> = mutableStates.asStateFlow()
+    private val requestJobs = mutableMapOf<Long, Job>()
+    private val cooldownJobs = mutableMapOf<Long, Job>()
 
-    fun observe(userId: Long?): Flow<Map<Long, CommentVoteUiState>> =
-        mutableStates.map { all ->
-            if (userId == null) emptyMap() else all
-                .filterKeys { it.userId == userId }
-                .mapKeys { it.key.commentId }
-        }
-
-    fun acceptRemoteComments(userId: Long, comments: List<Comment>) {
+    fun acceptRemoteComments(comments: List<Comment>) {
         mutableStates.update { states ->
             if (states.isEmpty()) return@update states
             val updated = states.toMutableMap()
             for (comment in comments) {
-                val key = CommentVoteKey(userId, comment.id)
-                val before = states[key] ?: continue
+                val before = states[comment.id] ?: continue
                 if (!before.isPending) {
-                    updated[key] = comment.voteState().copy(cooldownUntilMillis = before.cooldownUntilMillis)
+                    updated[comment.id] = comment.voteState().copy(cooldownUntilMillis = before.cooldownUntilMillis)
                 }
             }
             updated
         }
     }
 
-    fun consumeFeedback(id: Long): CommentVoteFeedback? =
-        mutableFeedback.getAndUpdate { items -> items.filterNot { it.id == id } }.firstOrNull { it.id == id }
-
-    /** Toggle a button press. Login continuations can use setVote to preserve the original intent. */
-    fun vote(
-        userId: Long,
-        comment: Comment,
-        target: CommentVote,
-        onFailure: ((DataError) -> Unit)? = null,
-    ) {
+    /** Toggle a button press. Login continuations use setVote to preserve the original intent. */
+    fun vote(comment: Comment, target: CommentVote, onFailure: (DataError) -> Unit) {
         if (target == CommentVote.None) return
-        val current = mutableStates.value[CommentVoteKey(userId, comment.id)]?.vote ?: comment.action
-        setVote(userId, comment, if (current == target) CommentVote.None else target, onFailure)
+        val current = mutableStates.value[comment.id]?.vote ?: comment.action
+        setVote(comment, if (current == target) CommentVote.None else target, onFailure)
     }
 
     @OptIn(ExperimentalTime::class)
-    fun setVote(
-        userId: Long,
-        comment: Comment,
-        desired: CommentVote,
-        onFailure: ((DataError) -> Unit)? = null,
-    ) {
+    fun setVote(comment: Comment, desired: CommentVote, onFailure: (DataError) -> Unit) {
         if (postId <= 0L || userId <= 0L || !comment.canVote()) return
-        val key = CommentVoteKey(userId, comment.id)
+        val key = comment.id
         val current = mutableStates.value[key] ?: comment.voteState()
         if (current.isCoolingDown || current.isPending || requestJobs[key]?.isActive == true) return
         val action = current.vote.actionTo(desired) ?: return
@@ -147,14 +122,7 @@ class CommentVoteCoordinator(
                             }
                         }
                     }
-                    is DataResult.Failure -> {
-                        if (onFailure != null) {
-                            onFailure(result.error)
-                        } else {
-                            val item = CommentVoteFeedback(++feedbackId, userId, result.error)
-                            mutableFeedback.update { it + item }
-                        }
-                    }
+                    is DataResult.Failure -> onFailure(result.error)
                 }
             } finally {
                 requestJobs.remove(key)
@@ -174,7 +142,6 @@ class CommentVoteCoordinator(
         requestJobs.clear()
         cooldownJobs.clear()
         mutableStates.value = emptyMap()
-        mutableFeedback.value = emptyList()
     }
 
     private companion object {

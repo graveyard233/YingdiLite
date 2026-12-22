@@ -601,6 +601,7 @@ private fun AppNavEntry(
                     } else null
                 },
                 onRequireLogin = onRequireLogin,
+                canInteractNow = canInteractNow,
                 onDeckLinkClick = { type, game, id ->
                     val deckGame = when {
                         type?.equals("old", ignoreCase = true) == true &&
@@ -652,6 +653,7 @@ private fun AppNavEntry(
                     } else null
                 },
                 onRequireLogin = onRequireLogin,
+                canInteractNow = canInteractNow,
                 onBack = { if (interactive && navigator.state.currentKey == key) navigator.goBack() },
                 onImageClick = { urls, index ->
                     if (interactive) navigator.openImages(urls, index, source = key)

@@ -1,5 +1,6 @@
 package com.graveyard.core.data.di
 
+import com.graveyard.core.data.comment.PostCommentVotes
 import com.graveyard.core.data.repository.DefaultNewsRepository
 import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.DefaultCommentRepository
@@ -16,6 +17,7 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 
 val repositoryModule = module {
     single<AuthRepository>(createdAtStart = true) {
@@ -32,4 +34,5 @@ val repositoryModule = module {
     singleOf(::DefaultCardRepository).bind(CardRepository::class)
     singleOf(::DefaultCommunityRepository).bind(CommunityRepository::class)
     singleOf(::UserSettingRepository)
+    single { PostCommentVotes(get(), get()) } onClose { it?.close() }
 }

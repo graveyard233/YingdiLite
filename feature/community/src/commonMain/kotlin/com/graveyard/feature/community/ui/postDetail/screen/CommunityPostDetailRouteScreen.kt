@@ -22,7 +22,7 @@ import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
 import com.graveyard.feature.community.ui.postDetail.component.nativePostSections
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentBlocklist
-import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentVotes
+import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentVoteBinding
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostContentViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostInteractionFeedback
@@ -75,7 +75,7 @@ fun CommunityPostDetailRouteScreen(
     val blocklist = rememberCommunityCommentBlocklist(
         viewModel.blocklist, interactive && commentsAvailable && !presentation.repliesVisible, snackbar,
     )
-    val commentVotes = rememberCommunityCommentVotes(
+    val commentVotes = rememberCommunityCommentVoteBinding(
         viewModel.votes, postId, interactive, commentsAvailable, authState, authResult,
         onTakeAuthResult, onRequireLogin, canInteractNow, snackbar,
     )

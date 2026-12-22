@@ -2,6 +2,7 @@ package com.graveyard.feature.community.viewmodel.postDetail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.graveyard.core.data.comment.PostCommentVotes
 import com.graveyard.core.data.repository.CommunityPostResult
 import com.graveyard.feature.community.navigation.CommunityPostAuthAction
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +28,7 @@ internal data class CommunityPostFeedback(
  */
 internal class CommunityPostContentViewModel(
     private val interactions: CommunityPostInteractions,
-    private val commentVotes: CommunityCommentVotes,
+    private val commentVotes: PostCommentVotes,
     private val postId: Long,
 ) : ViewModel() {
     private val content = MutableStateFlow(PostContentState())

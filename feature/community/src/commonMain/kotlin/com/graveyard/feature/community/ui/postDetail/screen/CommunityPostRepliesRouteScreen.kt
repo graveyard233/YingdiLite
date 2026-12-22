@@ -18,7 +18,7 @@ import com.graveyard.core.designsystem.component.comment.RepliesScaffold
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentBlocklist
-import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentVotes
+import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentVoteBinding
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostContentViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostRepliesViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -47,7 +47,7 @@ fun CommunityPostRepliesRouteScreen(
         parametersOf(commentId, content.state, content.votes)
     }
     val snackbar = remember { SnackbarHostState() }
-    val votes = rememberCommunityCommentVotes(
+    val votes = rememberCommunityCommentVoteBinding(
         viewModel.votes, postId, interactive, state.commentsAvailable, authState, authResult,
         onTakeAuthResult, onRequireLogin, canInteractNow, snackbar,
     )

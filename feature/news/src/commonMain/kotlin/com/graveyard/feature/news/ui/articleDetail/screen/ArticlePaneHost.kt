@@ -28,7 +28,6 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
-import com.graveyard.core.data.comment.CommentVoteUiState
 import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.webview.RichContentReadingState
@@ -43,6 +42,7 @@ import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.feature.news.viewmodel.ArticleCommentsUiState
 import com.graveyard.feature.news.viewmodel.ArticleUiState
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentEditor
+import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentVoteBinding
 import com.graveyard.feature.news.viewmodel.CommentEditorController
 import com.graveyard.feature.news.viewmodel.CommentEditorState
 import com.graveyard.feature.news.viewmodel.CommentMutationState
@@ -97,10 +97,9 @@ internal fun ArticlePaneHost(
     onFavoriteClick: () -> Unit = {},
     onLoadComments: () -> Unit,
     onCommentOrderSelected: (CommentOrder) -> Unit,
-    onCommentLikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
-    onCommentDislikeClicked: (comment: Comment, parentCommentId: Long) -> Unit,
+    commentVotes: ArticleCommentVoteBinding,
     onCommentMoreClicked: (comment: Comment, parentCommentId: Long) -> Unit,
-    commentVoteStates: Map<Long, CommentVoteUiState> = emptyMap(),
+    cardDialogVisible: Boolean = false,
     articleSnackbarHostState: SnackbarHostState,
     commentsSnackbarHostState: SnackbarHostState,
     editorSnackbarHostState: SnackbarHostState,
@@ -234,6 +233,10 @@ internal fun ArticlePaneHost(
         },
     )
 
+    // 隐藏的 Pager 页、操作菜单和卡牌弹窗之下的评论只展示赞踩状态，不响应点击。
+    val commentVotesVisible = !presentation.repliesVisible && !commentActionsVisible && !cardDialogVisible &&
+        (presentation.panesSideBySide || pagerState.settledPage == COMMENTS_PAGE)
+
     // Kept above the pane branches so a layout change keeps the loaded original page and its history.
     var showOriginal by rememberSaveable(uiState.articleId) { mutableStateOf(false) }
     val showingOriginal = showOriginal && uiState.content?.baseUrl != null
@@ -325,11 +328,9 @@ internal fun ArticlePaneHost(
                             onLoadComments = onLoadComments,
                             onOrderSelected = onCommentOrderSelected,
                             onImageClick = onImageClick,
-                            onLikeClicked = onCommentLikeClicked,
-                            onDislikeClicked = onCommentDislikeClicked,
+                            votes = commentVotes.forPane(commentVotesVisible),
                             onMoreClicked = onCommentMoreClicked,
                             onViewReplies = ::openReplies,
-                            voteStates = commentVoteStates,
                             snackbarHostState = commentsSnackbarHostState,
                         )
                     }
@@ -388,11 +389,9 @@ internal fun ArticlePaneHost(
                         onLoadComments = onLoadComments,
                         onOrderSelected = onCommentOrderSelected,
                         onImageClick = onImageClick,
-                        onLikeClicked = onCommentLikeClicked,
-                        onDislikeClicked = onCommentDislikeClicked,
+                        votes = commentVotes.forPane(commentVotesVisible),
                         onMoreClicked = onCommentMoreClicked,
                         onViewReplies = ::openReplies,
-                        voteStates = commentVoteStates,
                         snackbarHostState = commentsSnackbarHostState,
                     )
                 }

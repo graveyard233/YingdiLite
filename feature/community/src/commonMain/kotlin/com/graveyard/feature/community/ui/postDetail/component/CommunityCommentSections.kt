@@ -56,7 +56,7 @@ internal fun LazyListScope.normalCommentItems(
     keyPrefix: String,
     prefetch: Boolean,
     blocklist: CommunityCommentBlocklist,
-    votes: CommunityCommentVoteUi,
+    votes: CommunityCommentVoteBinding,
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: ((Long) -> Unit)?,
 ) {

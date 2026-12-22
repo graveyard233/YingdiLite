@@ -7,6 +7,8 @@ import androidx.paging.cachedIn
 import androidx.paging.filter
 import androidx.paging.map
 import com.graveyard.core.data.comment.CommentBlocklistController
+import com.graveyard.core.data.comment.CommentVoteSource
+import com.graveyard.core.data.comment.PostVotes
 import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.designsystem.webview.RichContentReadingState
@@ -41,7 +43,7 @@ internal class CommunityPostDetailViewModel(
     ))
     val comments = session.asStateFlow()
     val blocklist = CommentBlocklistController(viewModelScope, settings)
-    val votes = CommunityVoteSource(postVotes, content, blocklist)
+    val votes = CommentVoteSource(postVotes, blocklist) { content.value.commentsAvailable }
     private var pagingJob: Job? = null
 
     init {

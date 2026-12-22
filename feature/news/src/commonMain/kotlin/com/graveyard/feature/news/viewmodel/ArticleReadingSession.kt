@@ -1,22 +1,17 @@
 package com.graveyard.feature.news.viewmodel
 
-import com.graveyard.core.data.comment.CommentVoteCoordinator
-import com.graveyard.core.data.repository.AuthRepository
-import com.graveyard.core.data.repository.CommentRepository
-import kotlinx.coroutines.CoroutineScope
+import com.graveyard.core.data.comment.PostCommentVotes
 
 /** Shared by one article navigation entry and its reply destinations. */
 class ArticleReadingSession internal constructor(
     val postId: Long,
-    scope: CoroutineScope,
-    commentRepository: CommentRepository,
-    authRepository: AuthRepository,
+    private val postCommentVotes: PostCommentVotes,
 ) {
     internal val mutations = CommentMutationStore()
-    internal val votes = CommentVoteCoordinator(postId, scope, commentRepository, authRepository)
+    internal val votes = postCommentVotes.acquire(postId)
 
     internal fun close() {
-        votes.close()
+        postCommentVotes.release(postId)
         mutations.clear()
     }
 }
