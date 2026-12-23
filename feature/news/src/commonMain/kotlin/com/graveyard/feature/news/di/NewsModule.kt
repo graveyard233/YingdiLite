@@ -12,12 +12,9 @@ val newsModule = module {
     viewModel { parameters ->
         ArticleRepliesViewModel(
             commentRepository = get(),
-            authRepository = get(),
             userSettingRepository = get(),
-            draftStore = get(),
-            articleId = parameters[0],
-            commentId = parameters[1],
-            readingSession = parameters[2],
+            commentId = parameters[0],
+            readingSession = parameters[1],
             savedStateHandle = get(),
         )
     }
@@ -26,10 +23,8 @@ val newsModule = module {
             repository = get(),
             commentRepository = get(),
             cardRepository = get(),
-            authRepository = get(),
             userSettingRepository = get(),
             postCommentVotes = get(),
-            draftStore = get(),
             interactions = get(PostKind.News.qualifier),
             articleId = parameters[0],
             articleTitle = parameters[1],

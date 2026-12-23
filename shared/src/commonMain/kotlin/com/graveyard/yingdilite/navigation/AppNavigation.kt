@@ -591,6 +591,7 @@ private fun AppNavEntry(
         ) {
             ArticleRouteScreen(
                 actionsHost = commentActionsHost,
+                editorHost = commentEditorHost,
                 articleId = key.articleId,
                 articleTitle = key.articleTitle,
                 replyNum = key.replyNum,
@@ -645,6 +646,7 @@ private fun AppNavEntry(
             }
             ArticleRepliesRouteScreen(
                 actionsHost = commentActionsHost,
+                editorHost = commentEditorHost,
                 readingSession = articleViewModel.readingSession,
                 articleId = key.article.articleId,
                 commentId = key.commentId,

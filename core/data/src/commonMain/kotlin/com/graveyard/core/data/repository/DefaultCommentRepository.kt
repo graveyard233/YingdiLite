@@ -25,6 +25,11 @@ import kotlinx.coroutines.flow.updateAndGet
 
 private val commentHtmlTag = Regex("</?[^>]*>")
 
+/** 编辑器在上传前判空，仓库提交时再将换行编码为 <br>。 */
+fun plainCommentText(content: String): String = commentHtmlTag.replace(content, "")
+    .replace("\r\n", "\n")
+    .replace("\r", "\n")
+
 internal class DefaultCommentRepository(
     private val remoteDataSource: YingdiData,
     private val commentImageRemoteData: YingdiCommentImageRemoteData,
@@ -40,11 +45,9 @@ internal class DefaultCommentRepository(
         require(parentId >= 0) { "parentId must not be negative" }
         require(userId > 0) { "userId must be positive" }
         require(imageUrls.size <= 3) { "A comment can contain at most three images" }
-        val plainContent = commentHtmlTag.replace(content, "")
-            .replace("\r\n", "\n")
-            .replace("\r", "\n")
+        val plainContent = plainCommentText(content)
         if (plainContent.isBlank()) {
-            throw DataException(DataError.Business(retCode = null, retMsg = "评论内容不能为空"))
+            throw DataException(DataError.Business(retCode = null, retMsg = null))
         }
         val response = remoteDataSource.createComment(
             postId = postId,

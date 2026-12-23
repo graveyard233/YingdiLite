@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -149,7 +150,9 @@ fun ReplyEditorSheet(
     val density = LocalDensity.current
     val imeHeightPx = WindowInsets.ime.getBottom(density)
     val imeHeightState = rememberUpdatedState(imeHeightPx)
-    val picker = rememberReplyImagePicker { images -> onAddAttachments(images.map { ReplyAttachment.Local(it) }) }
+    val picker = key(target.postId, target.parentId) {
+        rememberReplyImagePicker { images -> onAddAttachments(images.map { ReplyAttachment.Local(it) }) }
+    }
     val remaining = (3 - attachments.size).coerceAtLeast(0)
     val showingStickers = inputMode == ReplyEditorInputMode.Stickers
     val fallbackAccessoryHeightPx = with(density) { ReplyEditorFallbackAccessoryHeight.roundToPx() }

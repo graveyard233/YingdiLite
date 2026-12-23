@@ -1,6 +1,7 @@
 package com.graveyard.core.data.comment
 
 import com.graveyard.core.data.auth.AuthState
+import com.graveyard.core.data.post.PostKind
 import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.result.DataError
@@ -26,25 +27,41 @@ class PostCommentVotes(
     private val comments: CommentRepository,
     private val auth: AuthRepository,
 ) {
-    private val posts = mutableMapOf<Long, PostVotes>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val posts = mutableMapOf<Pair<PostKind, Long>, PostVotes>()
     private val mutableListReplyCounts = MutableStateFlow<Map<Long, Int>>(emptyMap())
     val listReplyCounts: StateFlow<Map<Long, Int>> = mutableListReplyCounts.asStateFlow()
 
-    fun acquire(postId: Long, reportReplyCount: Boolean = true): PostVotes =
-        posts.getOrPut(postId) {
-            PostVotes(postId, comments, auth) { id, count ->
-                if (reportReplyCount) mutableListReplyCounts.update { current ->
-                    if (count == null) current - id else current + (id to count)
+    init {
+        // 退出详情后列表仍要显示本地计数，换号清理不能依赖已释放的 PostVotes。
+        scope.launch {
+            auth.state.map { (it as? AuthState.Authenticated)?.userId }.distinctUntilChanged().collect {
+                mutableListReplyCounts.value = emptyMap()
+            }
+        }
+    }
+
+    fun discardListReplyCount(postId: Long) {
+        mutableListReplyCounts.update { if (postId in it) it - postId else it }
+    }
+
+    fun acquire(postId: Long, kind: PostKind = PostKind.Community): PostVotes =
+        posts.getOrPut(kind to postId) {
+            PostVotes(postId, comments, auth) { count ->
+                if (kind == PostKind.Community) mutableListReplyCounts.update { current ->
+                    current + (postId to count.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
                 }
             }
         }.also { it.readers++ }
 
-    fun release(postId: Long) {
-        val post = posts[postId] ?: return
-        if (--post.readers == 0) posts.remove(postId)?.close()
+    fun release(postId: Long, kind: PostKind = PostKind.Community) {
+        val key = kind to postId
+        val post = posts[key] ?: return
+        if (--post.readers == 0) posts.remove(key)?.close()
     }
 
     fun close() {
+        scope.cancel()
         posts.values.forEach { it.close() }
         posts.clear()
         mutableListReplyCounts.value = emptyMap()
@@ -67,20 +84,16 @@ class PostVotes internal constructor(
     val postId: Long,
     comments: CommentRepository,
     internal val auth: AuthRepository,
-    private val onPostReplyCountChanged: (Long, Int?) -> Unit,
+    onPostReplyCountChanged: (Long) -> Unit,
 ) {
     internal var readers = 0
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val deletions = CommentDeletionStore(scope, comments, auth)
-    val mutations = CommentMutationStore()
+    val mutations = CommentMutationStore(onPostReplyCountChanged)
     private val current = MutableStateFlow(CommentVoteAccount(null, null))
     val account: StateFlow<CommentVoteAccount> = current.asStateFlow()
 
     init {
-        scope.launch {
-            mutations.state.map { it.postReplyCount?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt() }
-                .distinctUntilChanged().collect { onPostReplyCountChanged(postId, it) }
-        }
         scope.launch {
             auth.state.map { (it as? AuthState.Authenticated)?.userId }.distinctUntilChanged().collect { id ->
                 deletions.cancelPending()

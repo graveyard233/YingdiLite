@@ -2,6 +2,7 @@ package com.graveyard.feature.community.viewmodel.postDetail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.graveyard.core.data.comment.CommentDraftStore
 import com.graveyard.core.data.comment.PostCommentVotes
 import com.graveyard.core.data.post.PostInteractionFeedback
 import com.graveyard.core.data.post.PostInteractions
@@ -12,6 +13,7 @@ import com.graveyard.feature.community.navigation.CommunityPostAuthAction
 import com.graveyard.feature.community.navigation.toIntent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 internal data class PostContentState(
@@ -41,14 +43,22 @@ internal class CommunityPostContentViewModel(
     val state = content.asStateFlow()
     val interaction = interactions.observe(postId)
     val votes = commentVotes.acquire(postId)
+    val drafts = CommentDraftStore()
     private val mutableFeedback = MutableStateFlow<CommunityPostFeedback?>(null)
     val feedback = mutableFeedback.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            votes.account.drop(1).collect {
+                drafts.clear()
+                content.value.post?.let { votes.mutations.recordPostReplyCount(it.replyNum.toLong()) }
+            }
+        }
         load()
     }
 
     override fun onCleared() {
+        drafts.clear()
         commentVotes.release(postId)
         super.onCleared()
     }
@@ -106,7 +116,10 @@ internal class CommunityPostContentViewModel(
                 (it as? CommunityPostResult.Content)?.post?.interactionSnapshot()
             }
             val commentsAvailable = when (result) {
-                is CommunityPostResult.Content -> true
+                is CommunityPostResult.Content -> {
+                    votes.mutations.recordPostReplyCount(result.post.replyNum.toLong())
+                    true
+                }
                 is CommunityPostResult.Unavailable -> false
                 is CommunityPostResult.Failure -> previous.commentsAvailable
             }

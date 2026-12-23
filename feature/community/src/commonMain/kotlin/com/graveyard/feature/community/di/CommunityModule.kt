@@ -14,9 +14,9 @@ val communityModule = module {
         CommunityPostContentViewModel(get(), get(PostKind.Community.qualifier), get(), parameters[0])
     }
     viewModel { parameters ->
-        CommunityPostDetailViewModel(get(), get(), parameters[0], get(), parameters[1], parameters[2])
+        CommunityPostDetailViewModel(get(), get(), parameters[0], get(), parameters[1], parameters[2], parameters[3])
     }
     viewModel { parameters ->
-        CommunityPostRepliesViewModel(get(), get(), parameters[0], get(), parameters[1], parameters[2])
+        CommunityPostRepliesViewModel(get(), get(), parameters[0], get(), parameters[1], parameters[2], parameters[3])
     }
 }

@@ -124,14 +124,16 @@ internal fun ArticleCommentsPage(
         val hotComments = if (commentsState.order == CommentOrder.Hot) {
             commentsState.metadata?.hotComments.orEmpty().map(mutations::applyThread)
         } else emptyList()
-        val remoteIds = commentsSnapshot.items.mapTo(mutableSetOf()) { it.mainComment.id }
-        remoteIds += hotComments.map { it.mainComment.id }
-        val localThreads = mutations.newComments.filter { it.mainComment.id !in remoteIds }.map(mutations::applyThread)
-        val normalCount = localThreads.size + commentsSnapshot.size
-        val showSectionBreak = hotComments.isNotEmpty() && normalCount > 0
+        val hotIds = hotComments.mapTo(mutableSetOf()) { it.mainComment.id }
+        val normalIds = commentsSnapshot.items.mapTo(mutableSetOf()) { it.mainComment.id }
+        val localThreads = mutations.newComments.filter {
+            it.mainComment.id !in hotIds && it.mainComment.id !in normalIds
+        }.map(mutations::applyThread)
+        val hasNormal = localThreads.isNotEmpty() || normalIds.any { it !in hotIds }
+        val showSectionBreak = hotComments.isNotEmpty() && hasNormal
         val bodyState = resolveCommentsBodyState(
             commentsState = commentsState,
-            hasPresentedComments = hotComments.isNotEmpty() || normalCount > 0,
+            hasPresentedComments = hotComments.isNotEmpty() || hasNormal,
             refreshState = refreshState,
             appendState = appendState,
         )
@@ -169,7 +171,7 @@ internal fun ArticleCommentsPage(
                                 onReplyClick = onReplyClick,
                             )
                         }
-                        if (normalCount > 0) {
+                        if (hasNormal) {
                             item(key = "normal-comments-heading", contentType = "normal-heading") {
                                 NormalCommentsHeader(showSectionBreak)
                             }
@@ -193,7 +195,7 @@ internal fun ArticleCommentsPage(
                         }
                         CommentsBodyState.Content -> {
                             items(
-                                count = normalCount,
+                                count = localThreads.size + commentsSnapshot.size,
                                 contentType = { "comment" },
                                 key = { index ->
                                     // Keys must stay stable while Paging replaces its snapshot, so
@@ -211,7 +213,9 @@ internal fun ArticleCommentsPage(
                                     comments[remoteIndex]
                                 }
                                 val presented = localThreads.getOrNull(index)
-                                    ?: commentsSnapshot.items.getOrNull(remoteIndex)?.let(mutations::applyThread)
+                                    ?: commentsSnapshot.items.getOrNull(remoteIndex)
+                                        ?.takeUnless { it.mainComment.id in hotIds }
+                                        ?.let(mutations::applyThread)
                                 presented?.let { thread ->
                                     ArticleCommentItem(
                                         thread, votes, onImageClick, onMoreClicked, onViewReplies,

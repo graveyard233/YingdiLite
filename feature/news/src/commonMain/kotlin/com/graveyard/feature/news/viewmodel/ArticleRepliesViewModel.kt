@@ -6,21 +6,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.filter
-import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.comment.CommentActionsController
-import com.graveyard.core.data.comment.CommentMutationState
 import com.graveyard.core.data.comment.CommentBlocklistController
+import com.graveyard.core.data.comment.CommentEditorController
 import com.graveyard.core.data.comment.CommentVoteSource
-import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.CommentRepliesFeed
 import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.result.DataError
-import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentRepliesMetadata
 import com.graveyard.core.model.comment.CommentReplyOrder
-import com.graveyard.feature.news.navigation.ArticleAuthAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -41,22 +37,19 @@ import kotlinx.coroutines.launch
 
 class ArticleRepliesViewModel internal constructor(
     private val commentRepository: CommentRepository,
-    private val authRepository: AuthRepository,
     userSettingRepository: UserSettingRepository,
-    draftStore: CommentDraftStore,
     internal val readingSession: ArticleReadingSession,
-    private val articleId: String,
     private val commentId: Long,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val commentMutations = readingSession.mutations
-    internal val commentEditor = CommentEditorController(
-        readingSession.postId, viewModelScope, commentRepository, authRepository, commentMutations,
-        draftStore = draftStore, draftScope = "article",
-    )
     val commentMutationState = readingSession.commentChanges
     internal val commentActions = CommentActionsController(viewModelScope, readingSession.votes, userSettingRepository)
     private val commentBlocklist = CommentBlocklistController(viewModelScope, userSettingRepository)
+    internal val commentEditor = CommentEditorController(
+        viewModelScope, commentRepository, readingSession.votes, commentBlocklist, readingSession.drafts,
+        repliesRootId = commentId,
+    )
     val localBlocklistState = commentBlocklist.state
     val localBlockedUserIds = commentBlocklist.blockedUserIds
     val localBlocklistActions = commentBlocklist.actions
@@ -136,18 +129,6 @@ class ArticleRepliesViewModel internal constructor(
         savedStateHandle[ORDER_KEY] = order.name
         startRepliesSession(order)
     }
-
-    fun canAcceptInteraction(userId: Long): Boolean = currentUserId() == userId
-
-    fun performInteraction(action: ArticleAuthAction, userId: Long) {
-        if (action.postId != articleId.toLongOrNull() || currentUserId() != userId) return
-        if (action is ArticleAuthAction.OpenCommentEditor) {
-            commentEditor.open(ReplyTarget(articleId, action.parentId, action.authorName, action.excerpt, action.imageCount, action.rootCommentId))
-            return
-        }
-    }
-
-    private fun currentUserId() = (authRepository.state.value as? AuthState.Authenticated)?.userId
 
     private companion object {
         const val ORDER_KEY = "articleReplies.order"

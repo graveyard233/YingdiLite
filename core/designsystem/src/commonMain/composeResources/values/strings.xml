@@ -19,6 +19,14 @@
     <!-- Reply editor -->
     <string name="reply_editor_to_author">Reply to %1$s</string>
     <string name="reply_editor_post_title">Write a comment</string>
+    <string name="reply_editor_login">Sign in to comment</string>
+    <string name="reply_editor_published">Comment published</string>
+    <string name="reply_editor_submitted">Comment submitted</string>
+    <string name="reply_editor_empty">Enter a comment before sending.</string>
+    <string name="reply_editor_upload_failed">Image upload failed. Please try again.</string>
+    <string name="reply_editor_send_failed">Could not post your comment. Please try again.</string>
+    <string name="reply_editor_unavailable">Cannot reply right now. Please check the comments.</string>
+    <string name="reply_editor_unconfirmed">Could not confirm whether your comment was posted. Check the comments before sending again.</string>
     <string name="reply_editor_input_hint">Write your reply…</string>
     <string name="reply_editor_show_keyboard">Switch to keyboard</string>
     <string name="reply_editor_close">Close</string>

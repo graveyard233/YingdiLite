@@ -126,23 +126,27 @@ internal fun CommunityPostRepliesPage(
                         }
                         root == null -> item(key = "loading") { RepliesSkeleton() }
                         snapshot.isNotEmpty() || mutations.newReplies[root.id].orEmpty().isNotEmpty() -> {
-                            val remoteRows = snapshot.items.filterNotNull()
+                            val remoteRows = snapshot.items
                             val remoteIds = remoteRows.mapTo(mutableSetOf()) { it.id }
                             val added = mutations.newReplies[root.id].orEmpty().filter { it.id !in remoteIds }
+                            val descending = order == CommentReplyOrder.Descending
                             val localRows = when {
-                                order == CommentReplyOrder.Descending -> added
+                                descending -> added
                                 append is LoadState.NotLoading && append.endOfPaginationReached -> added.reversed()
                                 else -> emptyList()
                             }
-                            val rows = if (order == CommentReplyOrder.Descending) localRows + remoteRows else remoteRows + localRows
+                            val rows = if (descending) localRows + remoteRows else remoteRows + localRows
+                            val remoteStart = if (descending) localRows.size else 0
                             items(
                                 count = rows.size,
                                 key = { index -> "reply-${rows[index].id}" },
                                 contentType = { "reply" },
                             ) { index ->
                                 val current = rows[index]
-                                val remoteIndex = snapshot.items.indexOf(current)
-                                if (interactive && replies.itemSnapshotList === snapshot && remoteIndex >= 0) replies[remoteIndex]
+                                val remoteIndex = index - remoteStart
+                                if (interactive && remoteIndex in remoteRows.indices && replies.itemSnapshotList === snapshot) {
+                                    replies[remoteIndex]
+                                }
                                 val reply = mutations.applyComment(current).let(commentActions.deletions::applyComment)
                                 CommentThreadItem(
                                     comment = reply.toCommentUi(),

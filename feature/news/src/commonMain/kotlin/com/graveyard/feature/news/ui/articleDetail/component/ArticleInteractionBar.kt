@@ -55,6 +55,7 @@ internal fun ArticleInteractionBar(
     enabled: Boolean,
     interactionEnabled: Boolean,
     voteEnabled: Boolean,
+    writeEnabled: Boolean,
     isVoteCoolingDown: Boolean,
     voteCooldownProgress: () -> Float,
     onCommentsClick: (() -> Unit)?,
@@ -101,7 +102,7 @@ internal fun ArticleInteractionBar(
                     IconButton(onClick = onToTopClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
                         Icon(AppIcon.ToTop.imageVector, stringResource(Res.string.article_to_top))
                     }
-                    IconButton(onClick = onWriteCommentClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = onWriteCommentClick, enabled = enabled && writeEnabled, modifier = Modifier.size(48.dp)) {
                         Icon(AppIcon.Edit.imageVector, stringResource(Res.string.article_comments_write_short))
                     }
                 }

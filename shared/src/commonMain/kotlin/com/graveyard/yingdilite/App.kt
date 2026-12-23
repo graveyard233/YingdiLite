@@ -14,15 +14,9 @@ import com.graveyard.feature.news.di.newsModule
 import com.graveyard.feature.cards.di.cardsModule
 import com.graveyard.feature.community.di.communityModule
 import com.graveyard.feature.mine.di.mineModule
-import com.graveyard.feature.news.viewmodel.CommentDraftStore
 import com.graveyard.yingdilite.navigation.AppNavigation
 import org.koin.compose.KoinApplication
 import org.koin.dsl.koinConfiguration
-import org.koin.dsl.module
-
-private val sharedCommentEditorModule = module {
-    single { CommentDraftStore() }
-}
 
 @Composable
 fun App(
@@ -40,7 +34,6 @@ fun App(
                 networkModule(enableNetworkDiagnosticBodies),
                 localStorageModule(dataStore),
                 repositoryModule,
-                sharedCommentEditorModule,
                 newsModule,
                 cardsModule,
                 communityModule,

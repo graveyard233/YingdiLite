@@ -13,4 +13,5 @@ data class OpenCommentEditorAuthAction(
     val authorName: String,
     val excerpt: String,
     val imageCount: Int = 0,
+    val authorId: Long? = null,
 ) : AuthContinuation

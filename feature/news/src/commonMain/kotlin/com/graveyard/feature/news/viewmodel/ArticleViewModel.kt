@@ -6,15 +6,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
 import androidx.paging.filter
 import androidx.paging.map
-import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.comment.CommentActionsController
 import com.graveyard.core.data.comment.CommentBlocklistController
+import com.graveyard.core.data.comment.CommentEditorController
 import com.graveyard.core.data.comment.CommentVoteSource
 import com.graveyard.core.data.comment.PostCommentVotes
 import com.graveyard.core.data.post.PostInteractionFeedback
 import com.graveyard.core.data.post.PostInteractions
 import com.graveyard.core.data.post.interactionSnapshot
-import com.graveyard.core.data.repository.AuthRepository
 import com.graveyard.core.data.repository.CardRepository
 import com.graveyard.core.data.repository.CommentRepository
 import com.graveyard.core.data.repository.CommentsFeed
@@ -22,7 +21,6 @@ import com.graveyard.core.data.repository.NewsRepository
 import com.graveyard.core.data.repository.UserSettingRepository
 import com.graveyard.core.data.result.DataError
 import com.graveyard.core.data.result.DataResult
-import com.graveyard.core.designsystem.component.ReplyTarget
 import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.model.author.Author
 import com.graveyard.core.model.comment.CommentOrder
@@ -43,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -51,10 +50,8 @@ class ArticleViewModel internal constructor(
     private val repository: NewsRepository,
     private val commentRepository: CommentRepository,
     private val cardRepository: CardRepository,
-    private val authRepository: AuthRepository,
     private val userSettingRepository: UserSettingRepository,
     postCommentVotes: PostCommentVotes,
-    private val draftStore: CommentDraftStore,
     private val interactions: PostInteractions,
     private val articleId: String,
     articleTitle: String,
@@ -62,10 +59,6 @@ class ArticleViewModel internal constructor(
 ) : ViewModel() {
     val readingSession = ArticleReadingSession(articleId.toLongOrNull() ?: 0L, postCommentVotes)
     private val commentMutations = readingSession.mutations
-    internal val commentEditor = CommentEditorController(
-        readingSession.postId, viewModelScope, commentRepository, authRepository, commentMutations,
-        draftStore = draftStore, draftScope = "article",
-    )
     val commentMutationState = readingSession.commentChanges
     internal val commentActions = CommentActionsController(viewModelScope, readingSession.votes, userSettingRepository)
     private val commentBlocklist = CommentBlocklistController(viewModelScope, userSettingRepository)
@@ -89,6 +82,11 @@ class ArticleViewModel internal constructor(
         ),
     )
     val uiState: StateFlow<ArticleUiState> = mutableUiState.asStateFlow()
+    internal val commentEditor = CommentEditorController(
+        viewModelScope, commentRepository, readingSession.votes, commentBlocklist, readingSession.drafts,
+        awaitContent = { uiState.first { !it.isLoading } },
+        commentsAvailable = { target -> target.parentId != 0L || uiState.value.content != null },
+    )
     private val mutableCommentsState = MutableStateFlow(ArticleCommentsUiState())
     val commentsState: StateFlow<ArticleCommentsUiState> = mutableCommentsState.asStateFlow()
     private val mutableHearthstoneCardState = MutableStateFlow<HearthstoneCardDialogState?>(null)
@@ -109,6 +107,8 @@ class ArticleViewModel internal constructor(
         viewModelScope.launch {
             // 切号后清掉上一账号的本地评论变更，并按新账号重建分页，避免沿用旧账号的赞踩状态。
             commentVotes.account.drop(1).collect {
+                readingSession.drafts.clear()
+                uiState.value.content?.replyNum?.toLongOrNull()?.let(commentMutations::recordPostReplyCount)
                 if (mutableCommentsState.value.feed != null) startCommentsSession()
             }
         }
@@ -148,7 +148,7 @@ class ArticleViewModel internal constructor(
                 }
             }
             if (result is DataResult.Success) {
-                result.data.replyNum.toLongOrNull()?.let { commentMutations.recordArticleCount(it) }
+                result.data.replyNum.toLongOrNull()?.let(commentMutations::recordPostReplyCount)
             }
         }
     }
@@ -206,8 +206,6 @@ class ArticleViewModel internal constructor(
         }
     }
 
-    private fun currentUserId(): Long? = (authRepository.state.value as? AuthState.Authenticated)?.userId
-
     fun syncInteraction(userId: Long) {
         if (!canAcceptInteraction(userId)) return
         viewModelScope.launch {
@@ -228,13 +226,7 @@ class ArticleViewModel internal constructor(
         canWrite: () -> Boolean = { true },
     ) {
         if (action.postId != postId) return
-        if (action is ArticleAuthAction.OpenCommentEditor) {
-            if (currentUserId() == userId) commentEditor.open(
-                ReplyTarget(articleId, action.parentId, action.authorName, action.excerpt, action.imageCount, action.rootCommentId),
-            )
-            return
-        }
-        // 评论赞踩的登录续接由评论区自行认领，不经过文章互动。
+        // 评论编辑和赞踩由各自的入口认领登录结果。
         val intent = action.toIntent() ?: return
         if (!canAcceptInteraction(userId)) return
         viewModelScope.launch {
@@ -261,7 +253,6 @@ class ArticleViewModel internal constructor(
     }
 
     override fun onCleared() {
-        draftStore.clearPost("article", readingSession.postId)
         readingSession.close()
         super.onCleared()
     }

@@ -97,8 +97,6 @@
     <string name="article_interaction_sync_failed">Could not sync your reactions. Please try again.</string>
     <string name="article_interaction_failed">Could not update your reaction. Please try again.</string>
     <string name="article_auth_comment">Sign in to comment</string>
-    <string name="article_comment_published">Comment published</string>
-    <string name="article_comment_operation_failed">Could not update the comment. Please try again.</string>
     <!-- Article card lookup -->
     <string name="article_card_title">Hearthstone card</string>
     <string name="article_card_loading">Loading card…</string>

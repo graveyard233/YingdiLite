@@ -12,6 +12,26 @@ import androidx.compose.ui.zIndex
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import yingdilite.core.designsystem.generated.resources.Res
+import yingdilite.core.designsystem.generated.resources.reply_editor_empty
+import yingdilite.core.designsystem.generated.resources.reply_editor_login
+import yingdilite.core.designsystem.generated.resources.reply_editor_published
+import yingdilite.core.designsystem.generated.resources.reply_editor_send_failed
+import yingdilite.core.designsystem.generated.resources.reply_editor_submitted
+import yingdilite.core.designsystem.generated.resources.reply_editor_unavailable
+import yingdilite.core.designsystem.generated.resources.reply_editor_unconfirmed
+import yingdilite.core.designsystem.generated.resources.reply_editor_upload_failed
+
+object ReplyEditorStrings {
+    val login get() = Res.string.reply_editor_login
+    val published get() = Res.string.reply_editor_published
+    val submitted get() = Res.string.reply_editor_submitted
+    val empty get() = Res.string.reply_editor_empty
+    val uploadFailed get() = Res.string.reply_editor_upload_failed
+    val sendFailed get() = Res.string.reply_editor_send_failed
+    val unconfirmed get() = Res.string.reply_editor_unconfirmed
+    val unavailable get() = Res.string.reply_editor_unavailable
+}
 
 /**
  * Shared overlay host for reply composition. The host itself stays in the layout tree when hidden

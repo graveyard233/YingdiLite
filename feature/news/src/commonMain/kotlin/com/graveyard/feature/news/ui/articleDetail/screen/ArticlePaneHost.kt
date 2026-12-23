@@ -32,7 +32,7 @@ import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.data.repository.LocalBlocklistState
 import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.webview.page.rememberWebPageState
-import com.graveyard.core.designsystem.component.ReplyTarget
+import com.graveyard.core.designsystem.component.comment.CommentEditorBinding
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.core.model.comment.Comment
 import com.graveyard.core.model.comment.CommentThread
@@ -41,10 +41,7 @@ import com.graveyard.feature.news.navigation.NewsPresentation
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.feature.news.viewmodel.ArticleCommentsUiState
 import com.graveyard.feature.news.viewmodel.ArticleUiState
-import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentEditor
 import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentVoteBinding
-import com.graveyard.feature.news.viewmodel.CommentEditorController
-import com.graveyard.feature.news.viewmodel.CommentEditorState
 import com.graveyard.core.data.comment.CommentMutationState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -89,10 +86,8 @@ internal fun ArticlePaneHost(
     writeEnabled: Boolean = interactionEnabled,
     isVoteCoolingDown: Boolean = false,
     voteCooldownProgress: () -> Float = { 1f },
-    editor: CommentEditorController,
-    editorState: CommentEditorState,
+    editor: CommentEditorBinding<Comment>,
     mutations: CommentMutationState,
-    onOpenEditor: (ReplyTarget) -> Unit,
     onFireClick: (SnackbarHostState) -> Unit = {},
     onHateClick: (SnackbarHostState) -> Unit = {},
     onFavoriteClick: () -> Unit = {},
@@ -103,7 +98,6 @@ internal fun ArticlePaneHost(
     cardDialogVisible: Boolean = false,
     articleSnackbarHostState: SnackbarHostState,
     commentsSnackbarHostState: SnackbarHostState,
-    editorSnackbarHostState: SnackbarHostState,
     commentActionsVisible: Boolean,
     commentActionsContent: @Composable () -> Unit,
 ) {
@@ -123,17 +117,11 @@ internal fun ArticlePaneHost(
     }
     val pageState = rememberSaveableStateHolder()
     var singlePaneFocus by rememberSaveable { mutableStateOf(DETAIL_PAGE) }
-    val editorVisible = editorState.visible
+    val editorVisible = editor.isVisible
     val currentEditorVisible by rememberUpdatedState(editorVisible)
     val articleReplyAuthor = stringResource(Res.string.article_reply_editor_article)
     val articleReplyPlaceholder = stringResource(Res.string.article_reply_editor_placeholder)
-    val articleId = uiState.articleId
-    val openArticleEditor = {
-        onOpenEditor(ReplyTarget(articleId, 0L, articleReplyAuthor, articleReplyPlaceholder))
-    }
-    val openReplyEditor: (Comment, Long) -> Unit = { comment, rootId ->
-        onOpenEditor(ReplyTarget(articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size, rootId))
-    }
+    val openArticleEditor = { editor.write(articleReplyAuthor, articleReplyPlaceholder) }
     val pagerState = rememberPagerState(
         initialPage = singlePaneFocus,
         pageCount = { PAGE_COUNT },
@@ -279,6 +267,7 @@ internal fun ArticlePaneHost(
                 vote = vote,
                 collected = collected,
                 interactionEnabled = interactionEnabled,
+                writeEnabled = writeEnabled,
                 voteEnabled = voteEnabled,
                 isVoteCoolingDown = isVoteCoolingDown,
                 voteCooldownProgress = voteCooldownProgress,
@@ -325,7 +314,7 @@ internal fun ArticlePaneHost(
                             onWriteCommentClick = openArticleEditor,
                             composerVisible = editorVisible,
                             commentActionsVisible = commentActionsVisible,
-                            onReplyClick = openReplyEditor,
+                            onReplyClick = editor.reply,
                             onLoadComments = onLoadComments,
                             onOrderSelected = onCommentOrderSelected,
                             onImageClick = onImageClick,
@@ -336,7 +325,7 @@ internal fun ArticlePaneHost(
                         )
                     }
                 }
-                ArticleCommentEditor(editor, editorState, presentation.interactive && !presentation.repliesVisible && !commentActionsVisible, editorSnackbarHostState)
+                EditorOverlay(editor)
                 Box { if (!presentation.repliesVisible) commentActionsContent() }
             },
         ) { measurables, constraints ->
@@ -387,7 +376,7 @@ internal fun ArticlePaneHost(
                         onWriteCommentClick = openArticleEditor,
                         composerVisible = editorVisible,
                         commentActionsVisible = commentActionsVisible,
-                        onReplyClick = openReplyEditor,
+                        onReplyClick = editor.reply,
                         onLoadComments = onLoadComments,
                         onOrderSelected = onCommentOrderSelected,
                         onImageClick = onImageClick,
@@ -399,9 +388,18 @@ internal fun ArticlePaneHost(
                 }
             }
         }
-        ArticleCommentEditor(editor, editorState, presentation.interactive && !presentation.repliesVisible && !commentActionsVisible, editorSnackbarHostState)
+        EditorOverlay(editor)
         if (!presentation.repliesVisible && commentActionsVisible) commentActionsContent()
     }
 }
 
 private object ArticleNavigationEventInfo : NavigationEventInfo()
+
+/** 保持宽屏 Layout 的第三个测量项稳定，关闭编辑器后仍可展示发送提示。 */
+@Composable
+private fun EditorOverlay(editor: CommentEditorBinding<Comment>) {
+    Box(Modifier.fillMaxSize()) {
+        editor.content(Modifier.fillMaxSize())
+        editor.feedbackHost()
+    }
+}

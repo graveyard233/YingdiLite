@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 internal class CommunityViewModel(
     private val repository: CommunityRepository,
     private val interactions: PostInteractions,
-    commentVotes: PostCommentVotes,
+    private val commentVotes: PostCommentVotes,
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(CommunityUiState())
     val uiState = mutableUiState.asStateFlow()
@@ -70,7 +70,13 @@ internal class CommunityViewModel(
         val scope = session.scope.childScope()
         val posts = repository.getPosts(tagId, tag.order)
             // 放在 cachedIn 之前，只在分页真正从服务端加载时执行：新数据已包含本地写入，丢弃覆盖。
-            .map { page -> page.map { post -> post.also { interactions.discardListLikeCount(it.id) } } }
+            .map { page ->
+                page.map { post ->
+                    interactions.discardListLikeCount(post.id)
+                    commentVotes.discardListReplyCount(post.id)
+                    post
+                }
+            }
             .onStart {
                 if (uiState.value.tags[tagId]?.topPosts == null) refreshTopPosts(tagId)
             }

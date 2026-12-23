@@ -19,32 +19,26 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.data.auth.AuthState
 import com.graveyard.core.data.comment.CommentActionsController
-import com.graveyard.core.designsystem.component.ReplyTarget
+import com.graveyard.core.data.comment.CommentEditorController
 import com.graveyard.core.designsystem.component.comment.CommentActionsHost
+import com.graveyard.core.designsystem.component.comment.CommentEditorHost
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.core.designsystem.navigation.auth.UserRelationshipAuthAction
-import com.graveyard.core.designsystem.navigation.auth.OpenCommentEditorAuthAction
 import com.graveyard.core.model.comment.Comment
-import com.graveyard.feature.news.navigation.ArticleAuthAction
 import com.graveyard.feature.news.navigation.LocalNewsPresentation
-import com.graveyard.feature.news.ui.articleDetail.component.ArticleCommentEditor
-import com.graveyard.feature.news.ui.articleDetail.component.CommentEditorFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.LocalBlocklistFeedback
 import com.graveyard.feature.news.ui.articleDetail.component.rememberArticleCommentVoteBinding
-import com.graveyard.feature.news.ui.articleDetail.component.toAuthAction
 import com.graveyard.feature.news.viewmodel.ArticleReadingSession
 import com.graveyard.feature.news.viewmodel.ArticleRepliesViewModel
 import com.graveyard.core.data.comment.CommentMutationState
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import yingdilite.feature.news.generated.resources.Res
-import yingdilite.feature.news.generated.resources.article_auth_comment
 
 @Composable
 fun ArticleRepliesRouteScreen(
     actionsHost: CommentActionsHost<CommentActionsController>,
+    editorHost: CommentEditorHost<CommentEditorController, Comment>,
     articleId: String,
     commentId: Long,
     readingSession: ArticleReadingSession,
@@ -55,12 +49,9 @@ fun ArticleRepliesRouteScreen(
     onTakeAuthResult: (AuthResult) -> AuthResult?,
     onRequireLogin: (AuthContinuation, String) -> Unit,
     canInteractNow: () -> Boolean = { true },
-    viewModel: ArticleRepliesViewModel = koinViewModel { parametersOf(articleId, commentId, readingSession) },
+    viewModel: ArticleRepliesViewModel = koinViewModel { parametersOf(commentId, readingSession) },
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val editorSnackbarHostState = remember { SnackbarHostState() }
-    val editor = viewModel.commentEditor
-    val editorState by editor.state.collectAsStateWithLifecycle()
     val mutations by viewModel.commentMutationState.collectAsStateWithLifecycle(initialValue = CommentMutationState())
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val localBlocklist by viewModel.localBlocklistState.collectAsStateWithLifecycle()
@@ -71,21 +62,13 @@ fun ArticleRepliesRouteScreen(
     }
     val commentActionsVisible = menu != null
     val commentsInteractive = interactive && !commentActionsVisible
-    val userId = (authState as? AuthState.Authenticated)?.userId
     val votes = rememberArticleCommentVoteBinding(
         viewModel.commentVotes, articleId.toLongOrNull() ?: 0L, interactive, authState, authResult,
         onTakeAuthResult, onRequireLogin, canInteractNow, snackbarHostState,
     )
-    val commentMessage = stringResource(Res.string.article_auth_comment)
-    val openEditor: (Comment, Long) -> Unit = open@{ comment, rootId ->
-        if (!commentsInteractive || authState == AuthState.Restoring || authResult != null) return@open
-        val target = ReplyTarget(articleId, comment.id, comment.author.username, comment.content, comment.imageUrls.size, rootId)
-        when (authState) {
-            AuthState.Guest -> onRequireLogin(target.toAuthAction(), commentMessage)
-            is AuthState.Authenticated -> editor.open(target)
-            AuthState.Restoring -> Unit
-        }
-    }
+    val editor = editorHost(
+        viewModel.commentEditor, commentsInteractive, authResult, onTakeAuthResult, canInteractNow, onRequireLogin,
+    )
     val listState = rememberLazyListState()
     var lastOrder by rememberSaveable { mutableStateOf(state.order.name) }
     LaunchedEffect(state.order) {
@@ -95,7 +78,7 @@ fun ArticleRepliesRouteScreen(
         }
     }
     val replies = viewModel.replies.collectAsLazyPagingItems()
-    val editorVisible = editorState.visible
+    val editorVisible = editor.isVisible
     val backHandlerState = rememberNavigationEventState(
         currentInfo = RepliesNavigationEventInfo,
         backInfo = listOf(RepliesNavigationEventInfo),
@@ -104,35 +87,11 @@ fun ArticleRepliesRouteScreen(
     NavigationBackHandler(
         state = backHandlerState,
         isBackEnabled = commentsInteractive && editorVisible,
-        onBackCompleted = editor::dismiss,
+        onBackCompleted = editor.dismiss,
     )
-    LaunchedEffect(authResult?.request?.requestId, userId, interactive) {
-        // 评论赞踩的续接由 rememberArticleCommentVoteBinding 认领。
-        if (authResult?.request?.continuation is OpenCommentEditorAuthAction ||
-            authResult?.request?.continuation is ArticleAuthAction.OpenCommentEditor ||
-            authResult?.request?.continuation is ArticleAuthAction.SetCommentVote ||
-            authResult?.request?.continuation == UserRelationshipAuthAction) return@LaunchedEffect
-        if (interactive && authResult != null && userId == authResult.userId &&
-            viewModel.canAcceptInteraction(authResult.userId)) {
-            val claimed = onTakeAuthResult(authResult) ?: return@LaunchedEffect
-            val continuation = claimed.request.continuation
-            val action = when (continuation) {
-                is OpenCommentEditorAuthAction -> ArticleAuthAction.OpenCommentEditor(
-                    continuation.postId, continuation.parentId, continuation.rootCommentId,
-                    continuation.authorName, continuation.excerpt, continuation.imageCount,
-                )
-                is ArticleAuthAction -> continuation
-                else -> null
-            }
-            action?.let { viewModel.performInteraction(it, claimed.userId) }
-        }
-    }
     LocalBlocklistFeedback(
         localBlocklistActions.feedback, commentsInteractive, snackbarHostState, viewModel::consumeLocalBlocklistFeedback,
     )
-    CommentEditorFeedback(editor, commentsInteractive, editorSnackbarHostState) { target ->
-        onRequireLogin(target.toAuthAction(), commentMessage)
-    }
     Box(Modifier.fillMaxSize()) {
         ArticleRepliesPage(
             commentId = commentId, state = state, replies = replies, listState = listState, mutations = mutations,
@@ -153,12 +112,13 @@ fun ArticleRepliesRouteScreen(
                     viewModel.commentActions.open(comment, parentId)
                 }
             },
-            onReplyClick = openEditor,
+            onReplyClick = editor.reply,
             composerVisible = editorVisible,
             commentActionsVisible = commentActionsVisible,
             snackbarHostState = snackbarHostState,
         )
-        ArticleCommentEditor(editor, editorState, commentsInteractive, editorSnackbarHostState)
+        editor.content(Modifier.fillMaxSize())
+        editor.feedbackHost()
         menu?.invoke()
     }
 }
