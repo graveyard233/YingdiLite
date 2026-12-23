@@ -319,7 +319,10 @@ fun CommunityPostDetailRouteScreen(
                 onScanningCardOpen = onScanningCardOpen,
                 readingState = viewModel.readingState,
                 contentVisible = visible && interactive,
-                onContentRendered = { htmlRendered = true },
+                onContentRendered = {
+                    htmlRendered = true
+                    if (visible && interactive) viewModel.markCommunityPostRead(title)
+                },
                 onWebScrollPositionChanged = { webAtTop = it <= 0.5 },
                 onCommentOrder = changeOrder,
                 onOpenComments = openComments,

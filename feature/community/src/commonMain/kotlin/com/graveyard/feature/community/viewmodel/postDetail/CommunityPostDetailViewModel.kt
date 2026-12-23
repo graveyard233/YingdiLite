@@ -18,6 +18,9 @@ import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.core.model.comment.CommentThread
 import com.graveyard.core.model.comment.withVisibleReplies
+import com.graveyard.core.model.user.ReadHistoryEntry
+import com.graveyard.core.model.user.ReadHistoryKind
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -35,7 +38,7 @@ import kotlinx.coroutines.launch
 /** 每个导航条目独立持有阅读位置和评论分页。正文重试不会清空评论或重置排序。 */
 internal class CommunityPostDetailViewModel(
     private val commentRepository: CommentRepository,
-    settings: UserSettingRepository,
+    private val settings: UserSettingRepository,
     private val postId: Long,
     private val savedState: SavedStateHandle,
     private val content: StateFlow<PostContentState>,
@@ -65,6 +68,7 @@ internal class CommunityPostDetailViewModel(
         mutations.copy(deletions = deletions)
     }
     private var pagingJob: Job? = null
+    private var readRecordSaved = false
 
     init {
         viewModelScope.launch {
@@ -110,5 +114,22 @@ internal class CommunityPostDetailViewModel(
                 state.copy(metadata = metadata.copy(hotComments = hot))
             }.stateIn(scope, SharingStarted.Eagerly, feed.state.value),
         ))
+    }
+
+    internal fun markCommunityPostRead(fallbackTitle: String) {
+        val post = content.value.post ?: return
+        if (readRecordSaved || post.id != postId) return
+        readRecordSaved = true
+        val entry = ReadHistoryEntry(
+            postId = post.id.toString(),
+            readAt = Clock.System.now().epochSeconds,
+            title = post.title.ifBlank { fallbackTitle }.ifBlank { post.text.take(160) },
+            kind = ReadHistoryKind.Community,
+            author = post.author.username,
+            cover = post.cover.ifBlank { post.imageUrls.firstOrNull().orEmpty() },
+        )
+        viewModelScope.launch {
+            settings.mergeReadHistory(listOf(entry))
+        }
     }
 }

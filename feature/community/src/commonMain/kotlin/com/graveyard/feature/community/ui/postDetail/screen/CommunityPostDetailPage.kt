@@ -106,6 +106,11 @@ internal fun CommunityPostDetailPage(
     webContentHost: @Composable (@Composable () -> Unit) -> Unit,
 ) {
     val post = (result as? CommunityPostResult.Content)?.post
+    LaunchedEffect(post?.id, contentVisible, post?.html) {
+        if (contentVisible && post != null && post.html == null) {
+            onContentRendered()
+        }
+    }
     val snackbar = snackbarHostState
     val copyCode = rememberDeckCopyAction(presentation.interactive, snackbar)
     val scope = rememberCoroutineScope()
