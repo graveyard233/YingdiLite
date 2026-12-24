@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.data.auth.AuthState
@@ -19,6 +20,7 @@ import com.graveyard.core.designsystem.component.comment.CommentEditorHost
 import com.graveyard.core.designsystem.navigation.auth.AuthContinuation
 import com.graveyard.core.designsystem.navigation.auth.AuthResult
 import com.graveyard.core.designsystem.navigation.auth.UserRelationshipAuthAction
+import com.graveyard.core.designsystem.platform.plainTextClipEntry
 import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.article.ArticleScanningCardOpen
 import com.graveyard.core.model.card.Game
@@ -30,11 +32,13 @@ import com.graveyard.feature.community.navigation.CommunityPostAuthAction
 import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.navigation.toAuthAction
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
+import com.graveyard.feature.community.ui.postDetail.component.NativePostSection
 import com.graveyard.feature.community.ui.postDetail.component.nativePostSections
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentActionsBinding
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentBlocklist
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostContentViewModel
 import com.graveyard.feature.community.viewmodel.postDetail.CommunityPostDetailViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -48,6 +52,8 @@ import yingdilite.feature.community.generated.resources.community_post_auth_hate
 import yingdilite.feature.community.generated.resources.community_post_auth_like
 import yingdilite.feature.community.generated.resources.community_post_interaction_failed
 import yingdilite.feature.community.generated.resources.community_post_interaction_sync_failed
+import yingdilite.feature.community.generated.resources.community_post_link_copied
+import yingdilite.feature.community.generated.resources.community_post_link_copy_failed
 
 /** 正文和评论在社区模块内组合，共用导航层提供的图片查看入口。 */
 @Composable
@@ -223,6 +229,74 @@ fun CommunityPostDetailRouteScreen(
     // 只移动平台 WebView，避免在窗口切换时重新加载长文。
     val webContentHost = remember { movableContentOf<@Composable () -> Unit> { content -> content() } }
     val webContentController = remember(postId) { RichContentController() }
+    var searchActive by rememberSaveable(postId) { mutableStateOf(false) }
+    var searchQuery by rememberSaveable(postId) { mutableStateOf("") }
+    var searchMatchIndex by rememberSaveable(postId) { mutableStateOf(0) }
+    val clipboard = LocalClipboard.current
+    val linkCopiedMessage = stringResource(Res.string.community_post_link_copied)
+    val linkCopyFailedMessage = stringResource(Res.string.community_post_link_copy_failed)
+    val searchMatchCount = remember(post?.id, searchQuery, post?.html, post?.text) {
+        if (searchQuery.isBlank() || post == null) 0
+        else {
+            val source = post.html ?: post.text
+            var count = 0
+            var start = 0
+            while (start < source.length) {
+                val match = source.indexOf(searchQuery, startIndex = start, ignoreCase = true)
+                if (match < 0) break
+                count++
+                start = match + searchQuery.length.coerceAtLeast(1)
+            }
+            count
+        }
+    }
+    fun scrollNativeSearch(query: String) {
+        if (query.isBlank() || post?.html != null) return
+        val textIndex = nativeSections.indexOf(NativePostSection.Text)
+        if (textIndex >= 0) scope.launch { bodyList.animateScrollToItem(textIndex) }
+    }
+    fun updateSearchQuery(query: String) {
+        if (!presentation.interactive) return
+        searchQuery = query
+        searchMatchIndex = 0
+        if (query.isBlank()) webContentController.clearFindInPage()
+        else if (post?.html != null) webContentController.findInPage(query, forward = true)
+        else scrollNativeSearch(query)
+    }
+    fun moveSearchMatch(forward: Boolean) {
+        if (!presentation.interactive || searchQuery.isBlank()) return
+        if (searchMatchCount > 0) {
+            searchMatchIndex = (searchMatchIndex + if (forward) 1 else -1 + searchMatchCount) % searchMatchCount
+        }
+        if (post?.html != null) webContentController.findInPage(searchQuery, forward)
+        else scrollNativeSearch(searchQuery)
+    }
+    fun closeSearch() {
+        searchActive = false
+        searchQuery = ""
+        searchMatchIndex = 0
+        webContentController.clearFindInPage()
+    }
+    fun copyPostLink() {
+        if (!presentation.interactive) return
+        val url = post?.originalUrl?.takeIf { it.isNotBlank() } ?: "https://mob.iyingdi.com/post/$postId"
+        scope.launch {
+            val message = try {
+                clipboard.setClipEntry(plainTextClipEntry(url))
+                linkCopiedMessage
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                linkCopyFailedMessage
+            }
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(message)
+        }
+    }
+    fun sharePost() {
+        if (!presentation.interactive) return
+        // TODO: connect the confirmed share entry once title and payload rules are decided.
+    }
     fun openOriginal() {
         if (!presentation.interactive) return
         try {
@@ -269,6 +343,13 @@ fun CommunityPostDetailRouteScreen(
         onFavoriteClick = if (actionsEnabled) {
             { submit(CommunityPostAuthAction.SetCollected(postId, viewer?.collected != true)) }
         } else null,
+        searchActive = searchActive,
+        // TODO: 重新设计正文搜索交互后，再恢复工具菜单中的搜索入口。
+        searchEnabled = post != null && (post.html == null || htmlRendered),
+        onSearch = { searchActive = true },
+        onShare = ::sharePost,
+        onCopyLink = ::copyPostLink,
+        onCloseSearch = ::closeSearch,
         onBodyReturnToTop = {
             scope.launch {
                 if (post?.html != null) webContentController.stopScroll()
@@ -319,6 +400,14 @@ fun CommunityPostDetailRouteScreen(
                 onScanningCardOpen = onScanningCardOpen,
                 readingState = viewModel.readingState,
                 contentVisible = visible && interactive,
+                searchActive = searchActive,
+                searchQuery = searchQuery,
+                searchMatchCount = searchMatchCount,
+                searchMatchIndex = searchMatchIndex,
+                onSearchQueryChange = ::updateSearchQuery,
+                onSearchPrevious = { moveSearchMatch(false) },
+                onSearchNext = { moveSearchMatch(true) },
+                onCloseSearch = ::closeSearch,
                 onContentRendered = {
                     htmlRendered = true
                     if (visible && interactive) viewModel.markCommunityPostRead(title)

@@ -7,6 +7,8 @@ class RichContentController {
     internal var scrollToTopCommand: (() -> Unit)? = null
     internal var scrollToBottomCommand: (() -> Unit)? = null
     internal var stopScrollCommand: (() -> Unit)? = null
+    internal var findInPageCommand: ((String, Boolean) -> Unit)? = null
+    internal var clearFindInPageCommand: (() -> Unit)? = null
     internal var scrollFromParentCommand: ((Float) -> ParentScrollResult)? = null
 
     /** Consume a signed parent delta in Compose pixels without starting another fling. */
@@ -21,6 +23,14 @@ class RichContentController {
     /** Stop an ongoing gesture or fling without changing the document position. */
     fun stopScroll() {
         stopScrollCommand?.invoke()
+    }
+
+    fun findInPage(query: String, forward: Boolean = true) {
+        if (query.isNotBlank()) findInPageCommand?.invoke(query, forward)
+    }
+
+    fun clearFindInPage() {
+        clearFindInPageCommand?.invoke()
     }
 
     fun scrollToTop() {

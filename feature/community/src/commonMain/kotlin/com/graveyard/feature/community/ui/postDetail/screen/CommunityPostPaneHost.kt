@@ -47,6 +47,7 @@ import com.graveyard.core.designsystem.component.comment.CommentSheetContent
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.feature.community.navigation.CommunityPresentation
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBar
+import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarHeight
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarActions
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostToolsMenu
 import com.graveyard.feature.community.ui.postDetail.component.rememberPostToolsTransition
@@ -86,6 +87,12 @@ internal fun CommunityPostPaneHost(
     onFireClick: (() -> Unit)? = null,
     onHateClick: (() -> Unit)? = null,
     onFavoriteClick: (() -> Unit)? = null,
+    searchActive: Boolean = false,
+    searchEnabled: Boolean = true,
+    onSearch: () -> Unit = {},
+    onShare: () -> Unit = {},
+    onCopyLink: () -> Unit = {},
+    onCloseSearch: () -> Unit = {},
     onBodyReturnToTop: () -> Unit,
     onJumpToBodyComments: () -> Unit,
     onOpenWeb: () -> Unit,
@@ -117,7 +124,7 @@ internal fun CommunityPostPaneHost(
         BottomAppBarState(-Float.MAX_VALUE, 0f, 0f)
     }
     val toolbarCanFollowScroll by rememberUpdatedState(
-        !wide && toolbarEnabled && !toolsExpanded && !predicting && !pager.isScrollInProgress,
+        !wide && toolbarEnabled && !toolsExpanded && !searchActive && !predicting && !pager.isScrollInProgress,
     )
     val toolbarBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(
         state = toolbarState,
@@ -136,6 +143,9 @@ internal fun CommunityPostPaneHost(
     LaunchedEffect(menuVisible) {
         // Record the source once. An inline menu keeps BODY even across a wide layout.
         if (menuVisible && wide) focus = COMMENTS
+    }
+    LaunchedEffect(wide, focus) {
+        if (!wide && focus == COMMENTS && searchActive) onCloseSearch()
     }
     val commentsAtTop by remember(commentsList) {
         derivedStateOf { !commentsList.canScrollBackward }
@@ -203,9 +213,15 @@ internal fun CommunityPostPaneHost(
     }
     NavigationBackHandler(
         state = back,
-        isBackEnabled = toolbarEnabled && (toolsExpanded || returnToBody),
-        onBackCancelled = { if (returnToBody && !toolsExpanded) settle(COMMENTS) },
-        onBackCompleted = { if (toolsExpanded) toolsExpanded = false else settle(BODY) },
+        isBackEnabled = toolbarEnabled && (toolsExpanded || searchActive || returnToBody),
+        onBackCancelled = { if (returnToBody && !toolsExpanded && !searchActive) settle(COMMENTS) },
+        onBackCompleted = {
+            when {
+                toolsExpanded -> toolsExpanded = false
+                searchActive -> onCloseSearch()
+                else -> settle(BODY)
+            }
+        },
     )
     val detailPage: @Composable () -> Unit = {
         state.SaveableStateProvider(BODY) {
@@ -234,7 +250,7 @@ internal fun CommunityPostPaneHost(
                 state = pager,
                 modifier = panesModifier.blur(if (menuVisible) 24.dp else 0.dp),
                 beyondViewportPageCount = 1,
-                userScrollEnabled = commentsAvailable && toolbarEnabled && !toolsExpanded && !predicting,
+                userScrollEnabled = commentsAvailable && toolbarEnabled && !toolsExpanded && !searchActive && !predicting,
             ) { page ->
                 val scrollModifier = if (toolbarCanFollowScroll && page == focus) {
                     Modifier.nestedScroll(toolbarBehavior.nestedScrollConnection)
@@ -289,6 +305,7 @@ internal fun CommunityPostPaneHost(
             )
         }
         val commentsActionIsInline = !wide && pager.settledPage != COMMENTS
+        val showBodyPositionActions = wide || commentsActionIsInline
         CommunityPostToolsMenu(
             expanded = toolsExpanded,
             transition = toolsTransition,
@@ -297,9 +314,11 @@ internal fun CommunityPostPaneHost(
             onDismiss = { toolsExpanded = false },
             // 评论入口按当前窗格定位，正文回顶沿用原有回调。
             onReturnToTop = onBodyReturnToTop,
+            showReturnToTop = showBodyPositionActions,
             commentsActionIsInline = commentsActionIsInline,
             commentsActionEnabled = commentsAvailable && !presentation.repliesVisible &&
                 (!commentsActionIsInline || canJumpToBodyComments),
+            showJumpToComments = commentsActionIsInline,
             onJumpToComments = {
                 if (commentsActionIsInline) {
                     onJumpToBodyComments()
@@ -308,7 +327,11 @@ internal fun CommunityPostPaneHost(
                     scope.launch { commentsList.animateScrollToItem(0) }
                 }
             },
-            onOpenWeb = onOpenWeb,
+            onSearch = onSearch,
+            showSearch = wide || commentsActionIsInline,
+            searchEnabled = searchEnabled && showBodyPositionActions,
+            onShare = onShare,
+            onCopyLink = onCopyLink,
         )
         Box(
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -324,9 +347,13 @@ internal fun CommunityPostPaneHost(
                 menuTransition = toolsTransition,
                 onFavoriteClick = onFavoriteClick,
                 onToolsClick = {
-                    if (toolbarEnabled && !predicting && toolsBackProgress == null && !pager.isScrollInProgress) {
+                    if (toolbarEnabled && !searchActive && !predicting && toolsBackProgress == null && !pager.isScrollInProgress) {
                         toolsExpanded = !toolsExpanded
                     }
+                },
+                onOpenWeb = {
+                    toolsExpanded = false
+                    onOpenWeb()
                 },
                 actionsModifier = Modifier.onGloballyPositioned { coordinates ->
                     val topLeft = coordinates.localToWindow(Offset.Zero)
@@ -343,7 +370,7 @@ internal fun CommunityPostPaneHost(
             modifier = Modifier.align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom))
-                .padding(bottom = 72.dp),
+                .padding(bottom = CommunityPostBottomBarHeight * (1f - toolbarCollapsedFraction) + 16.dp),
             contentAlignment = Alignment.Center,
         ) {
             SnackbarHost(

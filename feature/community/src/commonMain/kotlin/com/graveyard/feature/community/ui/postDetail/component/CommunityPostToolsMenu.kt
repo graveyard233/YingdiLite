@@ -16,19 +16,19 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -50,7 +50,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.geometry.lerp as lerpRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -67,17 +66,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.util.lerp as lerpFloat
 import com.graveyard.core.designsystem.icons.AppIcon
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_comments_favorite
+import yingdilite.feature.community.generated.resources.community_tool_copy_link
 import yingdilite.feature.community.generated.resources.community_tool_menu_close
 import yingdilite.feature.community.generated.resources.community_tool_menu_open
-import yingdilite.feature.community.generated.resources.community_tool_jump_to_inline_comments
 import yingdilite.feature.community.generated.resources.community_tool_open_web
+import yingdilite.feature.community.generated.resources.community_tool_jump_to_inline_comments
+import yingdilite.feature.community.generated.resources.community_tool_search_body
 import yingdilite.feature.community.generated.resources.community_tool_return_to_body_top
 import yingdilite.feature.community.generated.resources.community_tool_return_to_comments_top
+import yingdilite.feature.community.generated.resources.community_tool_share_post
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -85,6 +88,7 @@ import kotlin.math.sqrt
 
 private val MenuMotionEasing = CubicBezierEasing(.2f, .78f, .22f, 1f)
 private val MenuTileHeight = 84.dp
+private val MenuTileGap = 9.dp
 private val MenuTopPadding = 16.dp
 private val MenuBottomPadding = CommunityPostBottomBarHeight + 12.dp
 private const val MenuSheetFadeEnd = .1f
@@ -98,7 +102,6 @@ private fun animatePostToolsVisibility(visible: Boolean) = animateFloatAsState(
     label = "community bottom actions visibility",
 )
 
-/** 遮罩、面板、菜单项和工具图标共用时间轴，各自保留原来的时长和缓动。 */
 @Composable
 internal fun rememberPostToolsTransition(expanded: Boolean, backProgress: Float?): Transition<Boolean> {
     val state = remember { SeekableTransitionState(expanded) }
@@ -107,7 +110,6 @@ internal fun rememberPostToolsTransition(expanded: Boolean, backProgress: Float?
         when {
             backProgress != null -> state.seekTo(backProgress.coerceIn(0f, 1f), targetState = false)
             expanded && state.currentState && !state.targetState -> {
-                // 取消手势时沿关闭时间轴倒放，避免重播入场动画导致内容和图标跳变。
                 val from = state.fraction
                 animate(from, 0f, animationSpec = tween((220 * from).toInt())) { value, _ ->
                     launch {
@@ -115,7 +117,6 @@ internal fun rememberPostToolsTransition(expanded: Boolean, backProgress: Float?
                     }
                 }
             }
-            // 点击和按键直接播放，提交预测返回时从已拖动的位置继续关闭。
             else -> state.animateTo(expanded)
         }
     }
@@ -132,14 +133,20 @@ internal fun CommunityPostBottomBarActions(
     menuTransition: Transition<Boolean>,
     onFavoriteClick: (() -> Unit)?,
     onToolsClick: () -> Unit,
+    onOpenWeb: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     actionsModifier: Modifier = Modifier,
 ) {
     val shown by animatePostToolsVisibility(visible || menuExpanded)
+    val webShown by menuTransition.animateFloat(
+        transitionSpec = { tween(durationMillis = 150, delayMillis = if (targetState) 180 else 0) },
+        label = "community open web icon opacity",
+    ) { if (it) 1f else 0f }
     val colors = MaterialTheme.colorScheme
     val favoriteLabel = stringResource(Res.string.community_comments_favorite)
     val openLabel = stringResource(Res.string.community_tool_menu_open)
     val closeLabel = stringResource(Res.string.community_tool_menu_close)
+    val webLabel = stringResource(Res.string.community_tool_open_web)
     val menuProgress by menuTransition.animateFloat(
         transitionSpec = { tween(430, easing = MenuMotionEasing) },
         label = "community tool icon morph",
@@ -155,10 +162,29 @@ internal fun CommunityPostBottomBarActions(
                 }
                 .graphicsLayer { alpha = shown }
                 .then(if (visible || menuExpanded) Modifier else Modifier.clearAndSetSemantics {}),
-            contentAlignment = Alignment.CenterEnd,
+            contentAlignment = Alignment.Center,
         ) {
+            if (onOpenWeb != null && webShown > 0f) {
+                val webActionEnabled = enabled && menuExpanded && menuTransition.targetState
+                val webButtonColors = IconButtonDefaults.iconButtonColors()
+                IconButton(
+                    onClick = onOpenWeb,
+                    enabled = webActionEnabled,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .size(48.dp)
+                        .graphicsLayer { alpha = webShown }
+                        .then(
+                            if (webActionEnabled) Modifier.semantics { contentDescription = webLabel }
+                            else Modifier.clearAndSetSemantics {},
+                        ),
+                    colors = webButtonColors.copy(disabledContentColor = webButtonColors.contentColor),
+                ) {
+                    Icon(AppIcon.Language.imageVector, contentDescription = null, modifier = Modifier.size(28.dp))
+                }
+            }
             Row(
-                modifier = actionsModifier,
+                modifier = actionsModifier.align(Alignment.CenterEnd),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
@@ -197,26 +223,22 @@ private fun PostToolsMorphIcon(progress: () -> Float) {
             val path = Path()
             val unit = size.minDimension / 24f
             val pivot = Offset(12f, 12f)
-            // 从原 Close 图标的斜线端点推导笔画长度和宽度。
             val closeLength = 12.59f * sqrt(2f)
             val closeThickness = 1.41f * sqrt(2f)
             onDrawBehind {
                 val fraction = progress().coerceIn(0f, 1f)
                 val angle = fraction * (PI.toFloat() / 4f)
-                val thickness = lerp(2f, closeThickness, fraction)
+                val thickness = lerpFloat(2f, closeThickness, fraction)
                 val remaining = 1f - fraction
                 val merge = 1f - remaining * remaining
 
                 path.reset()
-                path.addToolIconBar(lerp(7f, 12f, fraction), lerp(18f, closeLength, fraction), thickness, angle)
-                path.addToolIconBar(12f, lerp(12f, closeLength, fraction), thickness, -angle)
-                // 最短的一笔先并入中间一笔，重叠部分作为同一条路径填充。
-                path.addToolIconBar(lerp(17f, 12f, merge), 4f, thickness, -angle)
+                path.addToolIconBar(lerpFloat(7f, 12f, fraction), lerpFloat(18f, closeLength, fraction), thickness, angle)
+                path.addToolIconBar(12f, lerpFloat(12f, closeLength, fraction), thickness, -angle)
+                path.addToolIconBar(lerpFloat(17f, 12f, merge), 4f, thickness, -angle)
 
                 scale(scaleX = unit, scaleY = unit, pivot = Offset.Zero) {
-                    rotate(degrees = 90f * fraction, pivot = pivot) {
-                        drawPath(path, tint)
-                    }
+                    rotate(degrees = 90f * fraction, pivot = pivot) { drawPath(path, tint) }
                 }
             }
         },
@@ -241,6 +263,13 @@ private fun Path.addToolIconBar(centerY: Float, length: Float, thickness: Float,
     close()
 }
 
+private data class MenuItem(
+    val icon: AppIcon,
+    val label: String,
+    val enabled: Boolean,
+    val onClick: () -> Unit,
+)
+
 @Composable
 internal fun CommunityPostToolsMenu(
     expanded: Boolean,
@@ -249,12 +278,51 @@ internal fun CommunityPostToolsMenu(
     enabled: Boolean,
     onDismiss: () -> Unit,
     onReturnToTop: () -> Unit,
+    showReturnToTop: Boolean,
     commentsActionIsInline: Boolean,
     commentsActionEnabled: Boolean,
+    showJumpToComments: Boolean,
     onJumpToComments: () -> Unit,
-    onOpenWeb: () -> Unit,
+    onSearch: () -> Unit,
+    showSearch: Boolean,
+    searchEnabled: Boolean,
+    onShare: () -> Unit,
+    onCopyLink: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val searchLabel = stringResource(Res.string.community_tool_search_body)
+    val shareLabel = stringResource(Res.string.community_tool_share_post)
+    val copyLabel = stringResource(Res.string.community_tool_copy_link)
+    val menuItems = buildList {
+        if (showReturnToTop) add(MenuItem(AppIcon.ToTop, stringResource(Res.string.community_tool_return_to_body_top), enabled) {
+            onDismiss()
+            onReturnToTop()
+        })
+        if (showJumpToComments) add(
+            MenuItem(
+                AppIcon.Comment,
+                stringResource(
+                    if (commentsActionIsInline) Res.string.community_tool_jump_to_inline_comments
+                    else Res.string.community_tool_return_to_comments_top,
+                ),
+                enabled && commentsActionEnabled,
+            ) {
+                onDismiss()
+                onJumpToComments()
+            },
+        )
+        if (showSearch) add(
+            MenuItem(AppIcon.Search, searchLabel, enabled && searchEnabled) {
+                onDismiss()
+                // TODO: 确认正文搜索交互后，再恢复方法调用。
+                // onSearch()
+            },
+        )
+        add(MenuItem(AppIcon.Share, shareLabel, enabled) { onDismiss(); onShare() })
+        add(MenuItem(AppIcon.ContentCopy, copyLabel, enabled) { onDismiss(); onCopyLink() })
+    }
+    val rows = ((menuItems.size + 2) / 3).coerceAtLeast(1)
+    val sheetHeight = MenuTopPadding + MenuTileHeight * rows + MenuTileGap * (rows - 1) + MenuBottomPadding
     val scrimProgress by transition.animateFloat(
         transitionSpec = { tween(if (targetState) 300 else 620, easing = MenuMotionEasing) },
         label = "scrim opacity",
@@ -300,53 +368,46 @@ internal fun CommunityPostToolsMenu(
                                 val topLeft = coordinates.windowToLocal(actions.topLeft)
                                 val bottomRight = coordinates.windowToLocal(actions.bottomRight)
                                 if (!topLeft.isSpecified || !bottomRight.isSpecified) return@onDrawWithContent
-
-                                // 只改变面板轮廓，菜单项按展开后的尺寸绘制。
                                 val collapsedBounds = Rect(topLeft - actionsPadding, bottomRight + actionsPadding)
                                 if (collapsedBounds.isEmpty || expandedBounds.isEmpty) return@onDrawWithContent
-                                val bounds = lerpRect(collapsedBounds, expandedBounds, sheetProgress)
+                                val bounds = androidx.compose.ui.geometry.lerp(collapsedBounds, expandedBounds, sheetProgress)
                                 val radius = lerp(collapsedRadius, expandedRadius, sheetProgress)
                                 outline.reset()
                                 outline.addRoundRect(RoundRect(bounds, radius, radius))
                                 drawPath(outline, sheetColor, alpha = sheetAlpha)
-                                if (contentAlpha > 0f) {
-                                    clipPath(outline) { this@onDrawWithContent.drawContent() }
-                                }
+                                if (contentAlpha > 0f) clipPath(outline) { this@onDrawWithContent.drawContent() }
                             }
                         }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                        .height(MenuTopPadding + MenuTileHeight + MenuBottomPadding),
+                        .height(sheetHeight),
                 ) {
                     if (contentAlpha > 0f) {
                         val itemsEnabled = expanded && enabled && contentAlpha >= 1f
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = MenuTopPadding),
-                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 14.dp)
+                                .padding(top = MenuTopPadding, bottom = MenuBottomPadding),
+                            verticalArrangement = Arrangement.spacedBy(MenuTileGap),
                         ) {
-                            MenuTile(
-                                icon = AppIcon.ToTop,
-                                label = stringResource(Res.string.community_tool_return_to_body_top),
-                                enabled = itemsEnabled,
-                                contentAlpha = contentAlpha,
-                                modifier = Modifier.weight(1f),
-                            ) { onDismiss(); onReturnToTop() }
-                            MenuTile(
-                                icon = AppIcon.Comment,
-                                label = stringResource(
-                                    if (commentsActionIsInline) Res.string.community_tool_jump_to_inline_comments
-                                    else Res.string.community_tool_return_to_comments_top,
-                                ),
-                                enabled = itemsEnabled && commentsActionEnabled,
-                                contentAlpha = if (commentsActionEnabled) contentAlpha else contentAlpha * .38f,
-                                modifier = Modifier.weight(1f),
-                            ) { onDismiss(); onJumpToComments() }
-                            MenuTile(
-                                icon = AppIcon.ChevronRight,
-                                label = stringResource(Res.string.community_tool_open_web),
-                                enabled = itemsEnabled,
-                                contentAlpha = contentAlpha,
-                                modifier = Modifier.weight(1f),
-                            ) { onDismiss(); onOpenWeb() }
+                            menuItems.chunked(3).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(MenuTileGap),
+                                ) {
+                                    rowItems.forEach { item ->
+                                        MenuTile(
+                                            icon = item.icon,
+                                            label = item.label,
+                                            enabled = itemsEnabled && item.enabled,
+                                            contentAlpha = if (item.enabled) contentAlpha else contentAlpha * .38f,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = item.onClick,
+                                        )
+                                    }
+                                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
                         }
                     }
                 }

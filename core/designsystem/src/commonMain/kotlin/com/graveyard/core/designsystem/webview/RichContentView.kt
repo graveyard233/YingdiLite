@@ -115,12 +115,16 @@ fun RichContentView(
         controller?.scrollToTopCommand = command
         controller?.scrollToBottomCommand = bottomCommand
         controller?.stopScrollCommand = runtime?.port?.let { it::stopScroll }
+        controller?.findInPageCommand = runtime?.let { content -> { query, forward -> content.findInPage(query, forward) } }
+        controller?.clearFindInPageCommand = runtime?.let { content -> { content.clearFindInPage() } }
         controller?.scrollFromParentCommand = runtime?.port?.let { it::scrollFromParent }
         onDispose {
             if (controller != null && controller.scrollToTopCommand === command) {
                 controller.scrollToTopCommand = null
                 controller.scrollToBottomCommand = null
                 controller.stopScrollCommand = null
+                controller.findInPageCommand = null
+                controller.clearFindInPageCommand = null
                 controller.scrollFromParentCommand = null
             }
         }

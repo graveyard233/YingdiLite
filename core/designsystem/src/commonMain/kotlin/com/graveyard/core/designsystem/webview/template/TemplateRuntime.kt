@@ -162,6 +162,17 @@ internal class TemplateRuntime(
         return result
     }
 
+    fun findInPage(query: String, forward: Boolean) {
+        if (leaseId == 0L || !ready.isCompleted || broken || destroyed || document == null || query.isBlank()) return
+        val escaped = query.replace("\\", "\\\\").replace("'", "\\'").replace("\\n", " ")
+        port.evaluate("window.find('$escaped', false, ${!forward}, true, false, false, false);")
+    }
+
+    fun clearFindInPage() {
+        if (leaseId == 0L || !ready.isCompleted || broken || destroyed || document == null) return
+        port.evaluate("window.getSelection()?.removeAllRanges();")
+    }
+
     fun scrollToTop() {
         if (leaseId == 0L || !ready.isCompleted || broken || destroyed || document == null) return
         port.stopScroll()

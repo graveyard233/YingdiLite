@@ -88,6 +88,15 @@
     <string name="community_tool_return_to_body_top">Back to post top</string>
     <string name="community_tool_jump_to_inline_comments">To comments</string>
     <string name="community_tool_return_to_comments_top">Top of comments</string>
+    <string name="community_tool_search_body">Search post</string>
+    <string name="community_tool_share_post">Share post</string>
+    <string name="community_tool_copy_link">Copy link</string>
+    <string name="community_post_link_copied">Post link copied</string>
+    <string name="community_post_link_copy_failed">Couldn&apos;t copy post link</string>
+    <string name="community_search_hint">Search this post</string>
+    <string name="community_search_previous">Previous match</string>
+    <string name="community_search_next">Next match</string>
+    <string name="community_search_close">Close search</string>
     <string name="community_tool_open_web">Open in browser</string>
     <string name="community_tool_placeholder">Reserved</string>
     <string name="community_back">Back</string>
