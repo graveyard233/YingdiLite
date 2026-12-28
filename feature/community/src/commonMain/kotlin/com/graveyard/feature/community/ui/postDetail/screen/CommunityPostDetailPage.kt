@@ -114,7 +114,6 @@ internal fun CommunityPostDetailPage(
     onContentRendered: () -> Unit,
     onWebScrollPositionChanged: (Double) -> Unit,
     onCommentOrder: (CommentOrder) -> Unit,
-    onOpenComments: () -> Unit,
     searchActive: Boolean = false,
     searchQuery: String = "",
     searchMatchCount: Int = 0,
@@ -354,7 +353,6 @@ internal fun CommunityPostDetailPage(
                                 onImageClick = onImageClick,
                                 onViewReplies = onViewReplies.takeIf { presentation.interactive && contentVisible },
                                 onOrder = onCommentOrder,
-                                onOpenAll = onOpenComments,
                             )
                             // fillParentMaxHeight 的基准会扣除 contentPadding，底栏留白放在评论之后。
                             if (isHtml) item(key = "post-html-bottom-gap", contentType = "post-html-gap") {

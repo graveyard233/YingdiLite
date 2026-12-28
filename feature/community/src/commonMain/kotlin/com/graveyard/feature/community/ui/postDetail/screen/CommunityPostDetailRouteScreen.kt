@@ -371,7 +371,7 @@ fun CommunityPostDetailRouteScreen(
             }
         },
         onOpenWeb = ::openOriginal,
-        body = { visible, openComments ->
+        body = { visible ->
             CommunityPostDetailPage(
                 postId = postId,
                 title = title,
@@ -414,7 +414,6 @@ fun CommunityPostDetailRouteScreen(
                 },
                 onWebScrollPositionChanged = { webAtTop = it <= 0.5 },
                 onCommentOrder = changeOrder,
-                onOpenComments = openComments,
                 webContentHost = webContentHost,
             )
         },

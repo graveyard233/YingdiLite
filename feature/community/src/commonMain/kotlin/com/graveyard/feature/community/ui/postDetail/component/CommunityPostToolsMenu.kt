@@ -180,7 +180,7 @@ internal fun CommunityPostBottomBarActions(
                         ),
                     colors = webButtonColors.copy(disabledContentColor = webButtonColors.contentColor),
                 ) {
-                    Icon(AppIcon.Language.imageVector, contentDescription = null, modifier = Modifier.size(28.dp))
+                    Icon(AppIcon.Globe.imageVector, contentDescription = null, modifier = Modifier.size(28.dp))
                 }
             }
             Row(
@@ -319,7 +319,7 @@ internal fun CommunityPostToolsMenu(
             },
         )
         add(MenuItem(AppIcon.Share, shareLabel, enabled) { onDismiss(); onShare() })
-        add(MenuItem(AppIcon.ContentCopy, copyLabel, enabled) { onDismiss(); onCopyLink() })
+        add(MenuItem(AppIcon.Link, copyLabel, enabled) { onDismiss(); onCopyLink() })
     }
     val rows = ((menuItems.size + 2) / 3).coerceAtLeast(1)
     val sheetHeight = MenuTopPadding + MenuTileHeight * rows + MenuTileGap * (rows - 1) + MenuBottomPadding

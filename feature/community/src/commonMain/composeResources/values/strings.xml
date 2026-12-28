@@ -62,7 +62,6 @@
     <string name="community_comments_count">Comments: %1$d</string>
     <string name="community_comments_hot_section">Top comments</string>
     <string name="community_comments_normal_section">Latest discussion</string>
-    <string name="community_comments_view_all">View all comments</string>
     <string name="community_comments_order_hot">Top</string>
     <string name="community_comments_order_created">Newest</string>
     <string name="community_comments_order_checked">Check</string>

@@ -96,7 +96,7 @@ internal fun CommunityPostPaneHost(
     onBodyReturnToTop: () -> Unit,
     onJumpToBodyComments: () -> Unit,
     onOpenWeb: () -> Unit,
-    body: @Composable (contentVisible: Boolean, openComments: () -> Unit) -> Unit,
+    body: @Composable (contentVisible: Boolean) -> Unit,
     comments: @Composable (
         contentVisible: Boolean,
         commentsFocus: FocusRequester,
@@ -225,7 +225,7 @@ internal fun CommunityPostPaneHost(
     )
     val detailPage: @Composable () -> Unit = {
         state.SaveableStateProvider(BODY) {
-            body(wide || pager.currentPage == BODY) { settle(COMMENTS) }
+            body(wide || pager.currentPage == BODY)
         }
     }
     val commentsPage: @Composable () -> Unit = {

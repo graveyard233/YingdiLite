@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,7 +26,6 @@ import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_comments_count
 import yingdilite.feature.community.generated.resources.community_comments_hot_section
 import yingdilite.feature.community.generated.resources.community_comments_normal_section
-import yingdilite.feature.community.generated.resources.community_comments_view_all
 
 /** 正文和评论共用一个 LazyColumn，评论页和正文共用同一份分页快照。 */
 internal fun LazyListScope.communityPostInlineCommentItems(
@@ -40,10 +38,9 @@ internal fun LazyListScope.communityPostInlineCommentItems(
     onImageClick: (List<String>, Int) -> Unit,
     onViewReplies: ((Long) -> Unit)?,
     onOrder: (CommentOrder) -> Unit,
-    onOpenAll: () -> Unit,
 ) {
     item(key = "inline-comments-header", contentType = "inline-comments-header") {
-        InlineCommentsHeader(order, replyCount, controlsEnabled, onOrder, onOpenAll)
+        InlineCommentsHeader(order, replyCount, controlsEnabled, onOrder)
     }
     if (!blocklist.state.isLoaded || blocklist.state.error != null) {
         item(key = "inline-comments-blocklist", contentType = "inline-comments-state") {
@@ -122,7 +119,6 @@ private fun InlineCommentsHeader(
     replyCount: Int,
     controlsEnabled: Boolean,
     onOrder: (CommentOrder) -> Unit,
-    onOpenAll: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 20.dp, bottom = 4.dp),
@@ -134,9 +130,6 @@ private fun InlineCommentsHeader(
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium,
         )
-        TextButton(onClick = onOpenAll, enabled = controlsEnabled) {
-            Text(stringResource(Res.string.community_comments_view_all))
-        }
         CommunityCommentOrderMenu(order, controlsEnabled, onOrder)
     }
 }

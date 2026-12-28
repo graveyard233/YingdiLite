@@ -66,4 +66,6 @@ enum class AppIcon(val imageVector: ImageVector) {
     SwapVert(swapVertIcon),
     ArcaneDust(arcaneDustIcon),
     Filter(filter_list),
+    Globe(globeIcon),
+    Link(linkIcon),
 }
