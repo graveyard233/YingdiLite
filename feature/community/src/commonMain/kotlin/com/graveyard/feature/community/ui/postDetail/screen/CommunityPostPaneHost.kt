@@ -116,6 +116,7 @@ internal fun CommunityPostPaneHost(
     var predicting by remember { mutableStateOf(false) }
     var toolsExpanded by remember(postId) { mutableStateOf(false) }
     var toolsActionsBounds by remember { mutableStateOf<Rect?>(null) }
+    var toolsOpenWebBounds by remember { mutableStateOf<Rect?>(null) }
     val commentsFocus = remember { FocusRequester() }
     // 打开菜单时也隔离底栏状态，避免上一段 fling 收起底栏并连带关闭菜单。
     val toolbarState = rememberSaveable(
@@ -332,6 +333,11 @@ internal fun CommunityPostPaneHost(
             searchEnabled = searchEnabled && showBodyPositionActions,
             onShare = onShare,
             onCopyLink = onCopyLink,
+            onOpenWeb = {
+                toolsExpanded = false
+                onOpenWeb()
+            },
+            openWebBoundsInWindow = { toolsOpenWebBounds },
         )
         Box(
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -351,9 +357,8 @@ internal fun CommunityPostPaneHost(
                         toolsExpanded = !toolsExpanded
                     }
                 },
-                onOpenWeb = {
-                    toolsExpanded = false
-                    onOpenWeb()
+                onOpenWebBounds = { bounds ->
+                    toolsOpenWebBounds = bounds
                 },
                 actionsModifier = Modifier.onGloballyPositioned { coordinates ->
                     val topLeft = coordinates.localToWindow(Offset.Zero)

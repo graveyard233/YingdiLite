@@ -83,6 +83,7 @@ import yingdilite.feature.community.generated.resources.community_tool_return_to
 import yingdilite.feature.community.generated.resources.community_tool_share_post
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -91,9 +92,12 @@ private val MenuTileHeight = 84.dp
 private val MenuTileGap = 9.dp
 private val MenuTopPadding = 16.dp
 private val MenuBottomPadding = CommunityPostBottomBarHeight + 12.dp
+private val MenuActionsPadding = 6.dp
+// 右下角两个按钮都是 48dp，图标实际绘制区是居中的 24dp，收起锚点按可见图标外接框算。
+private val MenuActionIconInset = 12.dp
 private const val MenuSheetFadeEnd = .1f
-private const val MenuContentRevealStart = .78f
-private const val MenuContentRevealEnd = .98f
+private const val MenuRevealFadeTail = .1f
+private const val MenuRevealMinFade = .1f
 
 @Composable
 private fun animatePostToolsVisibility(visible: Boolean) = animateFloatAsState(
@@ -133,20 +137,15 @@ internal fun CommunityPostBottomBarActions(
     menuTransition: Transition<Boolean>,
     onFavoriteClick: (() -> Unit)?,
     onToolsClick: () -> Unit,
-    onOpenWeb: (() -> Unit)? = null,
+    onOpenWebBounds: ((Rect?) -> Unit)? = null,
     modifier: Modifier = Modifier,
     actionsModifier: Modifier = Modifier,
 ) {
     val shown by animatePostToolsVisibility(visible || menuExpanded)
-    val webShown by menuTransition.animateFloat(
-        transitionSpec = { tween(durationMillis = 150, delayMillis = if (targetState) 180 else 0) },
-        label = "community open web icon opacity",
-    ) { if (it) 1f else 0f }
     val colors = MaterialTheme.colorScheme
     val favoriteLabel = stringResource(Res.string.community_comments_favorite)
     val openLabel = stringResource(Res.string.community_tool_menu_open)
     val closeLabel = stringResource(Res.string.community_tool_menu_close)
-    val webLabel = stringResource(Res.string.community_tool_open_web)
     val menuProgress by menuTransition.animateFloat(
         transitionSpec = { tween(430, easing = MenuMotionEasing) },
         label = "community tool icon morph",
@@ -164,24 +163,20 @@ internal fun CommunityPostBottomBarActions(
                 .then(if (visible || menuExpanded) Modifier else Modifier.clearAndSetSemantics {}),
             contentAlignment = Alignment.Center,
         ) {
-            if (onOpenWeb != null && webShown > 0f) {
-                val webActionEnabled = enabled && menuExpanded && menuTransition.targetState
-                val webButtonColors = IconButtonDefaults.iconButtonColors()
-                IconButton(
-                    onClick = onOpenWeb,
-                    enabled = webActionEnabled,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .size(48.dp)
-                        .graphicsLayer { alpha = webShown }
-                        .then(
-                            if (webActionEnabled) Modifier.semantics { contentDescription = webLabel }
-                            else Modifier.clearAndSetSemantics {},
-                        ),
-                    colors = webButtonColors.copy(disabledContentColor = webButtonColors.contentColor),
-                ) {
-                    Icon(AppIcon.Globe.imageVector, contentDescription = null, modifier = Modifier.size(28.dp))
-                }
+            if (onOpenWebBounds != null) {
+                // 地球 icon 在菜单层按同一边界裁切露出，这里只保留它的布局占位用于取坐标。
+                Spacer(
+                    Modifier.align(Alignment.CenterStart).size(48.dp)
+                        .onGloballyPositioned { coordinates ->
+                            val topLeft = coordinates.localToWindow(Offset.Zero)
+                            val bottomRight = coordinates.localToWindow(
+                                Offset(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()),
+                            )
+                            onOpenWebBounds(
+                                if (topLeft.isSpecified && bottomRight.isSpecified) Rect(topLeft, bottomRight) else null,
+                            )
+                        },
+                )
             }
             Row(
                 modifier = actionsModifier.align(Alignment.CenterEnd),
@@ -288,11 +283,14 @@ internal fun CommunityPostToolsMenu(
     searchEnabled: Boolean,
     onShare: () -> Unit,
     onCopyLink: () -> Unit,
+    onOpenWeb: (() -> Unit)? = null,
+    openWebBoundsInWindow: () -> Rect? = { null },
     modifier: Modifier = Modifier,
 ) {
     val searchLabel = stringResource(Res.string.community_tool_search_body)
     val shareLabel = stringResource(Res.string.community_tool_share_post)
     val copyLabel = stringResource(Res.string.community_tool_copy_link)
+    val webLabel = stringResource(Res.string.community_tool_open_web)
     val menuItems = buildList {
         if (showReturnToTop) add(MenuItem(AppIcon.ToTop, stringResource(Res.string.community_tool_return_to_body_top), enabled) {
             onDismiss()
@@ -332,10 +330,10 @@ internal fun CommunityPostToolsMenu(
         label = "sheet bounds",
     ) { if (it) 1f else 0f }
     val sheetProgress = sheetMotion.coerceIn(0f, 1f)
+    // 轮廓尺寸的推进比面板透明度更早收敛，避免收起尾段顶部仍明显高于图标外接框。
+    val boundsProgress = sheetProgress * sheetProgress
     val sheetAlpha = (sheetProgress / MenuSheetFadeEnd).coerceIn(0f, 1f)
     val sheetColor = MaterialTheme.colorScheme.surfaceContainerLow
-    val contentAlpha = ((sheetProgress - MenuContentRevealStart) /
-        (MenuContentRevealEnd - MenuContentRevealStart)).coerceIn(0f, 1f)
 
     Box(modifier.fillMaxSize()) {
         if (expanded || scrimProgress > 0f) {
@@ -357,8 +355,9 @@ internal fun CommunityPostToolsMenu(
                         .onGloballyPositioned { sheetCoordinates = it }
                         .drawWithCache {
                             val outline = Path()
-                            val actionsPadding = Offset(2.dp.toPx(), 2.dp.toPx())
-                            val collapsedRadius = 20.dp.toPx()
+                            val actionsPadding = Offset(MenuActionsPadding.toPx(), MenuActionsPadding.toPx())
+                            val iconInset = Offset(MenuActionIconInset.toPx(), MenuActionIconInset.toPx())
+                            val collapsedRadius = 12.dp.toPx()
                             val expandedRadius = 30.dp.toPx()
                             val expandedBounds = Rect(0f, 0f, size.width, size.height)
                             onDrawWithContent {
@@ -368,45 +367,156 @@ internal fun CommunityPostToolsMenu(
                                 val topLeft = coordinates.windowToLocal(actions.topLeft)
                                 val bottomRight = coordinates.windowToLocal(actions.bottomRight)
                                 if (!topLeft.isSpecified || !bottomRight.isSpecified) return@onDrawWithContent
-                                val collapsedBounds = Rect(topLeft - actionsPadding, bottomRight + actionsPadding)
+                                val collapsedBounds = Rect(
+                                    topLeft + iconInset - actionsPadding,
+                                    bottomRight - iconInset + actionsPadding,
+                                )
                                 if (collapsedBounds.isEmpty || expandedBounds.isEmpty) return@onDrawWithContent
-                                val bounds = androidx.compose.ui.geometry.lerp(collapsedBounds, expandedBounds, sheetProgress)
-                                val radius = lerp(collapsedRadius, expandedRadius, sheetProgress)
+                                val bounds = androidx.compose.ui.geometry.lerp(collapsedBounds, expandedBounds, boundsProgress)
+                                val radius = lerp(collapsedRadius, expandedRadius, boundsProgress)
                                 outline.reset()
                                 outline.addRoundRect(RoundRect(bounds, radius, radius))
                                 drawPath(outline, sheetColor, alpha = sheetAlpha)
-                                if (contentAlpha > 0f) clipPath(outline) { this@onDrawWithContent.drawContent() }
+                                clipPath(outline) { this@onDrawWithContent.drawContent() }
                             }
                         }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                         .height(sheetHeight),
                 ) {
-                    if (contentAlpha > 0f) {
-                        val itemsEnabled = expanded && enabled && contentAlpha >= 1f
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 14.dp)
-                                .padding(top = MenuTopPadding, bottom = MenuBottomPadding),
-                            verticalArrangement = Arrangement.spacedBy(MenuTileGap),
-                        ) {
-                            menuItems.chunked(3).forEach { rowItems ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(MenuTileGap),
-                                ) {
-                                    rowItems.forEach { item ->
-                                        MenuTile(
-                                            icon = item.icon,
-                                            label = item.label,
-                                            enabled = itemsEnabled && item.enabled,
-                                            contentAlpha = if (item.enabled) contentAlpha else contentAlpha * .38f,
-                                            modifier = Modifier.weight(1f),
-                                            onClick = item.onClick,
-                                        )
-                                    }
-                                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                    val density = LocalDensity.current
+                    val revealCoordinates = sheetCoordinates
+                    val revealActionBounds = actionsBoundsInWindow()
+                    val revealCollapsedBounds = if (
+                        revealCoordinates != null && revealCoordinates.isAttached && revealActionBounds != null
+                    ) {
+                        val topLeft = revealCoordinates.windowToLocal(revealActionBounds.topLeft)
+                        val bottomRight = revealCoordinates.windowToLocal(revealActionBounds.bottomRight)
+                        if (topLeft.isSpecified && bottomRight.isSpecified) {
+                            val padding = with(density) { MenuActionsPadding.toPx() }
+                            val iconInset = with(density) { MenuActionIconInset.toPx() }
+                            Rect(
+                                topLeft.x + iconInset - padding,
+                                topLeft.y + iconInset - padding,
+                                bottomRight.x - iconInset + padding,
+                                bottomRight.y - iconInset + padding,
+                            )
+                        } else null
+                    } else null
+
+                    fun axisWindow(
+                        collapsedMin: Float,
+                        collapsedMax: Float,
+                        expandedMax: Float,
+                        lo: Float,
+                        hi: Float,
+                    ): Pair<Float, Float> {
+                        // 轮廓从收起区域向展开区域线性外扩；返回这一轴刚碰到 / 完全盖住元素的进度。
+                        val touch = maxOf(
+                            if (hi < collapsedMin && collapsedMin > 0f) (collapsedMin - hi) / collapsedMin else 0f,
+                            if (lo > collapsedMax && expandedMax > collapsedMax) {
+                                (lo - collapsedMax) / (expandedMax - collapsedMax)
+                            } else 0f,
+                        )
+                        val cover = maxOf(
+                            if (lo < collapsedMin && collapsedMin > 0f) (collapsedMin - lo) / collapsedMin else 0f,
+                            if (hi > collapsedMax && expandedMax > collapsedMax) {
+                                (hi - collapsedMax) / (expandedMax - collapsedMax)
+                            } else 0f,
+                        )
+                        return touch to cover
+                    }
+
+                    fun revealAlpha(bounds: Rect): Float {
+                        val collapsed = revealCollapsedBounds ?: return 1f
+                        val coordinates = revealCoordinates ?: return 1f
+                        val (touchX, coverX) = axisWindow(
+                            collapsed.left, collapsed.right, coordinates.size.width.toFloat(), bounds.left, bounds.right,
+                        )
+                        val (touchY, coverY) = axisWindow(
+                            collapsed.top, collapsed.bottom, coordinates.size.height.toFloat(), bounds.top, bounds.bottom,
+                        )
+                        val touch = maxOf(touchX, touchY)
+                        val fadeEnd = maxOf(
+                            maxOf(coverX, coverY) + MenuRevealFadeTail,
+                            touch + MenuRevealMinFade,
+                        ).coerceAtMost(1f)
+                        if (fadeEnd <= touch) return 1f
+                        val fraction = ((boundsProgress - touch) / (fadeEnd - touch)).coerceIn(0f, 1f)
+                        return fraction * fraction * (3f - 2f * fraction)
+                    }
+
+                    val revealWidth = revealCoordinates?.size?.width?.toFloat() ?: 0f
+                    val revealGapPx = with(density) { MenuTileGap.toPx() }
+                    val revealTileHeightPx = with(density) { MenuTileHeight.toPx() }
+                    val revealTopPaddingPx = with(density) { MenuTopPadding.toPx() }
+                    val revealHorizontalPaddingPx = with(density) { 14.dp.toPx() }
+                    val revealTileWidthPx = (
+                        (revealWidth - revealHorizontalPaddingPx * 2f - revealGapPx * 2f) / 3f
+                    ).coerceAtLeast(0f)
+                    val itemsEnabled = expanded && enabled && sheetProgress >= 1f
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 14.dp)
+                            .padding(top = MenuTopPadding, bottom = MenuBottomPadding),
+                        verticalArrangement = Arrangement.spacedBy(MenuTileGap),
+                    ) {
+                        menuItems.chunked(3).forEachIndexed { rowIndex, rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(MenuTileGap),
+                            ) {
+                                rowItems.forEachIndexed { slot, item ->
+                                    val tileTop = revealTopPaddingPx + rowIndex * (revealTileHeightPx + revealGapPx)
+                                    val tileLeft = revealHorizontalPaddingPx + slot * (revealTileWidthPx + revealGapPx)
+                                    val reveal = revealAlpha(
+                                        Rect(tileLeft, tileTop, tileLeft + revealTileWidthPx, tileTop + revealTileHeightPx),
+                                    )
+                                    MenuTile(
+                                        icon = item.icon,
+                                        label = item.label,
+                                        enabled = itemsEnabled && item.enabled,
+                                        contentAlpha = (if (item.enabled) 1f else .38f) * reveal,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = item.onClick,
+                                    )
                                 }
+                                repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                    if (onOpenWeb != null) {
+                        val webBounds = openWebBoundsInWindow()
+                        val coordinates = sheetCoordinates
+                        val webTopLeft = if (webBounds != null && coordinates?.isAttached == true) {
+                            coordinates.windowToLocal(webBounds.topLeft)
+                        } else {
+                            Offset.Unspecified
+                        }
+                        if (webTopLeft.isSpecified) {
+                            val webActionEnabled = expanded && enabled && sheetProgress >= 1f
+                            val webSizePx = with(density) { 48.dp.toPx() }
+                            val webRevealAlpha = revealAlpha(
+                                Rect(webTopLeft.x, webTopLeft.y, webTopLeft.x + webSizePx, webTopLeft.y + webSizePx),
+                            )
+                            val webButtonColors = IconButtonDefaults.iconButtonColors()
+                            IconButton(
+                                onClick = onOpenWeb,
+                                enabled = webActionEnabled,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .offset {
+                                        IntOffset(webTopLeft.x.roundToInt(), webTopLeft.y.roundToInt())
+                                    }
+                                    .size(48.dp)
+                                    .graphicsLayer { alpha = webRevealAlpha }
+                                    .then(
+                                        if (webActionEnabled) Modifier.semantics { contentDescription = webLabel }
+                                        else Modifier.clearAndSetSemantics {},
+                                    ),
+                                colors = webButtonColors.copy(disabledContentColor = webButtonColors.contentColor),
+                            ) {
+                                Icon(AppIcon.Globe.imageVector, contentDescription = null, modifier = Modifier.size(28.dp))
                             }
                         }
                     }
