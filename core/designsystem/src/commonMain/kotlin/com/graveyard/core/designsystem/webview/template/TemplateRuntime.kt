@@ -2,6 +2,7 @@ package com.graveyard.core.designsystem.webview.template
 
 import com.graveyard.core.designsystem.webview.ReadingKey
 import com.graveyard.core.designsystem.webview.RichContentEvent
+import com.graveyard.core.designsystem.webview.RichContentMatch
 import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.webview.RichContentTheme
 import com.graveyard.core.designsystem.webview.platform.WebLoadEvent
@@ -153,24 +154,47 @@ internal class TemplateRuntime(
         return id
     }
 
-    private fun request(command: String, binding: RichContentReadingState.Binding? = null): CompletableDeferred<JsonObject> {
+    private fun request(
+        command: String,
+        binding: RichContentReadingState.Binding? = null,
+        payload: JsonObject = JsonObject(emptyMap()),
+    ): CompletableDeferred<JsonObject> {
         val id = ++requestId
-        val message = envelope(command, JsonObject(emptyMap()), id)
+        val message = envelope(command, payload, id)
         val result = CompletableDeferred<JsonObject>()
         pending[id] = Pending(message, result, binding, binding?.generation)
         dispatch(message)
         return result
     }
 
-    fun findInPage(query: String, forward: Boolean) {
-        if (leaseId == 0L || !ready.isCompleted || broken || destroyed || document == null || query.isBlank()) return
-        val escaped = query.replace("\\", "\\\\").replace("'", "\\'").replace("\\n", " ")
-        port.evaluate("window.find('$escaped', false, ${!forward}, true, false, false, false);")
+    suspend fun findInPage(query: String, anchor: Double, index: Int?): RichContentMatch? {
+        if (leaseId == 0L || !ready.isCompleted || broken || destroyed || document == null || query.isBlank()) return null
+        val result = request("findInPage", payload = buildJsonObject {
+            put("query", query)
+            put("anchor", anchor)
+            if (index != null) put("index", index)
+        })
+        return try {
+            val data = withTimeoutOrNull(2_000) { result.await() } ?: return null
+            val count = data.number("count")?.toInt() ?: return null
+            val selected = data.number("index")?.toInt() ?: return null
+            RichContentMatch(count, selected)
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (_: IllegalStateException) {
+            null
+        } finally {
+            pending.entries.removeAll { it.value.result === result }
+            result.cancel()
+        }
+    }
+
+    fun revealFindMatch() {
+        if (leaseId != 0L && ready.isCompleted && !broken && !destroyed && document != null) send("revealFindMatch")
     }
 
     fun clearFindInPage() {
-        if (leaseId == 0L || !ready.isCompleted || broken || destroyed || document == null) return
-        port.evaluate("window.getSelection()?.removeAllRanges();")
+        if (leaseId != 0L && ready.isCompleted && !broken && !destroyed && document != null) send("clearFindInPage")
     }
 
     fun scrollToTop() {
@@ -218,7 +242,11 @@ internal class TemplateRuntime(
         if (event == "protocolError") { fail(); return }
         val operation = message.number("request")?.let { pending[it] }
         if (operation != null && listOf("lease", "version", "contentKey").all { message[it] == operation.identity[it] }) {
-            val expected = if (operation.identity.text("command") == "captureState") "state" else "reset"
+            val expected = when (operation.identity.text("command")) {
+                "captureState" -> "state"
+                "findInPage" -> "matches"
+                else -> "reset"
+            }
             if (event == expected || event == "error") {
                 pending.remove(message.number("request"))
                 if (event == "error") operation.result.completeExceptionally(IllegalStateException("Template hook failed"))

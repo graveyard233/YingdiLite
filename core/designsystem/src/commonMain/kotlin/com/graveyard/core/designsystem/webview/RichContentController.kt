@@ -2,12 +2,15 @@ package com.graveyard.core.designsystem.webview
 
 import com.graveyard.core.designsystem.webview.platform.ParentScrollResult
 
+data class RichContentMatch(val count: Int, val index: Int)
+
 /** Commands target the mounted content view; calls after unmount do nothing. */
 class RichContentController {
     internal var scrollToTopCommand: (() -> Unit)? = null
     internal var scrollToBottomCommand: (() -> Unit)? = null
     internal var stopScrollCommand: (() -> Unit)? = null
-    internal var findInPageCommand: ((String, Boolean) -> Unit)? = null
+    internal var findInPageCommand: (suspend (String, Double, Int?) -> RichContentMatch?)? = null
+    internal var revealFindMatchCommand: (() -> Unit)? = null
     internal var clearFindInPageCommand: (() -> Unit)? = null
     internal var scrollFromParentCommand: ((Float) -> ParentScrollResult)? = null
 
@@ -25,8 +28,13 @@ class RichContentController {
         stopScrollCommand?.invoke()
     }
 
-    fun findInPage(query: String, forward: Boolean = true) {
-        if (query.isNotBlank()) findInPageCommand?.invoke(query, forward)
+    /** Select in document order, relative to the original reading offset when no index is given. */
+    suspend fun findInPage(query: String, anchor: Double, index: Int?): RichContentMatch? =
+        findInPageCommand?.invoke(query, anchor, index)
+
+    /** Only reveal after the caller has checked the request and brought the document into view. */
+    fun revealFindMatch() {
+        revealFindMatchCommand?.invoke()
     }
 
     fun clearFindInPage() {

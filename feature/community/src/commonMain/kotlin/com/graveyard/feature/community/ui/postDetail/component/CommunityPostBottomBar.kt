@@ -30,6 +30,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -38,6 +43,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.graveyard.core.designsystem.component.contentsearch.ContentSearchBarHeight
+import com.graveyard.core.designsystem.component.contentsearch.contentReadingActionsAlpha
+import com.graveyard.core.designsystem.component.contentsearch.contentSearchActionFade
 import com.graveyard.core.designsystem.component.CountActionContent
 import com.graveyard.core.designsystem.component.VoteCooldownIcon
 import com.graveyard.core.designsystem.icons.AppIcon
@@ -48,7 +56,7 @@ import yingdilite.feature.community.generated.resources.community_comments_fire_
 import yingdilite.feature.community.generated.resources.community_comments_hate
 import yingdilite.feature.community.generated.resources.community_comments_write_short
 
-internal val CommunityPostBottomBarHeight = 56.dp
+internal val CommunityPostBottomBarHeight = ContentSearchBarHeight
 
 /** 右侧叠加层（收藏 + 工具菜单）占用的宽度，主栏用等宽占位把正文动作让开。 */
 internal val CommunityPostBottomBarActionsWidth = 96.dp
@@ -66,9 +74,13 @@ internal fun CommunityPostBottomBar(
     onFireClick: (() -> Unit)?,
     onHateClick: (() -> Unit)?,
     scrollBehavior: BottomAppBarScrollBehavior?,
+    searchProgress: Float = 0f,
+    morphInput: Boolean = false,
+    searchWidth: Int = 0,
 ) {
     val visible = (scrollBehavior?.state?.collapsedFraction ?: 0f) < 1f
     val interactive = enabled && visible
+    val actionsAlpha = contentReadingActionsAlpha(searchProgress)
     val likes = likeNum?.toString() ?: "—"
     val fireDescription = stringResource(Res.string.community_comments_fire_count, likes)
     val hateDescription = stringResource(Res.string.community_comments_hate)
@@ -85,6 +97,7 @@ internal fun CommunityPostBottomBar(
             val gutter = if (compact) 8.dp else 16.dp
             val gap = if (compact) 0.dp else 4.dp
             val colors = MaterialTheme.colorScheme
+            val fieldColor = if (morphInput) Color.Transparent else colors.surfaceContainerLow
             val fireTint = if (liked) colors.error else colors.onSurfaceVariant
             val hateTint = colors.onSurfaceVariant
             Row(
@@ -95,12 +108,26 @@ internal fun CommunityPostBottomBar(
                 TextButton(
                     onClick = { onWriteCommentClick?.invoke() },
                     enabled = interactive && onWriteCommentClick != null,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 3.5.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 3.5.dp)
+                        .drawBehind {
+                            if (morphInput) {
+                                val target = if (searchWidth > 0) searchWidth.toFloat() else size.width
+                                val width = size.width + (target - size.width) * searchProgress
+                                val height = size.height + (44.dp.toPx() - size.height) * searchProgress
+                                drawRoundRect(
+                                    color = colors.surfaceContainerLow,
+                                    topLeft = androidx.compose.ui.geometry.Offset(0f, (size.height - height) / 2),
+                                    size = Size(width, height),
+                                    cornerRadius = CornerRadius(16.dp.toPx()),
+                                )
+                            }
+                        }
+                        .graphicsLayer { alpha = actionsAlpha },
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.textButtonColors(
-                        containerColor = colors.surfaceContainerLow,
+                        containerColor = fieldColor,
                         contentColor = colors.onSurfaceVariant,
-                        disabledContainerColor = colors.surfaceContainerLow,
+                        disabledContainerColor = fieldColor,
                         disabledContentColor = colors.onSurfaceVariant,
                     ),
                     contentPadding = PaddingValues(horizontal = 14.dp),
@@ -114,6 +141,7 @@ internal fun CommunityPostBottomBar(
                     onClick = { onFireClick?.invoke() },
                     enabled = interactive && onFireClick != null,
                     modifier = Modifier.widthIn(min = 48.dp, max = 80.dp).heightIn(min = 48.dp)
+                        .contentSearchActionFade(actionsAlpha)
                         .semantics(mergeDescendants = true) {
                             contentDescription = fireDescription
                             selected = liked
@@ -134,7 +162,7 @@ internal fun CommunityPostBottomBar(
                 IconButton(
                     onClick = { onHateClick?.invoke() },
                     enabled = interactive && onHateClick != null,
-                    modifier = Modifier.size(48.dp).semantics { selected = hated },
+                    modifier = Modifier.size(48.dp).contentSearchActionFade(actionsAlpha).semantics { selected = hated },
                     colors = IconButtonDefaults.iconButtonColors(contentColor = colors.onSurfaceVariant),
                 ) {
                     VoteCooldownIcon(

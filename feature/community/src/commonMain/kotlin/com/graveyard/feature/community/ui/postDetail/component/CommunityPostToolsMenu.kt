@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.util.lerp as lerpFloat
+import com.graveyard.core.designsystem.component.contentsearch.contentReadingActionsAlpha
+import com.graveyard.core.designsystem.component.contentsearch.contentSearchActionFade
 import com.graveyard.core.designsystem.icons.AppIcon
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -77,6 +79,7 @@ import yingdilite.feature.community.generated.resources.community_tool_menu_clos
 import yingdilite.feature.community.generated.resources.community_tool_menu_open
 import yingdilite.feature.community.generated.resources.community_tool_open_web
 import yingdilite.feature.community.generated.resources.community_tool_jump_to_inline_comments
+import yingdilite.feature.community.generated.resources.community_search_close
 import yingdilite.feature.community.generated.resources.community_tool_search_body
 import yingdilite.feature.community.generated.resources.community_tool_return_to_body_top
 import yingdilite.feature.community.generated.resources.community_tool_return_to_comments_top
@@ -87,7 +90,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-private val MenuMotionEasing = CubicBezierEasing(.2f, .78f, .22f, 1f)
+internal val MenuMotionEasing = CubicBezierEasing(.2f, .78f, .22f, 1f)
 private val MenuTileHeight = 84.dp
 private val MenuTileGap = 9.dp
 private val MenuTopPadding = 16.dp
@@ -140,12 +143,17 @@ internal fun CommunityPostBottomBarActions(
     onOpenWebBounds: ((Rect?) -> Unit)? = null,
     modifier: Modifier = Modifier,
     actionsModifier: Modifier = Modifier,
+    searchProgress: Float = 0f,
+    searchActive: Boolean = false,
+    wide: Boolean = false,
 ) {
+    val actionsAlpha = contentReadingActionsAlpha(searchProgress)
     val shown by animatePostToolsVisibility(visible || menuExpanded)
     val colors = MaterialTheme.colorScheme
     val favoriteLabel = stringResource(Res.string.community_comments_favorite)
     val openLabel = stringResource(Res.string.community_tool_menu_open)
     val closeLabel = stringResource(Res.string.community_tool_menu_close)
+    val searchClose = stringResource(Res.string.community_search_close)
     val menuProgress by menuTransition.animateFloat(
         transitionSpec = { tween(430, easing = MenuMotionEasing) },
         label = "community tool icon morph",
@@ -182,28 +190,44 @@ internal fun CommunityPostBottomBarActions(
                 modifier = actionsModifier.align(Alignment.CenterEnd),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(
-                    onClick = { onFavoriteClick?.invoke() },
-                    enabled = enabled && visible && onFavoriteClick != null,
-                    modifier = Modifier.size(48.dp).semantics { selected = collected },
-                    colors = IconButtonDefaults.iconButtonColors(
-                        contentColor = if (collected) colors.primary else colors.onSurfaceVariant,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = (if (collected) AppIcon.FavoriteFill else AppIcon.Favorite).imageVector,
-                        contentDescription = favoriteLabel,
-                    )
+                if (searchActive && actionsAlpha == 0f) {
+                    Spacer(Modifier.size(48.dp))
+                } else {
+                    IconButton(
+                        onClick = { onFavoriteClick?.invoke() },
+                        enabled = enabled && visible && onFavoriteClick != null,
+                        modifier = Modifier.size(48.dp).contentSearchActionFade(actionsAlpha).semantics { selected = collected },
+                        colors = IconButtonDefaults.iconButtonColors(
+                            contentColor = if (collected) colors.primary else colors.onSurfaceVariant,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = (if (collected) AppIcon.FavoriteFill else AppIcon.Favorite).imageVector,
+                            contentDescription = favoriteLabel,
+                        )
+                    }
                 }
                 IconButton(
                     onClick = onToolsClick,
                     enabled = enabled && (visible || menuExpanded),
-                    modifier = Modifier.size(48.dp).semantics {
-                        contentDescription = if (menuExpanded) closeLabel else openLabel
+                    modifier = Modifier.size(48.dp).graphicsLayer {
+                        alpha = if (wide) actionsAlpha else 1f
+                    }.semantics {
+                        contentDescription = when {
+                            searchActive && !wide -> searchClose
+                            menuExpanded -> closeLabel
+                            else -> openLabel
+                        }
                         selected = menuExpanded
                     },
                 ) {
-                    PostToolsMorphIcon(progress = { menuProgress })
+                    PostToolsMorphIcon {
+                        when {
+                            wide -> menuProgress
+                            searchActive && menuTransition.currentState -> 1f
+                            else -> maxOf(menuProgress, searchProgress)
+                        }
+                    }
                 }
             }
         }
@@ -211,7 +235,7 @@ internal fun CommunityPostBottomBarActions(
 }
 
 @Composable
-private fun PostToolsMorphIcon(progress: () -> Float) {
+internal fun PostToolsMorphIcon(progress: () -> Float) {
     val tint = LocalContentColor.current
     Spacer(
         Modifier.size(24.dp).drawWithCache {
@@ -312,8 +336,7 @@ internal fun CommunityPostToolsMenu(
         if (showSearch) add(
             MenuItem(AppIcon.Search, searchLabel, enabled && searchEnabled) {
                 onDismiss()
-                // TODO: 确认正文搜索交互后，再恢复方法调用。
-                // onSearch()
+                onSearch()
             },
         )
         add(MenuItem(AppIcon.Share, shareLabel, enabled) { onDismiss(); onShare() })

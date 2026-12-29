@@ -112,4 +112,11 @@
     <string name="replies_order_switch">切换为%1$s</string>
     <string name="replies_loading">正在加载回复</string>
     <string name="replies_empty">暂无可显示的回复</string>
+
+    <string name="content_search_hint">搜索正文</string>
+    <string name="content_search_previous">上一个匹配项</string>
+    <string name="content_search_next">下一个匹配项</string>
+    <string name="content_search_empty">无匹配</string>
+    <string name="content_search_position">共 %2$d 处，当前第 %1$d 处</string>
+    <string name="content_search_close">关闭搜索</string>
 </resources>

@@ -92,9 +92,7 @@
     <string name="community_tool_copy_link">Copy link</string>
     <string name="community_post_link_copied">Post link copied</string>
     <string name="community_post_link_copy_failed">Couldn&apos;t copy post link</string>
-    <string name="community_search_hint">Search this post</string>
-    <string name="community_search_previous">Previous match</string>
-    <string name="community_search_next">Next match</string>
+    <string name="community_search_hint">Find in post</string>
     <string name="community_search_close">Close search</string>
     <string name="community_tool_open_web">Open in browser</string>
     <string name="community_tool_placeholder">Reserved</string>

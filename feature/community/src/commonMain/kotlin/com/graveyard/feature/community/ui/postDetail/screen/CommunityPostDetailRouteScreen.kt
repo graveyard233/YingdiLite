@@ -7,6 +7,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.graveyard.core.data.auth.AuthState
@@ -33,6 +34,9 @@ import com.graveyard.feature.community.navigation.LocalCommunityPresentation
 import com.graveyard.feature.community.navigation.toAuthAction
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentSections
 import com.graveyard.feature.community.ui.postDetail.component.NativePostSection
+import com.graveyard.feature.community.ui.postDetail.component.PostBodySearch
+import com.graveyard.feature.community.ui.postDetail.component.PostBodySearchEffect
+import com.graveyard.feature.community.ui.postDetail.component.deckExportStart
 import com.graveyard.feature.community.ui.postDetail.component.nativePostSections
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentActionsBinding
 import com.graveyard.feature.community.ui.postDetail.component.rememberCommunityCommentBlocklist
@@ -229,54 +233,28 @@ fun CommunityPostDetailRouteScreen(
     // 只移动平台 WebView，避免在窗口切换时重新加载长文。
     val webContentHost = remember { movableContentOf<@Composable () -> Unit> { content -> content() } }
     val webContentController = remember(postId) { RichContentController() }
-    var searchActive by rememberSaveable(postId) { mutableStateOf(false) }
-    var searchQuery by rememberSaveable(postId) { mutableStateOf("") }
-    var searchMatchIndex by rememberSaveable(postId) { mutableStateOf(0) }
+    val search = remember(postId) { PostBodySearch() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var htmlGeneration by remember(postId, post?.html) { mutableIntStateOf(0) }
+    val exportStart = remember(post) {
+        if (post?.rawType == 17 && post.deck != null) deckExportStart(post.text) else null
+    }
+    var exportExpanded by rememberSaveable(postId) { mutableStateOf(false) }
+    val nativeText = remember(post, exportExpanded) {
+        val text = post?.text.orEmpty()
+        if (exportStart != null && !exportExpanded) text.take(exportStart).trimEnd() else text
+    }
+    PostBodySearchEffect(
+        search, bodyList, nativeText, nativeSections.indexOf(NativePostSection.Text),
+        webContentController.takeIf { post?.html != null }, htmlGeneration, presentation.interactive,
+    )
+    fun closeSearch() {
+        keyboard?.hide()
+        search.state.close()
+    }
     val clipboard = LocalClipboard.current
     val linkCopiedMessage = stringResource(Res.string.community_post_link_copied)
     val linkCopyFailedMessage = stringResource(Res.string.community_post_link_copy_failed)
-    val searchMatchCount = remember(post?.id, searchQuery, post?.html, post?.text) {
-        if (searchQuery.isBlank() || post == null) 0
-        else {
-            val source = post.html ?: post.text
-            var count = 0
-            var start = 0
-            while (start < source.length) {
-                val match = source.indexOf(searchQuery, startIndex = start, ignoreCase = true)
-                if (match < 0) break
-                count++
-                start = match + searchQuery.length.coerceAtLeast(1)
-            }
-            count
-        }
-    }
-    fun scrollNativeSearch(query: String) {
-        if (query.isBlank() || post?.html != null) return
-        val textIndex = nativeSections.indexOf(NativePostSection.Text)
-        if (textIndex >= 0) scope.launch { bodyList.animateScrollToItem(textIndex) }
-    }
-    fun updateSearchQuery(query: String) {
-        if (!presentation.interactive) return
-        searchQuery = query
-        searchMatchIndex = 0
-        if (query.isBlank()) webContentController.clearFindInPage()
-        else if (post?.html != null) webContentController.findInPage(query, forward = true)
-        else scrollNativeSearch(query)
-    }
-    fun moveSearchMatch(forward: Boolean) {
-        if (!presentation.interactive || searchQuery.isBlank()) return
-        if (searchMatchCount > 0) {
-            searchMatchIndex = (searchMatchIndex + if (forward) 1 else -1 + searchMatchCount) % searchMatchCount
-        }
-        if (post?.html != null) webContentController.findInPage(searchQuery, forward)
-        else scrollNativeSearch(searchQuery)
-    }
-    fun closeSearch() {
-        searchActive = false
-        searchQuery = ""
-        searchMatchIndex = 0
-        webContentController.clearFindInPage()
-    }
     fun copyPostLink() {
         if (!presentation.interactive) return
         val url = post?.originalUrl?.takeIf { it.isNotBlank() } ?: "https://mob.iyingdi.com/post/$postId"
@@ -306,7 +284,7 @@ fun CommunityPostDetailRouteScreen(
         }
     }
     var webAtTop by remember(postId) { mutableStateOf(false) }
-    var htmlRendered by remember(postId, post?.html) { mutableStateOf(false) }
+    val htmlRendered = htmlGeneration > 0
     val bodyListAtTop by remember(bodyList) { derivedStateOf { !bodyList.canScrollBackward } }
     val bodyAtTop = post == null || if (post.html != null) webAtTop && bodyListAtTop else bodyListAtTop
     val changeOrder: (CommentOrder) -> Unit = { order ->
@@ -343,10 +321,8 @@ fun CommunityPostDetailRouteScreen(
         onFavoriteClick = if (actionsEnabled) {
             { submit(CommunityPostAuthAction.SetCollected(postId, viewer?.collected != true)) }
         } else null,
-        searchActive = searchActive,
-        // TODO: 重新设计正文搜索交互后，再恢复工具菜单中的搜索入口。
+        search = search.state,
         searchEnabled = post != null && (post.html == null || htmlRendered),
-        onSearch = { searchActive = true },
         onShare = ::sharePost,
         onCopyLink = ::copyPostLink,
         onCloseSearch = ::closeSearch,
@@ -389,7 +365,10 @@ fun CommunityPostDetailRouteScreen(
                 snackbarHostState = snackbar,
                 webContentController = webContentController,
                 onOpenOriginal = ::openOriginal,
-                onBack = onBack,
+                onBack = {
+                    if (search.state.active) keyboard?.hide()
+                    onBack()
+                },
                 retry = content::retry,
                 onImageClick = onImageClick,
                 onViewReplies = onViewReplies,
@@ -400,19 +379,18 @@ fun CommunityPostDetailRouteScreen(
                 onScanningCardOpen = onScanningCardOpen,
                 readingState = viewModel.readingState,
                 contentVisible = visible && interactive,
-                searchActive = searchActive,
-                searchQuery = searchQuery,
-                searchMatchCount = searchMatchCount,
-                searchMatchIndex = searchMatchIndex,
-                onSearchQueryChange = ::updateSearchQuery,
-                onSearchPrevious = { moveSearchMatch(false) },
-                onSearchNext = { moveSearchMatch(true) },
-                onCloseSearch = ::closeSearch,
+                search = search,
+                nativeText = nativeText,
+                exportExpanded = exportExpanded,
+                onToggleExport = if (exportStart != null) { { exportExpanded = !exportExpanded } } else null,
                 onContentRendered = {
-                    htmlRendered = true
+                    if (post?.html != null) htmlGeneration++
                     if (visible && interactive) viewModel.markCommunityPostRead(title)
                 },
-                onWebScrollPositionChanged = { webAtTop = it <= 0.5 },
+                onWebScrollPositionChanged = {
+                    search.state.onScrollPositionChanged(it)
+                    webAtTop = it <= 0.5
+                },
                 onCommentOrder = changeOrder,
                 webContentHost = webContentHost,
             )

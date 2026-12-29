@@ -92,9 +92,7 @@
     <string name="community_tool_copy_link">复制链接</string>
     <string name="community_post_link_copied">帖子链接已复制</string>
     <string name="community_post_link_copy_failed">帖子链接复制失败</string>
-    <string name="community_search_hint">搜索正文内容</string>
-    <string name="community_search_previous">上一个匹配项</string>
-    <string name="community_search_next">下一个匹配项</string>
+    <string name="community_search_hint">搜索正文</string>
     <string name="community_search_close">关闭搜索</string>
     <string name="community_tool_open_web">网页打开</string>
     <string name="community_tool_placeholder">功能预留</string>

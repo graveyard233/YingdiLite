@@ -11,8 +11,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import com.graveyard.core.model.card.Game
 import com.graveyard.core.model.community.CommunityPostDetail
@@ -46,6 +49,10 @@ internal fun CommunityPostDetail.nativePostSections(): List<NativePostSection> =
 
 internal fun LazyListScope.communityPostNativeItems(
     sections: List<NativePostSection>,
+    search: PostBodySearch,
+    text: String,
+    exportExpanded: Boolean,
+    onToggleExport: (() -> Unit)?,
     post: CommunityPostDetail,
     meta: String,
     tags: String,
@@ -68,7 +75,7 @@ internal fun LazyListScope.communityPostNativeItems(
                 Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (tags.isNotEmpty()) Text(tags, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-            NativePostSection.Text -> Box(padded) { PostText(post) }
+            NativePostSection.Text -> Box(padded) { PostText(text, search, exportExpanded, onToggleExport) }
             NativePostSection.Images -> Box(padded) { CommunityPostImageGrid(post.imageUrls, onImageClick) }
             NativePostSection.Vote -> Column(padded) {
                 val (first, second) = post.voteOptions
@@ -93,7 +100,7 @@ internal fun LazyListScope.communityPostNativeItems(
 }
 
 /** 仅折叠有标准导出头、足够多卡牌行和独立代码行的尾段，避免误吞攻略文字。 */
-private fun deckExportStart(text: String): Int? {
+internal fun deckExportStart(text: String): Int? {
     val start = Regex("(?m)^### .+").find(text)?.range?.first ?: return null
     val lines = text.substring(start).lines()
     val code = Regex("[A-Za-z0-9+/]{40,}={0,2}")
@@ -103,14 +110,38 @@ private fun deckExportStart(text: String): Int? {
 }
 
 @Composable
-private fun PostText(post: CommunityPostDetail) {
-    // 卡片复制结构化代码，作者粘贴的版本可能不同，始终允许展开和选择整段原文。
-    val start = remember(post) { if (post.rawType == 17 && post.deck != null) deckExportStart(post.text) else null }
-    var expanded by rememberSaveable(post.id) { mutableStateOf(false) }
-    val text = if (start != null && !expanded) post.text.take(start).trimEnd() else post.text
+private fun PostText(text: String, search: PostBodySearch, expanded: Boolean, onToggleExport: (() -> Unit)?) {
     Column {
-        if (text.isNotEmpty()) SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge) }
-        if (start != null) TextButton(onClick = { expanded = !expanded }) {
+        if (text.isNotEmpty()) SelectionContainer {
+            val primary = MaterialTheme.colorScheme.primary
+            val matches = search.ranges
+            val current = search.state.index
+            val annotated = remember(text, matches, current, primary) {
+                buildAnnotatedString {
+                    append(text)
+                    matches.forEachIndexed { index, range ->
+                        if (range.last < text.length) {
+                            val background = primary.copy(alpha = if (index == current) .32f else .14f)
+                            addStyle(SpanStyle(background = background), range.first, range.last + 1)
+                        }
+                    }
+                }
+            }
+            Text(
+                text = annotated,
+                style = MaterialTheme.typography.bodyLarge,
+                onTextLayout = { search.layout = it },
+                modifier = Modifier.drawWithContent {
+                    drawContent()
+                    val range = matches.getOrNull(current)
+                    val layout = search.layout
+                    if (range != null && layout != null && range.last < layout.layoutInput.text.length) {
+                        drawPath(layout.getPathForRange(range.first, range.last + 1), primary, style = Stroke(1.dp.toPx()))
+                    }
+                },
+            )
+        }
+        if (onToggleExport != null) TextButton(onClick = onToggleExport) {
             Text(stringResource(if (expanded) Res.string.community_hide_export else Res.string.community_show_export))
         }
     }

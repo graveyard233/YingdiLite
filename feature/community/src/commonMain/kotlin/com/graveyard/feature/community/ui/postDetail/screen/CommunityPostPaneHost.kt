@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
@@ -34,7 +35,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Constraints
@@ -43,6 +50,9 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.graveyard.core.designsystem.component.contentsearch.ContentSearchBar
+import com.graveyard.core.designsystem.component.contentsearch.ContentSearchState
+import com.graveyard.core.designsystem.component.contentsearch.rememberContentSearchTransition
 import com.graveyard.core.designsystem.component.comment.CommentSheetContent
 import com.graveyard.core.model.comment.CommentOrder
 import com.graveyard.feature.community.navigation.CommunityPresentation
@@ -56,6 +66,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
 import yingdilite.feature.community.generated.resources.community_comments_unavailable
+import yingdilite.feature.community.generated.resources.community_search_hint
 
 private const val BODY = 0
 private const val COMMENTS = 1
@@ -87,9 +98,8 @@ internal fun CommunityPostPaneHost(
     onFireClick: (() -> Unit)? = null,
     onHateClick: (() -> Unit)? = null,
     onFavoriteClick: (() -> Unit)? = null,
-    searchActive: Boolean = false,
+    search: ContentSearchState,
     searchEnabled: Boolean = true,
-    onSearch: () -> Unit = {},
     onShare: () -> Unit = {},
     onCopyLink: () -> Unit = {},
     onCloseSearch: () -> Unit = {},
@@ -106,6 +116,22 @@ internal fun CommunityPostPaneHost(
     ) -> Unit,
 ) {
     val wide = presentation.panesSideBySide
+    val searchActive = search.active
+    var inputWidth by remember { mutableIntStateOf(0) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val ime = WindowInsets.ime
+    val imeDensity = LocalDensity.current
+    val searchScroll = remember(search, keyboard, ime, imeDensity) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) {
+                    search.onDrag()
+                    if (ime.getBottom(imeDensity) > 0) keyboard?.hide()
+                }
+                return Offset.Zero
+            }
+        }
+    }
     val menuVisible = commentMenu != null
     val menuOpen by rememberUpdatedState(menuVisible)
     val toolbarEnabled = presentation.interactive && !menuVisible
@@ -115,6 +141,20 @@ internal fun CommunityPostPaneHost(
     val pager = rememberPagerState(initialPage = focus) { 2 }
     var predicting by remember { mutableStateOf(false) }
     var toolsExpanded by remember(postId) { mutableStateOf(false) }
+    val back = rememberNavigationEventState(
+        currentInfo = PostBackInfo, backInfo = listOf(PostBackInfo), forwardInfo = emptyList(),
+    )
+    val backProgress = (back.transitionState as? NavigationEventTransitionState.InProgress)
+        ?.latestEvent?.progress?.coerceIn(0f, 1f)
+    val toolsBackProgress = backProgress.takeIf { toolsExpanded }
+    // 键盘展开时返回只收键盘。手势只预览底栏，提交后才清理正文搜索。
+    val searchBackProgress = backProgress.takeIf {
+        searchActive && !toolsExpanded && toolbarEnabled && ime.getBottom(imeDensity) == 0
+    }
+    val searchTransition = rememberContentSearchTransition(search, searchBackProgress)
+    val searchProgress = searchTransition.progress
+    val showSearch = searchTransition.showSearch
+    val showReading = searchTransition.showReading
     var toolsActionsBounds by remember { mutableStateOf<Rect?>(null) }
     var toolsOpenWebBounds by remember { mutableStateOf<Rect?>(null) }
     val commentsFocus = remember { FocusRequester() }
@@ -125,14 +165,14 @@ internal fun CommunityPostPaneHost(
         BottomAppBarState(-Float.MAX_VALUE, 0f, 0f)
     }
     val toolbarCanFollowScroll by rememberUpdatedState(
-        !wide && toolbarEnabled && !toolsExpanded && !searchActive && !predicting && !pager.isScrollInProgress,
+        !wide && toolbarEnabled && !toolsExpanded && !showSearch && !predicting && !pager.isScrollInProgress,
     )
     val toolbarBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior(
         state = toolbarState,
         canScroll = { toolbarCanFollowScroll },
         snapAnimationSpec = tween(150),
     )
-    val toolbarCollapsedFraction = if (wide || !presentation.interactive) {
+    val toolbarCollapsedFraction = if (wide || showSearch || !presentation.interactive) {
         0f
     } else {
         toolbarState.collapsedFraction.coerceIn(0f, 1f)
@@ -145,8 +185,8 @@ internal fun CommunityPostPaneHost(
         // Record the source once. An inline menu keeps BODY even across a wide layout.
         if (menuVisible && wide) focus = COMMENTS
     }
-    LaunchedEffect(wide, focus) {
-        if (!wide && focus == COMMENTS && searchActive) onCloseSearch()
+    LaunchedEffect(searchActive) {
+        if (searchActive) focus = BODY
     }
     val commentsAtTop by remember(commentsList) {
         derivedStateOf { !commentsList.canScrollBackward }
@@ -165,13 +205,7 @@ internal fun CommunityPostPaneHost(
         }
     }
     val stableSafeDrawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
-    val back = rememberNavigationEventState(
-        currentInfo = PostBackInfo, backInfo = listOf(PostBackInfo), forwardInfo = emptyList(),
-    )
-    // 菜单在单栏和并排布局下都能接管返回，直到手势提交才改变展开状态。
-    val toolsBackProgress = if (toolsExpanded) {
-        (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent?.progress
-    } else null
+    val bottomInsets = if (showSearch) WindowInsets.safeDrawing else stableSafeDrawing
     val toolsTransition = rememberPostToolsTransition(toolsExpanded, toolsBackProgress)
     // 单栏详情就绪后由 Route 启动分页。提前进入评论页或宽屏并排时由 Host 补充触发。
     LaunchedEffect(wide, focus, presentation.interactive, presentation.repliesVisible, commentsAvailable) {
@@ -181,7 +215,7 @@ internal fun CommunityPostPaneHost(
     }
     LaunchedEffect(wide, commentsAvailable) {
         predicting = false
-        if (!commentsAvailable) focus = BODY
+        if (!commentsAvailable || search.active) focus = BODY
         pager.requestScrollToPage(focus)
         if (!commentsAvailable || wide) return@LaunchedEffect
         launch {
@@ -189,7 +223,7 @@ internal fun CommunityPostPaneHost(
         }
         snapshotFlow {
             // 菜单手势不能写入 Pager，也不能将 predicting 留在 true。
-            if (toolsExpanded || menuOpen) null
+            if (toolsExpanded || menuOpen || search.active) null
             else (back.transitionState as? NavigationEventTransitionState.InProgress)?.latestEvent
         }.collect { event ->
             if (event == null) return@collect
@@ -219,6 +253,7 @@ internal fun CommunityPostPaneHost(
         onBackCompleted = {
             when {
                 toolsExpanded -> toolsExpanded = false
+                searchActive && ime.getBottom(imeDensity) > 0 -> keyboard?.hide()
                 searchActive -> onCloseSearch()
                 else -> settle(BODY)
             }
@@ -226,7 +261,9 @@ internal fun CommunityPostPaneHost(
     )
     val detailPage: @Composable () -> Unit = {
         state.SaveableStateProvider(BODY) {
-            body(wide || pager.currentPage == BODY)
+            Box(if (searchActive) Modifier.nestedScroll(searchScroll) else Modifier) {
+                body(wide || pager.currentPage == BODY)
+            }
         }
     }
     val commentsPage: @Composable () -> Unit = {
@@ -245,7 +282,7 @@ internal fun CommunityPostPaneHost(
     }
     Box(Modifier.fillMaxSize().clipToBounds()) {
         val panesModifier = Modifier.fillMaxSize()
-            .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom))
+            .windowInsetsPadding(bottomInsets.only(WindowInsetsSides.Bottom))
         if (!wide) {
             HorizontalPager(
                 state = pager,
@@ -285,24 +322,50 @@ internal fun CommunityPostPaneHost(
                 }
             }
         }
-        Box(
-            modifier = Modifier.align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(BottomAppBarDefaults.containerColor)
-                .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                .clipToBounds(),
-        ) {
-            CommunityPostBottomBar(
-                likeNum = likeNum,
-                liked = liked,
-                hated = hated,
+        val barInsets = bottomInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+        if (showReading) {
+            Box(
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = if (wide) 1f - searchProgress else 1f }
+                    .background(BottomAppBarDefaults.containerColor)
+                    .windowInsetsPadding(barInsets)
+                    .clipToBounds()
+                    .then(if (searchActive) Modifier.clearAndSetSemantics {} else Modifier),
+            ) {
+                CommunityPostBottomBar(
+                    likeNum = likeNum,
+                    liked = liked,
+                    hated = hated,
+                    enabled = toolbarEnabled,
+                    isVoteCoolingDown = isVoteCoolingDown,
+                    voteCooldownProgress = voteCooldownProgress,
+                    onWriteCommentClick = onWriteCommentClick,
+                    onFireClick = onFireClick,
+                    onHateClick = onHateClick,
+                    scrollBehavior = toolbarBehavior.takeIf { !wide && presentation.interactive && !showSearch },
+                    searchProgress = searchProgress,
+                    morphInput = !wide && showSearch,
+                    searchWidth = inputWidth,
+                )
+            }
+        }
+        if (showSearch) {
+            val width = if (wide) Modifier.width(presentation.detailWidth.dp) else Modifier.fillMaxWidth()
+            val background = BottomAppBarDefaults.containerColor
+            ContentSearchBar(
+                search = search,
                 enabled = toolbarEnabled,
-                isVoteCoolingDown = isVoteCoolingDown,
-                voteCooldownProgress = voteCooldownProgress,
-                onWriteCommentClick = onWriteCommentClick,
-                onFireClick = onFireClick,
-                onHateClick = onHateClick,
-                scrollBehavior = toolbarBehavior.takeIf { !wide && presentation.interactive },
+                hint = stringResource(Res.string.community_search_hint),
+                focusReady = !toolsTransition.currentState && !toolsTransition.targetState,
+                progress = searchProgress,
+                morphInput = !wide,
+                onInputWidth = { inputWidth = it },
+                onClose = if (wide) onCloseSearch else null,
+                modifier = Modifier.align(Alignment.BottomStart).then(width)
+                    .background(background.copy(alpha = if (wide) searchProgress else if (showReading) 0f else 1f))
+                    .windowInsetsPadding(barInsets)
+                    .then(if (searchActive) Modifier else Modifier.clearAndSetSemantics {}),
             )
         }
         val commentsActionIsInline = !wide && pager.settledPage != COMMENTS
@@ -328,7 +391,7 @@ internal fun CommunityPostPaneHost(
                     scope.launch { commentsList.animateScrollToItem(0) }
                 }
             },
-            onSearch = onSearch,
+            onSearch = search::open,
             showSearch = wide || commentsActionIsInline,
             searchEnabled = searchEnabled && showBodyPositionActions,
             onShare = onShare,
@@ -339,42 +402,49 @@ internal fun CommunityPostPaneHost(
             },
             openWebBoundsInWindow = { toolsOpenWebBounds },
         )
-        Box(
-            modifier = Modifier.align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
-        ) {
-            CommunityPostBottomBarActions(
-                collected = collected,
-                enabled = toolbarEnabled,
-                visible = toolbarVisible,
-                collapsedFraction = toolbarCollapsedFraction,
-                menuExpanded = toolsExpanded,
-                menuTransition = toolsTransition,
-                onFavoriteClick = onFavoriteClick,
-                onToolsClick = {
-                    if (toolbarEnabled && !searchActive && !predicting && toolsBackProgress == null && !pager.isScrollInProgress) {
-                        toolsExpanded = !toolsExpanded
-                    }
-                },
-                onOpenWebBounds = { bounds ->
-                    toolsOpenWebBounds = bounds
-                },
-                actionsModifier = Modifier.onGloballyPositioned { coordinates ->
-                    val topLeft = coordinates.localToWindow(Offset.Zero)
-                    val bottomRight = coordinates.localToWindow(
-                        Offset(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()),
-                    )
-                    toolsActionsBounds = if (topLeft.isSpecified && bottomRight.isSpecified) {
-                        Rect(topLeft, bottomRight)
-                    } else null
-                },
-            )
+        if (!wide || showReading) {
+            Box(
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(barInsets),
+            ) {
+                CommunityPostBottomBarActions(
+                    collected = collected,
+                    enabled = toolbarEnabled,
+                    visible = toolbarVisible,
+                    collapsedFraction = toolbarCollapsedFraction,
+                    menuExpanded = toolsExpanded,
+                    menuTransition = toolsTransition,
+                    searchProgress = searchProgress,
+                    searchActive = searchActive,
+                    wide = wide,
+                    onFavoriteClick = onFavoriteClick,
+                    onToolsClick = {
+                        if (searchActive && !wide) {
+                            onCloseSearch()
+                        } else if (toolbarEnabled && !predicting && toolsBackProgress == null && !pager.isScrollInProgress) {
+                            toolsExpanded = !toolsExpanded
+                        }
+                    },
+                    onOpenWebBounds = { bounds ->
+                        toolsOpenWebBounds = bounds
+                    },
+                    actionsModifier = Modifier.onGloballyPositioned { coordinates ->
+                        val topLeft = coordinates.localToWindow(Offset.Zero)
+                        val bottomRight = coordinates.localToWindow(
+                            Offset(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()),
+                        )
+                        toolsActionsBounds = if (topLeft.isSpecified && bottomRight.isSpecified) {
+                            Rect(topLeft, bottomRight)
+                        } else null
+                    },
+                )
+            }
         }
         Box(
             modifier = Modifier.align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .windowInsetsPadding(stableSafeDrawing.only(WindowInsetsSides.Bottom))
+                .windowInsetsPadding(bottomInsets.only(WindowInsetsSides.Bottom))
                 .padding(bottom = CommunityPostBottomBarHeight * (1f - toolbarCollapsedFraction) + 16.dp),
             contentAlignment = Alignment.Center,
         ) {

@@ -112,4 +112,11 @@
     <string name="replies_order_switch">Switch to %1$s</string>
     <string name="replies_loading">Loading replies</string>
     <string name="replies_empty">No replies to display</string>
+
+    <string name="content_search_hint">Find in page</string>
+    <string name="content_search_previous">Previous match</string>
+    <string name="content_search_next">Next match</string>
+    <string name="content_search_empty">No match</string>
+    <string name="content_search_position">Match %1$d of %2$d</string>
+    <string name="content_search_close">Close search</string>
 </resources>

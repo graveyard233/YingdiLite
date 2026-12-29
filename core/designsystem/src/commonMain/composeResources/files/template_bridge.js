@@ -50,6 +50,16 @@
                 key => message[key] === bound.identity[key]
               )) await renderer.scrollToBottom?.();
               break;
+            case 'findInPage':
+            case 'revealFindMatch':
+            case 'clearFindInPage':
+              if (!bound?.isCurrent() || !['lease', 'version', 'contentKey'].every(
+                key => message[key] === bound.identity[key]
+              )) break;
+              if (message.command === 'findInPage') send(message, 'matches', renderer.findInPage(message.payload));
+              else if (message.command === 'revealFindMatch') renderer.revealFindMatch();
+              else renderer.clearFindInPage();
+              break;
             case 'captureState':
               send(message, 'state', await renderer.captureState());
               break;

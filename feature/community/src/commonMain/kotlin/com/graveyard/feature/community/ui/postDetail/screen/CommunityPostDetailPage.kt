@@ -4,24 +4,18 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextField
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -39,13 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.graveyard.core.data.repository.CommunityPostResult
-import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.designsystem.webview.RichContentController
 import com.graveyard.core.designsystem.webview.RichContentReadingState
 import com.graveyard.core.designsystem.webview.article.ArticleRichContent
@@ -62,6 +54,7 @@ import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentS
 import com.graveyard.feature.community.ui.postDetail.component.CommunityCommentActionsBinding
 import com.graveyard.feature.community.ui.postDetail.component.CommunityPostBottomBarHeight
 import com.graveyard.feature.community.ui.postDetail.component.NativePostSection
+import com.graveyard.feature.community.ui.postDetail.component.PostBodySearch
 import com.graveyard.feature.community.ui.postDetail.component.PostBackButton
 import com.graveyard.feature.community.ui.postDetail.component.communityPostInlineCommentItems
 import com.graveyard.feature.community.ui.postDetail.component.communityPostNativeItems
@@ -71,10 +64,6 @@ import kotlin.time.Clock
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.*
-import yingdilite.feature.community.generated.resources.community_search_close
-import yingdilite.feature.community.generated.resources.community_search_hint
-import yingdilite.feature.community.generated.resources.community_search_next
-import yingdilite.feature.community.generated.resources.community_search_previous
 
 private const val PostDetailTypeQa = 16
 
@@ -114,14 +103,10 @@ internal fun CommunityPostDetailPage(
     onContentRendered: () -> Unit,
     onWebScrollPositionChanged: (Double) -> Unit,
     onCommentOrder: (CommentOrder) -> Unit,
-    searchActive: Boolean = false,
-    searchQuery: String = "",
-    searchMatchCount: Int = 0,
-    searchMatchIndex: Int = 0,
-    onSearchQueryChange: (String) -> Unit = {},
-    onSearchPrevious: () -> Unit = {},
-    onSearchNext: () -> Unit = {},
-    onCloseSearch: () -> Unit = {},
+    search: PostBodySearch,
+    nativeText: String,
+    exportExpanded: Boolean,
+    onToggleExport: (() -> Unit)?,
     webContentHost: @Composable (@Composable () -> Unit) -> Unit,
 ) {
     val post = (result as? CommunityPostResult.Content)?.post
@@ -185,53 +170,15 @@ internal fun CommunityPostDetailPage(
                 scrollBehavior = topBarScrollBehavior,
                 navigationIcon = { PostBackButton(onBack) },
                 title = {
-                    if (searchActive) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextField(
-                                value = searchQuery,
-                                onValueChange = onSearchQueryChange,
-                                modifier = Modifier.widthIn(min = 120.dp, max = 260.dp),
-                                singleLine = true,
-                                placeholder = { Text(stringResource(Res.string.community_search_hint)) },
-                            )
-                            Text(
-                                text = if (searchMatchCount == 0) "0" else "${searchMatchIndex + 1}/$searchMatchCount",
-                                modifier = Modifier.padding(start = 8.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                    } else if ((post?.rawType ?: rawType) == PostDetailTypeQa) {
+                    if ((post?.rawType ?: rawType) == PostDetailTypeQa) {
                         CommunityQaTopBarTitle(postTitle, maxLines = 2)
                     } else {
                         Text(postTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 actions = {
-                    if (searchActive) {
-                        val hasMatches = searchMatchCount > 0
-                        IconButton(onClick = onSearchPrevious, enabled = hasMatches) {
-                            Icon(
-                                AppIcon.ExpandMore.imageVector,
-                                contentDescription = stringResource(Res.string.community_search_previous),
-                                modifier = Modifier.rotate(180f),
-                            )
-                        }
-                        IconButton(onClick = onSearchNext, enabled = hasMatches) {
-                            Icon(
-                                AppIcon.ExpandMore.imageVector,
-                                contentDescription = stringResource(Res.string.community_search_next),
-                            )
-                        }
-                        IconButton(onClick = onCloseSearch) {
-                            Icon(
-                                AppIcon.Close.imageVector,
-                                contentDescription = stringResource(Res.string.community_search_close),
-                            )
-                        }
-                    } else {
-                        TextButton(onClick = onOpenOriginal) {
-                            Text(stringResource(Res.string.community_original))
-                        }
+                    TextButton(onClick = onOpenOriginal) {
+                        Text(stringResource(Res.string.community_original))
                     }
                 },
             )
@@ -274,8 +221,8 @@ internal fun CommunityPostDetailPage(
                         // The title is shown in the collapsing app bar. Keep metadata in the document.
                         remember(detail, meta, tags) {
                             buildString {
-                                append("<p>").append(meta.escaped()).append("</p>")
-                                if (tags.isNotEmpty()) append("<p>").append(tags.escaped()).append("</p>")
+                                append("<p data-search-exclude>").append(meta.escaped()).append("</p>")
+                                if (tags.isNotEmpty()) append("<p data-search-exclude>").append(tags.escaped()).append("</p>")
                                 append(detail.html)
                             }
                         }
@@ -330,6 +277,10 @@ internal fun CommunityPostDetailPage(
                         } else {
                             communityPostNativeItems(
                                 sections = nativeSections,
+                                search = search,
+                                text = nativeText,
+                                exportExpanded = exportExpanded,
+                                onToggleExport = onToggleExport,
                                 post = detail,
                                 meta = meta,
                                 tags = tags,

@@ -213,6 +213,16 @@
       color: var(--link);
     }
 
+    #content mark.app-match {
+      color: inherit;
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+    }
+
+    #content mark.app-match.current {
+      background: color-mix(in srgb, var(--primary) 32%, transparent);
+      outline: 1px solid var(--primary);
+    }
+
     #content img {
       max-width: 100% !important;
       height: auto !important;
@@ -1970,7 +1980,107 @@
 
       const observer = new ResizeObserver(restore);
 
+      let searchQuery = '';
+      let matches = [];
+      let selectedMatch = -1;
+
+      function clearFindInPage() {
+        const parents = new Set();
+        for (const parts of matches) {
+          for (const mark of parts) {
+            if (mark.parentNode) parents.add(mark.parentNode);
+            mark.replaceWith(...mark.childNodes);
+          }
+        }
+        parents.forEach(parent => parent.normalize());
+        matches = [];
+        selectedMatch = -1;
+        searchQuery = '';
+      }
+
+      // Keep inline formatting and links intact. One match can span several text nodes,
+      // but never crosses a block boundary or includes the post header.
+      function markMatches(query) {
+        const pattern = new RegExp(query.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'), 'gi');
+        let text = '';
+        let nodes = [];
+        const fragments = [];
+        function flush() {
+          let first = 0;
+          for (const hit of text.matchAll(pattern)) {
+            const end = hit.index + hit[0].length;
+            const parts = [];
+            matches.push(parts);
+            while (nodes[first].end <= hit.index) first++;
+            for (let i = first; i < nodes.length && nodes[i].start < end; i++) {
+              const part = nodes[i];
+              const mark = document.createElement('mark');
+              mark.className = 'app-match';
+              parts.push(mark);
+              fragments.push({ node: part.node, mark, start: Math.max(0, hit.index - part.start),
+                end: Math.min(end, part.end) - part.start });
+            }
+          }
+          nodes = [];
+          text = '';
+        }
+        function visit(element) {
+          for (const node of element.childNodes) {
+            if (node.nodeType === Node.TEXT_NODE && node.length) {
+              const start = text.length;
+              text += node.data;
+              nodes.push({ node, start, end: text.length });
+            } else if (node.nodeType === Node.ELEMENT_NODE) {
+              if (node.matches('[data-search-exclude],script,style,button,svg,video,iframe,[hidden]')) continue;
+              const style = getComputedStyle(node);
+              if (style.display === 'none' || style.visibility === 'hidden') continue;
+              const boundary = node.tagName === 'BR' || style.display !== 'inline';
+              if (boundary) flush();
+              visit(node);
+              if (boundary) flush();
+            }
+          }
+        }
+        visit(content);
+        flush();
+        // Split from the end so the offsets for earlier matches remain valid.
+        for (const { node, mark, start, end } of fragments.reverse()) {
+          if (end < node.length) node.splitText(end);
+          const piece = start ? node.splitText(start) : node;
+          piece.replaceWith(mark);
+          mark.append(piece);
+        }
+      }
+
+      function findInPage({ query, anchor, index }) {
+        if (!query) return { count: 0, index: 0 };
+        if (query !== searchQuery) {
+          clearFindInPage();
+          markMatches(query);
+          searchQuery = query;
+        }
+        if (!matches.length) return { count: 0, index: 0 };
+        matches[selectedMatch]?.forEach(mark => mark.classList.remove('current'));
+        selectedMatch = Number.isInteger(index) && index >= 0 && index < matches.length ? index :
+          Math.max(0, matches.findIndex(parts => parts[0].getBoundingClientRect().bottom + window.scrollY > anchor));
+        matches[selectedMatch].forEach(mark => mark.classList.add('current'));
+        return { count: matches.length, index: selectedMatch };
+      }
+
+      function revealFindMatch() {
+        const parts = matches[selectedMatch];
+        if (!parts) return;
+        stopRestore();
+        const top = parts[0].getBoundingClientRect().top;
+        const bottom = parts[parts.length - 1].getBoundingClientRect().bottom;
+        const inset = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--content-bottom-inset')) || 0;
+        const height = window.innerHeight - inset;
+        if (top < 0 || bottom > height) window.scrollBy(0, top - height * .35);
+        reportPosition();
+      }
+
       const reset = () => {
+        clearFindInPage();
         current = null;
         restoreTarget = null;
         document.documentElement.style.removeProperty('overflow-anchor');
@@ -2065,6 +2175,9 @@
       window.AppContentTemplate = {
         updateTheme,
         captureState: readPosition,
+        findInPage,
+        revealFindMatch,
+        clearFindInPage,
         reset,
 
         scrollToTop() {
