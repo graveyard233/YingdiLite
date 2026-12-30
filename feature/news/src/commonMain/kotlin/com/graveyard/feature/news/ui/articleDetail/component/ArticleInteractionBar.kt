@@ -36,6 +36,7 @@ import com.graveyard.core.model.post.PostVote
 import com.graveyard.core.designsystem.component.CountActionContent
 import com.graveyard.core.designsystem.component.VoteCooldownIcon
 import com.graveyard.core.designsystem.icons.AppIcon
+import com.graveyard.core.designsystem.icons.animated.AnimatedFavoriteStarButton
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.news.generated.resources.Res
 import yingdilite.feature.news.generated.resources.article_favorite
@@ -53,7 +54,7 @@ internal fun ArticleInteractionBar(
     vote: PostVote,
     collected: Boolean,
     enabled: Boolean,
-    interactionEnabled: Boolean,
+    collectEnabled: Boolean,
     voteEnabled: Boolean,
     writeEnabled: Boolean,
     isVoteCoolingDown: Boolean,
@@ -124,7 +125,7 @@ internal fun ArticleInteractionBar(
                         count = likes,
                         label = stringResource(Res.string.article_fire_count, likes),
                         maxWidth = actionWidth,
-                        enabled = enabled && interactionEnabled && voteEnabled,
+                        enabled = enabled && voteEnabled,
                         onClick = onFireClick,
                         tint = if (liked) colors.error else LocalContentColor.current,
                         selected = liked,
@@ -133,7 +134,7 @@ internal fun ArticleInteractionBar(
                     )
                     IconButton(
                         onClick = onHateClick,
-                        enabled = enabled && interactionEnabled && voteEnabled,
+                        enabled = enabled && voteEnabled,
                         modifier = Modifier.size(48.dp).semantics { selected = hated },
                     ) {
                         VoteCooldownIcon(
@@ -145,19 +146,12 @@ internal fun ArticleInteractionBar(
                             contentDescription = stringResource(Res.string.article_hate),
                         )
                     }
-                    IconButton(
+                    AnimatedFavoriteStarButton(
+                        collected = collected,
+                        contentDescription = stringResource(Res.string.article_favorite),
                         onClick = onFavoriteClick,
-                        enabled = enabled && interactionEnabled,
-                        modifier = Modifier.size(48.dp).semantics { selected = collected },
-                        colors = IconButtonDefaults.iconButtonColors(
-                            contentColor = if (collected) colors.primary else LocalContentColor.current,
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = (if (collected) AppIcon.FavoriteFill else AppIcon.Favorite).imageVector,
-                            contentDescription = stringResource(Res.string.article_favorite),
-                        )
-                    }
+                        enabled = enabled && collectEnabled,
+                    )
                 }
             }
         }

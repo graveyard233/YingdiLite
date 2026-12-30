@@ -122,10 +122,11 @@ fun ArticleRouteScreen(
     val resolvedLikeNum = interaction.likeNum?.takeIf { viewer != null }?.toString()
         ?: parsedContent?.likeNum.orEmpty().ifEmpty { likeNum }
     val actionsEnabled = presentation.interactive && authState != AuthState.Restoring &&
-        !uiState.isLoading && parsedContent != null && !interaction.isBusy && authResult == null
+        !uiState.isLoading && parsedContent != null && authResult == null
     val writeEnabled = presentation.interactive && !presentation.repliesVisible && authState != AuthState.Restoring &&
         !uiState.isLoading && parsedContent != null && authResult == null
-    val voteEnabled = actionsEnabled && !interaction.isVoteCoolingDown
+    val voteEnabled = actionsEnabled && interaction.canVote
+    val collectEnabled = actionsEnabled && interaction.canCollect
     val likeMessage = stringResource(Res.string.article_auth_like)
     val hateMessage = stringResource(Res.string.article_auth_hate)
     val collectMessage = stringResource(Res.string.article_auth_collect)
@@ -187,11 +188,14 @@ fun ArticleRouteScreen(
             viewModel.syncInteraction(userId)
         }
     }
-    LaunchedEffect(authResult?.request?.requestId, userId, presentation.interactive, uiState.isLoading, interaction.isBusy) {
+    LaunchedEffect(
+        authResult?.request?.requestId, userId, presentation.interactive, uiState.isLoading,
+        interaction.canVote, interaction.canCollect,
+    ) {
         val result = authResult ?: return@LaunchedEffect
         val action = result.request.continuation as? ArticleAuthAction ?: return@LaunchedEffect
         if (action !is ArticleAuthAction.SetVote && action !is ArticleAuthAction.SetCollected) return@LaunchedEffect
-        if (presentation.interactive && userId == result.userId && viewModel.canAcceptInteraction(result.userId)) {
+        if (presentation.interactive && userId == result.userId && viewModel.canAcceptInteraction(result.userId, action)) {
             if (!currentCanInteract()) return@LaunchedEffect
             val claimed = onTakeAuthResult(result) ?: return@LaunchedEffect
             viewModel.performInteraction(action, claimed.userId, resumedAfterLogin = true) { currentCanInteract() }
@@ -242,7 +246,7 @@ fun ArticleRouteScreen(
         likeNum = resolvedLikeNum,
         vote = viewer?.vote ?: PostVote.None,
         collected = viewer?.collected == true,
-        interactionEnabled = actionsEnabled,
+        collectEnabled = collectEnabled,
         voteEnabled = voteEnabled,
         writeEnabled = writeEnabled,
         isVoteCoolingDown = interaction.isVoteCoolingDown,

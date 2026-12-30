@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -58,7 +59,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.news.TagInfo
 import com.graveyard.feature.news.viewmodel.NewsTagEditorState
@@ -583,15 +584,25 @@ private fun TagEditorImage(tag: TagInfo) {
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        Text(tag.title.take(1), style = MaterialTheme.typography.labelMedium)
-        if (tag.iconUrl.isNotBlank()) {
-            AsyncImage(
+        if (tag.iconUrl.isBlank()) {
+            TagInitial(tag)
+        } else {
+            SubcomposeAsyncImage(
                 model = tag.iconUrl,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
+                loading = { TagInitial(tag) },
+                error = { TagInitial(tag) },
             )
         }
+    }
+}
+
+@Composable
+private fun TagInitial(tag: TagInfo) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(tag.title.take(1), style = MaterialTheme.typography.labelMedium)
     }
 }
 

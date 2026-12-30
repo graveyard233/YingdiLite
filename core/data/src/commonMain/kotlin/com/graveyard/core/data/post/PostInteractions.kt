@@ -42,15 +42,34 @@ enum class PostKind {
 
 data class PostInteractionState(
     val viewer: PostViewer? = null,
-    /** 失败后保留上次确认的显示，但下一次写入前必须先回查。 */
-    val isSynchronized: Boolean = false,
+    /** 超时后保留上次确认的显示，只有对应操作需要在下次写入前回查。 */
+    val isVoteSynchronized: Boolean = false,
+    val isCollectSynchronized: Boolean = false,
     val likeNum: Int? = null,
     val hateNum: Int? = null,
-    val isBusy: Boolean = false,
+    val isVoteBusy: Boolean = false,
+    val isCollectBusy: Boolean = false,
     val isVoteCoolingDown: Boolean = false,
     /** 本地写入过点火数，列表在下一次分页刷新前用 [likeNum] 覆盖摘要里的旧值。 */
     val updateListLikeCount: Boolean = false,
-)
+) {
+    val canVote: Boolean get() = !isVoteBusy && !isVoteCoolingDown
+    val canCollect: Boolean get() = !isCollectBusy
+    internal val hasPendingInteraction: Boolean get() = isVoteBusy || isCollectBusy
+
+    internal fun canStart(intent: PostInteractionIntent?): Boolean = when (intent) {
+        is PostInteractionIntent.SetVote -> canVote
+        is PostInteractionIntent.SetCollected -> canCollect
+        null -> !hasPendingInteraction && (!isVoteSynchronized || !isCollectSynchronized)
+    }
+
+    // 仅全量同步同时占用两个操作。单项请求结束时保留另一项的进行中状态。
+    internal fun withBusy(intent: PostInteractionIntent?, busy: Boolean): PostInteractionState = when (intent) {
+        is PostInteractionIntent.SetVote -> copy(isVoteBusy = busy)
+        is PostInteractionIntent.SetCollected -> copy(isCollectBusy = busy)
+        null -> copy(isVoteBusy = busy, isCollectBusy = busy)
+    }
+}
 
 /** 目标状态，而不是一次点击：登录续接后按新账号的真实状态比较。 */
 sealed interface PostInteractionIntent {
@@ -152,10 +171,12 @@ class PostInteractions internal constructor(
 
     fun isCurrentUser(userId: Long): Boolean = (auth.state.value as? AuthState.Authenticated)?.userId == userId
 
-    fun canSubmit(postId: Long, userId: Long): Boolean {
-        val current = updateAccount()
-        return current.userId == userId && current.posts[postId]?.isBusy != true
-    }
+    fun canSubmit(postId: Long, userId: Long, intent: PostInteractionIntent? = null): Boolean =
+        updateAccount().canSubmit(postId, userId, intent)
+
+    private fun Account.canSubmit(postId: Long, userId: Long, intent: PostInteractionIntent?): Boolean =
+        this.userId == userId && (intent == null || intent.postId == postId) &&
+            (posts[postId] ?: PostInteractionState()).canStart(intent)
 
     /** 列表分页重新从服务端取到该帖子后，返回的计数比本地覆盖更新。 */
     fun discardListLikeCount(postId: Long) {
@@ -174,7 +195,7 @@ class PostInteractions internal constructor(
         val snapshot = snapshotOf(result)
         val now = updateAccount()
         if (snapshot?.viewer != null && snapshot.viewer.userId == start.userId && isCurrent(start) &&
-            before === now.posts[postId] && before?.isBusy != true) {
+            before === now.posts[postId] && before?.hasPendingInteraction != true) {
             applyRead(snapshot, postId)
         }
         return result
@@ -188,31 +209,31 @@ class PostInteractions internal constructor(
         canWrite: () -> Boolean = { true },
     ): PostInteractionFeedback? {
         val start = updateAccount()
+        if (!start.canSubmit(postId, userId, intent)) return null
         val initial = stateFor(postId)
-        if (start.userId != userId || initial.isBusy) return null
-        if (intent is PostInteractionIntent.SetVote && initial.isVoteCoolingDown) return null
-        if (intent == null && initial.isSynchronized) return null
-        // 显示的表态可能已在别处改过。同向点击先静默回查，回查后仍同向才提示。
-        val sameVote = intent is PostInteractionIntent.SetVote &&
-            initial.viewer?.interaction?.vote == intent.vote
+        val needsRead = when (intent) {
+            // 同向点击先静默回查，回查后仍同向才提示。
+            is PostInteractionIntent.SetVote ->
+                !initial.isVoteSynchronized || initial.viewer?.interaction?.vote == intent.vote
+            is PostInteractionIntent.SetCollected -> !initial.isCollectSynchronized
+            null -> true
+        }
 
-        updatePost(postId) { it.copy(isBusy = true) }
+        updatePost(postId) { it.withBusy(intent, true) }
         var writeUnconfirmed = false
         try {
-            if (!initial.isSynchronized || sameVote) {
+            if (needsRead) {
                 when (val synced = readInteraction(postId, start)) {
                     is DataResult.Failure -> return loginFeedback(synced.error, intent, start)
                         ?: PostInteractionFeedback.SyncFailed.takeIf { isCurrent(start) }
                     is DataResult.Success -> {
                         if (!isCurrent(start)) return null
-                        applyRead(synced.data, postId)
+                        applyRead(synced.data, postId, intent)
                     }
                 }
             }
             if (intent == null || !isCurrent(start) || !canWrite()) return null
-            val before = stateFor(postId)
-            val viewer = before.viewer ?: return PostInteractionFeedback.SyncFailed
-            val current = viewer.interaction
+            val current = stateFor(postId).viewer?.interaction ?: return PostInteractionFeedback.SyncFailed
 
             when (intent) {
                 is PostInteractionIntent.SetVote -> if (current.vote == intent.vote) {
@@ -234,39 +255,55 @@ class PostInteractions internal constructor(
             if (!isCurrent(start)) return null
 
             updatePost(postId) { latest ->
+                // 网络请求期间另一项可能已提交，始终在最新的本人状态上合并。
+                val viewer = checkNotNull(latest.viewer)
                 when (intent) {
                     is PostInteractionIntent.SetVote -> latest.copy(
-                        viewer = viewer.copy(interaction = current.copy(vote = intent.vote)),
-                        likeNum = before.likeNum?.plusCount(intent.vote.likeDelta(current.vote)),
-                        hateNum = before.hateNum?.plusCount(intent.vote.hateDelta(current.vote)),
+                        viewer = viewer.copy(interaction = viewer.interaction.copy(vote = intent.vote)),
+                        likeNum = latest.likeNum?.plusCount(intent.vote.likeDelta(current.vote)),
+                        hateNum = latest.hateNum?.plusCount(intent.vote.hateDelta(current.vote)),
                         updateListLikeCount = true,
                     )
                     is PostInteractionIntent.SetCollected -> latest.copy(
-                        viewer = viewer.copy(interaction = current.copy(collected = intent.collected)),
+                        viewer = viewer.copy(interaction = viewer.interaction.copy(collected = intent.collected)),
                     )
                 }
             }
             writeUnconfirmed = false
             return null
         } finally {
-            if (isCurrent(start)) updatePost(postId) {
+            if (isCurrent(start)) updatePost(postId) { latest ->
                 // 超时或取消前服务端可能已经写入。
-                it.copy(isBusy = false, isSynchronized = it.isSynchronized && !writeUnconfirmed)
+                val released = latest.withBusy(intent, false)
+                when {
+                    !writeUnconfirmed -> released
+                    intent is PostInteractionIntent.SetVote -> released.copy(isVoteSynchronized = false)
+                    else -> released.copy(isCollectSynchronized = false)
+                }
             }
         }
     }
 
-    private fun applyRead(snapshot: PostInteractionSnapshot, postId: Long) {
+    private fun applyRead(snapshot: PostInteractionSnapshot, postId: Long, intent: PostInteractionIntent? = null) {
+        val viewer = snapshot.viewer ?: return
         updatePost(postId) { current ->
-            val previousVote = current.viewer?.interaction?.vote
-            val syncedVote = snapshot.viewer?.interaction?.vote
+            // 首次读取和全量同步可接收两项。单项回查须保留另一项的并发写入及同步状态。
+            val previous = current.viewer?.interaction
+            val readVote = previous == null || intent !is PostInteractionIntent.SetCollected
+            val readCollect = previous == null || intent !is PostInteractionIntent.SetVote
+            val merged = when {
+                previous == null || intent == null -> viewer.interaction
+                intent is PostInteractionIntent.SetVote -> previous.copy(vote = viewer.interaction.vote)
+                else -> previous.copy(collected = viewer.interaction.collected)
+            }
             current.copy(
-                viewer = snapshot.viewer,
-                likeNum = snapshot.likeNum,
-                hateNum = snapshot.hateNum,
-                isSynchronized = snapshot.viewer != null,
+                viewer = viewer.copy(interaction = merged),
+                likeNum = if (readVote) snapshot.likeNum else current.likeNum,
+                hateNum = if (readVote) snapshot.hateNum else current.hateNum,
+                isVoteSynchronized = readVote || current.isVoteSynchronized,
+                isCollectSynchronized = readCollect || current.isCollectSynchronized,
                 updateListLikeCount = current.updateListLikeCount ||
-                    (previousVote != null && syncedVote != null && previousVote != syncedVote),
+                    (previous != null && previous.vote != merged.vote),
             )
         }
     }

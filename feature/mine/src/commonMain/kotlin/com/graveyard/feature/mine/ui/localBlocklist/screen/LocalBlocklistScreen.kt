@@ -46,7 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
 import com.graveyard.core.designsystem.icons.AppIcon
 import com.graveyard.core.model.user.LocalBlockedUser
 import com.graveyard.feature.mine.ui.localBlocklist.format.formatBlockedDate
@@ -277,13 +277,29 @@ private fun BlockedUserAvatar(avatarUrl: String) {
         Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
-        // The fallback remains visible while loading, or if the stored URL no longer works.
-        Icon(AppIcon.AccountCircle.imageVector, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        AsyncImage(
-            model = avatarUrl.takeIf(String::isNotBlank),
+        if (avatarUrl.isBlank()) {
+            BlockedUserAvatarPlaceholder()
+        } else {
+            SubcomposeAsyncImage(
+                model = avatarUrl,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                loading = { BlockedUserAvatarPlaceholder() },
+                error = { BlockedUserAvatarPlaceholder() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BlockedUserAvatarPlaceholder() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Icon(
+            AppIcon.AccountCircle.imageVector,
             contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

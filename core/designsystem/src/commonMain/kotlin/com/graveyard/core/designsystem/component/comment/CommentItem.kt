@@ -71,6 +71,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
 import com.graveyard.core.designsystem.component.AuthorLevelBadge
 import com.graveyard.core.designsystem.component.AuthorNameLine
 import com.graveyard.core.designsystem.icons.AppIcon
@@ -527,24 +528,56 @@ fun CommentItemImages(
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
             imageUrls.forEachIndexed { index, url ->
-                val imageDescription = stringResource(Res.string.comment_view_image, index + 1)
-                Box(
-                    modifier = Modifier.size(imageWidth, imageHeight).clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .semantics(mergeDescendants = true) { contentDescription = imageDescription }
-                        .clickable { onImageClick(imageUrls, index) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(AppIcon.Image.imageVector, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
-                    AsyncImage(
-                        model = url,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                CommentItemImage(
+                    url = url,
+                    imageDescription = stringResource(Res.string.comment_view_image, index + 1),
+                    onClick = { onImageClick(imageUrls, index) },
+                    modifier = Modifier.size(imageWidth, imageHeight),
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun CommentItemImage(
+    url: String,
+    imageDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .semantics(mergeDescendants = true) { contentDescription = imageDescription }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (url.isBlank()) {
+            ImagePlaceholder()
+        } else {
+            SubcomposeAsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                loading = { ImagePlaceholder() },
+                error = { ImagePlaceholder() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ImagePlaceholder() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Icon(
+            AppIcon.Image.imageVector,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+        )
     }
 }
 

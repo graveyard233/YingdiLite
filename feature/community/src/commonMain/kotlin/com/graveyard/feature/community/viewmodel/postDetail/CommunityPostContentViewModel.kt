@@ -67,7 +67,8 @@ internal class CommunityPostContentViewModel(
         if (content.value.result != null) load()
     }
 
-    fun canSubmit(userId: Long) = state.value.post != null && interactions.canSubmit(postId, userId)
+    fun canSubmit(userId: Long, action: CommunityPostAuthAction? = null) =
+        state.value.post != null && interactions.canSubmit(postId, userId, action?.toIntent())
 
     fun isGuest() = interactions.isGuest()
 
@@ -84,7 +85,7 @@ internal class CommunityPostContentViewModel(
         resumedAfterLogin: Boolean = false,
         canWrite: () -> Boolean,
     ) {
-        if (action.postId != postId || !canSubmit(userId)) return
+        if (!canSubmit(userId, action)) return
         viewModelScope.launch {
             interactions.interact(postId, userId, action.toIntent()) {
                 state.value.post != null && canWrite()

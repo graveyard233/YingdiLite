@@ -59,6 +59,7 @@ enum class AppIcon(val imageVector: ImageVector) {
     PersonAdd(personAdd),
     PersonRemove(personRemove),
     Block(block),
+    Visibility(visibility),
     VisibilityOff(visibilityOff),
     Delete(deleteIcon),
     PlayArrow(playArrowIcon),

@@ -70,6 +70,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
@@ -97,6 +98,8 @@ import yingdilite.feature.mine.generated.resources.mine_login_description
 import yingdilite.feature.mine.generated.resources.mine_login_help
 import yingdilite.feature.mine.generated.resources.mine_login_password
 import yingdilite.feature.mine.generated.resources.mine_login_password_placeholder
+import yingdilite.feature.mine.generated.resources.mine_login_show_password
+import yingdilite.feature.mine.generated.resources.mine_login_hide_password
 import yingdilite.feature.mine.generated.resources.mine_login_phone
 import yingdilite.feature.mine.generated.resources.mine_login_phone_method
 import yingdilite.feature.mine.generated.resources.mine_login_phone_placeholder
@@ -155,6 +158,7 @@ internal fun MineLoginScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val identityFocusRequester = remember { FocusRequester() }
     val passwordFocusRequester = remember { FocusRequester() }
+    var passwordVisible by remember { mutableStateOf(false) }
     val identityErrorMessage = uiState.identityError?.let { loginFieldMessage(it, region) }
     val passwordErrorMessage = uiState.passwordError?.let { loginFieldMessage(it, region) }
 
@@ -294,11 +298,27 @@ internal fun MineLoginScreen(
                         label = { Text(stringResource(Res.string.mine_login_password)) },
                         placeholder = { Text(stringResource(Res.string.mine_login_password_placeholder)) },
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Password, imeAction = ImeAction.Done,
                         ),
                         keyboardActions = KeyboardActions(onDone = { submit() }),
+                        trailingIcon = {
+                            val (image, description) = if (passwordVisible) {
+                                AppIcon.Visibility.imageVector to stringResource(Res.string.mine_login_hide_password)
+                            } else {
+                                AppIcon.VisibilityOff.imageVector to stringResource(Res.string.mine_login_show_password)
+                            }
+                            IconButton(
+                                onClick = { passwordVisible = !passwordVisible },
+                                enabled = uiState.enabled,
+                            ) {
+                                Icon(
+                                    imageVector = image,
+                                    contentDescription = description,
+                                )
+                            }
+                        },
                         shape = MaterialTheme.shapes.large,
                     )
 

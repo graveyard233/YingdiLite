@@ -135,9 +135,9 @@ fun CommunityPostDetailRouteScreen(
     val userId = (authState as? AuthState.Authenticated)?.userId
     val interaction by content.interaction.collectAsState(initial = PostInteractionState())
     val viewer = interaction.viewer?.takeIf { it.userId == userId }?.interaction
-    val actionsEnabled = interactive && post != null && authState != AuthState.Restoring &&
-        !interaction.isBusy && authResult == null
-    val voteEnabled = actionsEnabled && !interaction.isVoteCoolingDown
+    val actionsEnabled = interactive && post != null && authState != AuthState.Restoring && authResult == null
+    val voteEnabled = actionsEnabled && interaction.canVote
+    val collectEnabled = actionsEnabled && interaction.canCollect
     val progress = remember(postId, userId) { Animatable(1f) }
     LaunchedEffect(progress, interaction.isVoteCoolingDown) {
         if (interaction.isVoteCoolingDown) {
@@ -179,11 +179,11 @@ fun CommunityPostDetailRouteScreen(
             content.syncInteraction(userId)
         }
     }
-    LaunchedEffect(authResult, userId, interactive, state.result != null, interaction.isBusy) {
+    LaunchedEffect(authResult, userId, interactive, state.result != null, interaction.canVote, interaction.canCollect) {
         val result = authResult ?: return@LaunchedEffect
         if (!interactive || userId == null || result.userId != userId || state.result == null) return@LaunchedEffect
         val action = result.request.continuation as? CommunityPostAuthAction ?: return@LaunchedEffect
-        if (post != null && !content.canSubmit(userId)) return@LaunchedEffect
+        if (post != null && !content.canSubmit(userId, action)) return@LaunchedEffect
         val claimed = onTakeAuthResult(result) ?: return@LaunchedEffect
         if (post != null) content.performInteraction(action, claimed.userId, resumedAfterLogin = true) {
             currentCanInteract()
@@ -318,7 +318,7 @@ fun CommunityPostDetailRouteScreen(
         onHateClick = if (voteEnabled) {
             { submit(CommunityPostAuthAction.SetVote(postId, PostVote.Hate)) }
         } else null,
-        onFavoriteClick = if (actionsEnabled) {
+        onFavoriteClick = if (collectEnabled) {
             { submit(CommunityPostAuthAction.SetCollected(postId, viewer?.collected != true)) }
         } else null,
         search = search.state,

@@ -214,8 +214,9 @@ class ArticleViewModel internal constructor(
     }
 
     /** The route claims a saved result only after this VM can accept it. */
-    fun canAcceptInteraction(userId: Long): Boolean = !uiState.value.isLoading && uiState.value.content != null &&
-        interactions.canSubmit(postId, userId)
+    fun canAcceptInteraction(userId: Long, action: ArticleAuthAction? = null): Boolean =
+        !uiState.value.isLoading && uiState.value.content != null &&
+            interactions.canSubmit(postId, userId, action?.toIntent())
 
     fun isGuest() = interactions.isGuest()
 
@@ -228,7 +229,7 @@ class ArticleViewModel internal constructor(
         if (action.postId != postId) return
         // 评论编辑和赞踩由各自的入口认领登录结果。
         val intent = action.toIntent() ?: return
-        if (!canAcceptInteraction(userId)) return
+        if (!canAcceptInteraction(userId, action)) return
         viewModelScope.launch {
             interactions.interact(postId, userId, intent) {
                 uiState.value.content != null && canWrite()

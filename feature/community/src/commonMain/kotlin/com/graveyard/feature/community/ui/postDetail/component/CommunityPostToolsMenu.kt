@@ -70,6 +70,7 @@ import androidx.compose.ui.util.lerp as lerpFloat
 import com.graveyard.core.designsystem.component.contentsearch.contentReadingActionsAlpha
 import com.graveyard.core.designsystem.component.contentsearch.contentSearchActionFade
 import com.graveyard.core.designsystem.icons.AppIcon
+import com.graveyard.core.designsystem.icons.animated.AnimatedFavoriteStarButton
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import yingdilite.feature.community.generated.resources.Res
@@ -149,8 +150,6 @@ internal fun CommunityPostBottomBarActions(
 ) {
     val actionsAlpha = contentReadingActionsAlpha(searchProgress)
     val shown by animatePostToolsVisibility(visible || menuExpanded)
-    val colors = MaterialTheme.colorScheme
-    val favoriteLabel = stringResource(Res.string.community_comments_favorite)
     val openLabel = stringResource(Res.string.community_tool_menu_open)
     val closeLabel = stringResource(Res.string.community_tool_menu_close)
     val searchClose = stringResource(Res.string.community_search_close)
@@ -193,19 +192,14 @@ internal fun CommunityPostBottomBarActions(
                 if (searchActive && actionsAlpha == 0f) {
                     Spacer(Modifier.size(48.dp))
                 } else {
-                    IconButton(
+                    AnimatedFavoriteStarButton(
+                        collected = collected,
+                        contentDescription = stringResource(Res.string.community_comments_favorite),
                         onClick = { onFavoriteClick?.invoke() },
                         enabled = enabled && visible && onFavoriteClick != null,
-                        modifier = Modifier.size(48.dp).contentSearchActionFade(actionsAlpha).semantics { selected = collected },
-                        colors = IconButtonDefaults.iconButtonColors(
-                            contentColor = if (collected) colors.primary else colors.onSurfaceVariant,
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = (if (collected) AppIcon.FavoriteFill else AppIcon.Favorite).imageVector,
-                            contentDescription = favoriteLabel,
-                        )
-                    }
+                        modifier = Modifier.contentSearchActionFade(actionsAlpha),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 IconButton(
                     onClick = onToolsClick,

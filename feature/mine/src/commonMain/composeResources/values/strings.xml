@@ -109,6 +109,8 @@
     <string name="mine_login_account_placeholder">Enter your account</string>
     <string name="mine_login_password">Password</string>
     <string name="mine_login_password_placeholder">Enter your password</string>
+    <string name="mine_login_show_password">Show password</string>
+    <string name="mine_login_hide_password">Hide password</string>
     <string name="mine_login_help">Trouble signing in?</string>
     <string name="mine_login_submitting">Signing in…</string>
     <string name="mine_login_restoring">Restoring session…</string>
