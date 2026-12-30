@@ -17,7 +17,9 @@ kotlin {
     android {
         namespace = "com.graveyard.core.designsystem"
         compileSdk {
-            version = release(37)
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
         }
         minSdk = 31
 
