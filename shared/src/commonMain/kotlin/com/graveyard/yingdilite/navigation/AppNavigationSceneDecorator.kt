@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationRailDefaults
-import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
+import androidx.compose.material3.ShortNavigationBarDefaults
+import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldLayout
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
@@ -98,7 +99,6 @@ private class AppNavigationSceneDecoratorStrategy(
     }
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveNavigationSuiteApi::class)
 private data class AppNavigationScene(
     private val scene: Scene<NavKey>,
     private val layoutType: NavigationSuiteType,
@@ -120,8 +120,14 @@ private data class AppNavigationScene(
         val isTarget = animatedContentScope.transition.targetState == EnterExitState.Visible
         val hasNavigation = scenePresentation(scene).showsApplicationNavigation
         val consumedInsets = when (layoutType) {
+            NavigationSuiteType.ShortNavigationBarCompact,
+            NavigationSuiteType.ShortNavigationBarMedium,
+            -> ShortNavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
             NavigationSuiteType.NavigationBar ->
                 NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
+            NavigationSuiteType.WideNavigationRailCollapsed,
+            NavigationSuiteType.WideNavigationRailExpanded,
+            -> WideNavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
             NavigationSuiteType.NavigationRail ->
                 NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
             else -> WindowInsets(0, 0, 0, 0)
@@ -129,7 +135,7 @@ private data class AppNavigationScene(
 
         with(sharedTransitionScope) {
             NavigationSuiteScaffoldLayout(
-                layoutType = if (hasNavigation) layoutType else NavigationSuiteType.None,
+                navigationSuiteType = if (hasNavigation) layoutType else NavigationSuiteType.None,
                 navigationSuite = {
                     if (hasNavigation) Box(
                         Modifier
@@ -137,7 +143,7 @@ private data class AppNavigationScene(
                             .cacheNavigationSize(!drawSharedContent)
                             .sharedElement(
                                 rememberSharedContentState(
-                                    if (layoutType == NavigationSuiteType.NavigationBar) {
+                                    if (layoutType.isBarLayout) {
                                         "app-navigation-bar"
                                     } else {
                                         "app-navigation-rail"

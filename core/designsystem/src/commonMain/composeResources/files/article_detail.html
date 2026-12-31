@@ -8,19 +8,19 @@
   <style>
     :root {
       color-scheme: light dark;
-      --background: #fff;
-      --foreground: #202124;
-      --link: #176b55;
-      --surface-container-low: #f1f4f9;
-      --surface-container-high: #e5e8ee;
-      --on-surface-variant: #414750;
-      --outline-variant: #c1c7d2;
-      --outline: #727780;
-      --primary: #176b55;
-      --secondary-container: #d3e8e0;
-      --on-secondary-container: #0a3d30;
-      --avatar-background: #dfe8f5;
-      --avatar-foreground: #176b55;
+      --background: #f8f9ff;
+      --foreground: #181c21;
+      --link: #0061a4;
+      --avatar-background: #d1e4ff;
+      --avatar-foreground: #00497d;
+      --surface-container-low: #f1f3fb;
+      --surface-container-high: #e6e8ef;
+      --on-surface-variant: #3e4754;
+      --outline-variant: #bec7d6;
+      --outline: #6e7885;
+      --primary: #0061a4;
+      --secondary-container: #c8e6ff;
+      --on-secondary-container: #264a62;
       /* Article body type. The host overrides both through templateData.typography; these are the
          values used when it sends nothing. Card and author-bar sizes are fixed UI type and do not
          follow them. */
@@ -35,19 +35,19 @@
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --background: #171717;
-        --foreground: #e8e8e8;
-        --link: #8fd9bc;
-        --surface-container-low: #242424;
-        --surface-container-high: #2f2f2f;
-        --on-surface-variant: #c7c7c7;
-        --outline-variant: #4a4a4a;
-        --outline: #8e9094;
-        --primary: #8fd9bc;
-        --secondary-container: #2a473d;
-        --on-secondary-container: #b6ead6;
-        --avatar-background: #34443f;
-        --avatar-foreground: #b6ead6;
+        --background: #101419;
+        --foreground: #e0e2ea;
+        --link: #9fcaff;
+        --avatar-background: #00497d;
+        --avatar-foreground: #d1e4ff;
+        --surface-container-low: #181c21;
+        --surface-container-high: #262a30;
+        --on-surface-variant: #bec7d6;
+        --outline-variant: #3e4754;
+        --outline: #8891a0;
+        --primary: #9fcaff;
+        --secondary-container: #264a62;
+        --on-secondary-container: #c8e6ff;
       }
     }
 
@@ -80,8 +80,8 @@
       /* 1. 移除硬边框 */
       border: none;
 
-      /* 2. M3 规范卡片圆角：推荐 16px (Shape.corner.large) */
-      border-radius: 16px;
+      /* 2. M3 Expressive 规范卡片圆角：20px (Shape.corner.largeIncreased) */
+      border-radius: 20px;
 
       /* 3. 使用 M3 填充色 */
       background: var(--surface-container-low);
@@ -271,7 +271,7 @@
       min-width: 0;
       margin: 1.25em 0;
       overflow: hidden;
-      border-radius: 16px;
+      border-radius: 20px;
       background: var(--surface-container-low);
       color: var(--foreground);
     }
@@ -518,7 +518,7 @@
       gap: 14px;
       margin: 1.25em 0;
       padding: 12px;
-      border-radius: 16px;
+      border-radius: 20px;
       background: var(--surface-container-low);
       color: inherit;
       -webkit-tap-highlight-color: transparent;
@@ -702,7 +702,7 @@
       min-width: 0;
       margin: 1.25em 0;
       overflow: hidden;
-      border-radius: 16px;
+      border-radius: 20px;
       background: var(--surface-container-low);
       color: var(--foreground);
       -webkit-tap-highlight-color: transparent;
@@ -861,11 +861,11 @@
       }
     }
 
-    /* Deck card: M3 filled card (16dp radius, surface-container-low, elevation 0). */
+    /* Deck card: M3 Expressive filled card (20px radius, surface-container-low, elevation 0). */
     .yingdi-deck {
       display: block;
       margin: 1.25em 0;
-      border-radius: 16px;
+      border-radius: 20px;
       background: var(--surface-container-low);
       overflow: hidden;
     }
@@ -928,7 +928,6 @@
       white-space: nowrap;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
-      transition: background-color 150ms ease, box-shadow 150ms ease;
     }
 
     .yingdi-deck button[hidden] {
@@ -1010,8 +1009,20 @@
       }
     }
 
+    .yingdi-card.steam .wish,
+    .yingdi-deck button {
+      transition: border-radius 160ms cubic-bezier(0.2, 0, 0, 1), background-color 120ms ease;
+    }
+
+    .yingdi-card.steam a.wish:active,
+    .yingdi-deck button:active {
+      border-radius: 12px;
+    }
+
     @media (prefers-reduced-motion: reduce) {
-      .yingdi-deck button {
+      .yingdi-card.steam .wish,
+      .yingdi-deck button,
+      .yingdi-card.bbspost {
         transition: none;
       }
     }

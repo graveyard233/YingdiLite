@@ -24,11 +24,51 @@ val AppTypography = Typography(
     labelLarge = appTextStyle(14, FontWeight.SemiBold, 20, 0.1.sp),
     labelMedium = appTextStyle(12, FontWeight.SemiBold, 16, 0.5.sp),
     labelSmall = appTextStyle(11, FontWeight.SemiBold, 14, 0.5.sp),
-)
+).withExpressiveEmphasis()
 
 val AppMobileTypography = AppTypography.copy(
     headlineLarge = appTextStyle(28, FontWeight.Bold, 36),
+).withExpressiveEmphasis()
+
+/**
+ * 基于工程原有的基础 Typography（保留原有自定义 fontFamily / 中文 lineHeight），
+ * 统一派生 M3 Expressive 的 15 个 *Emphasized 强调槽位。
+ */
+internal fun Typography.withExpressiveEmphasis(): Typography = Typography(
+    displayLarge = displayLarge,
+    displayMedium = displayMedium,
+    displaySmall = displaySmall,
+    headlineLarge = headlineLarge,
+    headlineMedium = headlineMedium,
+    headlineSmall = headlineSmall,
+    titleLarge = titleLarge,
+    titleMedium = titleMedium,
+    titleSmall = titleSmall,
+    bodyLarge = bodyLarge,
+    bodyMedium = bodyMedium,
+    bodySmall = bodySmall,
+    labelLarge = labelLarge,
+    labelMedium = labelMedium,
+    labelSmall = labelSmall,
+    displayLargeEmphasized = displayLarge.emphasized(FontWeight.Medium),
+    displayMediumEmphasized = displayMedium.emphasized(FontWeight.Medium),
+    displaySmallEmphasized = displaySmall.emphasized(FontWeight.Medium),
+    headlineLargeEmphasized = headlineLarge.emphasized(FontWeight.SemiBold),
+    headlineMediumEmphasized = headlineMedium.emphasized(FontWeight.SemiBold),
+    headlineSmallEmphasized = headlineSmall.emphasized(FontWeight.SemiBold),
+    titleLargeEmphasized = titleLarge.emphasized(FontWeight.SemiBold),
+    titleMediumEmphasized = titleMedium.emphasized(FontWeight.SemiBold),
+    titleSmallEmphasized = titleSmall.emphasized(FontWeight.Bold),
+    bodyLargeEmphasized = bodyLarge.emphasized(FontWeight.Medium),
+    bodyMediumEmphasized = bodyMedium.emphasized(FontWeight.Medium),
+    bodySmallEmphasized = bodySmall.emphasized(FontWeight.Medium),
+    labelLargeEmphasized = labelLarge.emphasized(FontWeight.SemiBold),
+    labelMediumEmphasized = labelMedium.emphasized(FontWeight.SemiBold),
+    labelSmallEmphasized = labelSmall.emphasized(FontWeight.SemiBold),
 )
+
+private fun TextStyle.emphasized(targetWeight: FontWeight): TextStyle =
+    copy(fontWeight = targetWeight)
 
 private fun appTextStyle(
     fontSize: Int,

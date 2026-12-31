@@ -22,8 +22,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
-import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -168,8 +167,6 @@ private fun isPaneChange(initial: Scene<NavKey>, target: Scene<NavKey>): Boolean
     isRepliesPaneChange(initial, target) || isCommunityRepliesPaneChange(initial, target) ||
         isLoginAgreementPaneChange(initial, target)
 
-@OptIn(ExperimentalMaterial3AdaptiveNavigationSuiteApi::class)
-@Suppress("DEPRECATION") // 与 NavigationSuite 的默认自适应布局计算保持一致。
 @Composable
 fun AppNavigation(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -221,8 +218,8 @@ fun AppNavigation(
         startKey = NewsRoute,
         topLevelKeys = topLevelKeys,
     )
-    val adaptiveInfo = currentWindowAdaptiveInfo()
-    val layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(adaptiveInfo)
+    val adaptiveInfo = currentWindowAdaptiveInfoV2()
+    val layoutType = NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
     val navigator = remember(navigationState) { Navigator(navigationState) }
     val userSettings = koinInject<UserSettings>()
     var contentTags by remember(userSettings) { mutableStateOf(userSettings.getUserTagList()) }
@@ -355,10 +352,14 @@ fun AppNavigation(
             val density = LocalDensity.current
             val direction = LocalLayoutDirection.current
             val safeLeft = WindowInsets.safeDrawing.getLeft(density, direction) / density.density
-            val isRail = layoutType == NavigationSuiteType.NavigationRail
+            val isRail = layoutType.isRailLayout
             val railWidth = if (isRail) navigationSize.width / density.density else 0f
-            val reservedRailWidth = if (isRail && railWidth == 0f) 80f else railWidth
-            val barHeight = if (layoutType == NavigationSuiteType.NavigationBar) navigationSize.height / density.density else 0f
+            val reservedRailWidth = if (isRail && railWidth == 0f) {
+                layoutType.defaultRailWidthDp()
+            } else {
+                railWidth
+            }
+            val barHeight = if (layoutType.isBarLayout) navigationSize.height / density.density else 0f
             val hinges = adaptiveInfo.windowPosture.hingeList.filter { it.isSeparating || it.isOccluding }
             val vertical = hinges.filter { it.isVertical }.map {
                 PaneBounds(
@@ -458,7 +459,6 @@ fun AppNavigation(
                     onNavigationSizeChanged = { navigationSize = it },
                     navigationSuite = {
                         AppNavigationSuite(
-                            darkTheme = darkTheme,
                             currentKey = navigationState.currentTopLevelKey,
                             destinations = topLevelDestinations,
                             onNavigate = { destination ->
@@ -547,6 +547,25 @@ private fun ArticleRoute.articleContentKey(): String = "article:${instanceId.ifB
 
 private fun NavKey.hasAppNavigation(): Boolean = this::class !in hiddenNavigationRouteTypes
 
+internal val NavigationSuiteType.isRailLayout: Boolean
+    get() = this == NavigationSuiteType.NavigationRail ||
+        this == NavigationSuiteType.WideNavigationRailCollapsed ||
+        this == NavigationSuiteType.WideNavigationRailExpanded
+
+internal val NavigationSuiteType.isBarLayout: Boolean
+    get() = this == NavigationSuiteType.NavigationBar ||
+        this == NavigationSuiteType.ShortNavigationBarCompact ||
+        this == NavigationSuiteType.ShortNavigationBarMedium
+
+private fun NavigationSuiteType.defaultRailWidthDp(): Float = when (this) {
+    NavigationSuiteType.NavigationRail -> LEGACY_NAVIGATION_RAIL_WIDTH_DP
+    NavigationSuiteType.WideNavigationRailExpanded -> EXPANDED_WIDE_NAVIGATION_RAIL_MIN_WIDTH_DP
+    else -> COLLAPSED_WIDE_NAVIGATION_RAIL_WIDTH_DP
+}
+
+private const val LEGACY_NAVIGATION_RAIL_WIDTH_DP = 80f
+private const val COLLAPSED_WIDE_NAVIGATION_RAIL_WIDTH_DP = 96f
+private const val EXPANDED_WIDE_NAVIGATION_RAIL_MIN_WIDTH_DP = 220f
 private const val NAVIGATION_TRANSITION_DURATION_MILLIS = 300
 
 /**

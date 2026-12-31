@@ -19,10 +19,9 @@ import yingdilite.core.designsystem.generated.resources.author_level_value
 /**
  * 作者等级徽章：`Lv.N` 小胶囊标签。
  *
- * 配色按 Material 3 的容器色角色组织：色相取自站点的 7 档徽章色
- * （见 `.docs/level/level-badge-bg-reverse.md`），按等级段取一档 tone 对：
- * 浅色主题用 tone 90 容器 + tone 10 文字，深色主题用 tone 30 容器 + tone 90 文字，
- * 对比度由 tone 差保证，不随动态取色变化。
+ * 配色按 Material 3 的容器色角色组织：保留 1–7 档色相递进，按等级段取一档经 HctSolver 校准的 tone 对：
+ * 浅色主题用 tone 90 容器 + tone 30 文字，深色主题用 tone 30 容器 + tone 90 文字，
+ * 亮暗互为镜像，对比度由 tone 差保证，在四套主题色板下均均衡可读。
  *
  * 尺寸仍为 `labelSmall` + `extraSmall` 圆角 + 5×1dp 内边距，避免改变既有作者行排版。
  *
@@ -51,27 +50,26 @@ fun AuthorLevelBadge(
     )
 }
 
-// 7 档容器色对，顺序：1-5 / 6-10 / 11-15 / 16-20 / 21-30 / 31-40 / 41+。
-// 浅色主题：容器 tone 90 + 文字 tone 10。模板侧通过 `levelBadgeRoles()` 复用同一份色板。
+// 1..7 档 HCT 校准色值（顺序：1-5 / 6-10 / 11-15 / 16-20 / 21-30 / 31-40 / 41+）。
+// 亮色 T90 容器 / T30 文字；暗色 T30 容器 / T90 文字，互为镜像。模板侧通过 `levelBadgeRoles()` 复用同一份色板。
 internal val LevelBadgeLightTones = listOf(
-    Color(0xFFE7DDFF) to Color(0xFF21005D),
-    Color(0xFFDBE2FF) to Color(0xFF00174A),
-    Color(0xFFC3E8F9) to Color(0xFF001F29),
-    Color(0xFFB9F0DA) to Color(0xFF00382A),
-    Color(0xFFF8E3AA) to Color(0xFF3B2F00),
-    Color(0xFFFFDBC8) to Color(0xFF3B0A00),
-    Color(0xFFFFDAD5) to Color(0xFF410100),
+    Color(0xFFDAE3F3) to Color(0xFF3E4754), // Tier 1: 初阶灰蓝 (H=254°, C=13)
+    Color(0xFFA2F3CE) to Color(0xFF00513A), // Tier 2: 林境翠青 (H=168°, C=38)
+    Color(0xFFC1E8FF) to Color(0xFF004D67), // Tier 3: 冰川天青 (H=232°, C=42)
+    Color(0xFFD1E4FF) to Color(0xFF00497D), // Tier 4: 营火蔚蓝 (H=254°, C=56)
+    Color(0xFFE1E0FF) to Color(0xFF383B98), // Tier 5: 奥术靛紫 (H=284°, C=52)
+    Color(0xFFFFDDBA) to Color(0xFF673D00), // Tier 6: 流金琥珀 (H=68°, C=44)
+    Color(0xFFFFDAD2) to Color(0xFF872107), // Tier 7: 余烬炽红 (H=32°, C=62)
 )
 
-// 深色主题：容器 tone 30 + 文字 tone 90。
 internal val LevelBadgeDarkTones = listOf(
-    Color(0xFF443091) to Color(0xFFE7DDFF),
-    Color(0xFF1B3A8F) to Color(0xFFDBE2FF),
-    Color(0xFF004B61) to Color(0xFFC3E8F9),
-    Color(0xFF00513D) to Color(0xFFB9F0DA),
-    Color(0xFF584300) to Color(0xFFF8E3AA),
-    Color(0xFF703000) to Color(0xFFFFDBC8),
-    Color(0xFF93000A) to Color(0xFFFFDAD5),
+    Color(0xFF3E4754) to Color(0xFFDAE3F3), // Tier 1: 初阶灰蓝 (H=254°, C=13)
+    Color(0xFF00513A) to Color(0xFFA2F3CE), // Tier 2: 林境翠青 (H=168°, C=38)
+    Color(0xFF004D67) to Color(0xFFC1E8FF), // Tier 3: 冰川天青 (H=232°, C=42)
+    Color(0xFF00497D) to Color(0xFFD1E4FF), // Tier 4: 营火蔚蓝 (H=254°, C=56)
+    Color(0xFF383B98) to Color(0xFFE1E0FF), // Tier 5: 奥术靛紫 (H=284°, C=52)
+    Color(0xFF673D00) to Color(0xFFFFDDBA), // Tier 6: 流金琥珀 (H=68°, C=44)
+    Color(0xFF872107) to Color(0xFFFFDAD2), // Tier 7: 余烬炽红 (H=32°, C=62)
 )
 
 /** 按等级段返回徽章容器的底色与文字色，边界与原站 `getLevelImg` 一致。 */
